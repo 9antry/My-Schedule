@@ -4,3 +4,10 @@ docs/PROMPT.md
 .vscode/
 # Claude Code 개인 설정(권한 허용 목록 등)은 공유하지 않는다
 .claude/settings.local.json
+
+# 빌드·검사 산출물
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
