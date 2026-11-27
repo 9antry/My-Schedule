@@ -27,7 +27,7 @@
 | 대상 OS | Windows, Mac |
 | 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다. 데이터를 불러오는 동안은 스켈레톤 UI로 표시한다(P9) |
 | 데이터 저장 | DB 서버 없이 각 PC의 SQLite 파일 하나에 저장한다(better-sqlite3, 앱에 포함) |
-| 외부 패키지 | Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다 |
+| 외부 패키지 | **적용 여부 미정(보류, 2026-11-28)**. 후보: Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다. 적용이 결정될 때까지 Editor 관련 작업(`vendor/editor-packages/`, P9 "Editor 패키지")은 진행하지 않는다 |
 | 작업 폴더 | 저장소 루트(`.`). 모든 경로는 여기를 기준으로 한다 |
 | 기준 브랜치 | `main` (브랜치 구성 전체는 P11) |
 | 현재 버전 | 이 문서에 적지 않는다. `README.md`를 참고한다 |
@@ -213,3 +213,4 @@
 | 2026-11-27 | 공통 문서 v1.3: GitHub PR 대신 로컬 병합으로 변경. 사용자 → `integration`은 병합 세션(새 역할)이, `release`·`main`과 태그는 저장소 관리자(@9antry)가 직접 병합·푸시(P2, P4, P7, P10, P11) |
 | 2026-11-27 | 공통 문서 v1.4: 에이전트는 어떤 브랜치도 푸시하지 않고 "푸시 준비 완료"까지만 보고, 푸시는 사용자가 직접 함(P4, P7, P11) |
 | 2026-11-28 | 기술 스택에 스켈레톤 UI 추가: 데이터 로딩 중 표시 방식, 라이브러리 없이 공용 컴포넌트로 구현(P1, P9) |
+| 2026-11-28 | Editor 패키지 적용 여부를 미정(보류)으로 표시(P1) |
