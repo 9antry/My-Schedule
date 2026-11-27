@@ -1,7 +1,10 @@
-// 최상위 화면: 사이드바 + 본문 + 알림.
+// 최상위 화면: 사이드바 + 본문 + 상세 패널 + 알림.
 import Sidebar from './components/Sidebar.jsx';
+import TaskDetail from './components/TaskDetail.jsx';
 import Toast from './components/Toast.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
+import TaskListPage from './pages/TaskListPage.jsx';
+import TrashPage from './pages/TrashPage.jsx';
 import { AppStateProvider, useAppState } from './state/AppState.jsx';
 
 /**
@@ -16,10 +19,10 @@ function Content() {
       page = <SettingsPage />;
       break;
     case 'trash':
-      page = <h1>휴지통</h1>;
+      page = <TrashPage />;
       break;
     case 'all':
-      page = <h1>전체 업무</h1>;
+      page = <TaskListPage title="전체 업무" />;
       break;
     default:
       page = <h1>오늘</h1>;
@@ -32,6 +35,20 @@ function Content() {
 }
 
 /**
+ * 본문과 상세 패널 배치.
+ * @returns {import('react').JSX.Element}
+ */
+function Main() {
+  const { selectedTaskId } = useAppState();
+  return (
+    <div className={`main${selectedTaskId ? ' with-detail' : ''}`}>
+      <Content />
+      {selectedTaskId && <TaskDetail key={selectedTaskId} />}
+    </div>
+  );
+}
+
+/**
  * 앱 최상위 컴포넌트.
  * @returns {import('react').JSX.Element}
  */
@@ -40,9 +57,7 @@ export default function App() {
     <AppStateProvider>
       <div className="app">
         <Sidebar />
-        <div className="main">
-          <Content />
-        </div>
+        <Main />
       </div>
       <Toast />
     </AppStateProvider>

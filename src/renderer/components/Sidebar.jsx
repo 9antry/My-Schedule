@@ -1,4 +1,6 @@
-// 왼쪽 메뉴. 단계 3·4에서 건수와 프로젝트·태그 목록이 더해진다.
+// 왼쪽 메뉴. 건수는 데이터가 바뀔 때마다 다시 불러온다.
+import { useLoadedData } from '../hooks/useLoadedData.js';
+import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
 
 /**
@@ -29,15 +31,26 @@ export function NavItem({ kind, id, label, count, color }) {
  * @returns {import('react').JSX.Element}
  */
 export default function Sidebar() {
+  const { dataVersion } = useAppState();
+  const today = useToday();
+  const { data: counts } = useLoadedData(
+    () => window.api.tasks.counts(today),
+    [today, dataVersion],
+  );
+
   return (
     <nav className="sidebar" aria-label="메뉴">
       <div className="brand">My-Schedule</div>
       <div className="nav-group">
-        <NavItem kind="today" label="오늘" />
-        <NavItem kind="all" label="전체 업무" />
+        <NavItem
+          kind="today"
+          label="오늘"
+          count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
+        />
+        <NavItem kind="all" label="전체 업무" count={counts?.open} />
       </div>
       <div className="nav-group">
-        <NavItem kind="trash" label="휴지통" />
+        <NavItem kind="trash" label="휴지통" count={counts?.trash} />
         <NavItem kind="settings" label="설정" />
       </div>
     </nav>

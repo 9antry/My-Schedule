@@ -1,8 +1,8 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
-import { IPC } from '../shared/constants.js';
 import { initDatabase } from './db/index.js';
 import { DbTooNewError } from './db/migrate.js';
+import { createHandlers } from './ipc/handlers.js';
 import { readTestOptions, registerHandlers } from './ipc/register.js';
 import { getDataPaths, resolveBaseDir } from './paths.js';
 import { blockExternalRequests } from './security.js';
@@ -44,13 +44,14 @@ async function prepareDatabase() {
 function registerIpcHandlers() {
   registerHandlers(
     ipcMain,
-    {
-      [IPC.APP_GET_INFO]: () => ({
+    createHandlers({
+      db,
+      appInfo: () => ({
         name: app.getName(),
         version: app.getVersion(),
         dataDir: paths.baseDir,
       }),
-    },
+    }),
     readTestOptions(process.env, app.isPackaged),
   );
 }

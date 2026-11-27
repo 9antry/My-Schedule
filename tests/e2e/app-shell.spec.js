@@ -46,7 +46,11 @@ test('화면에는 Node API가 없고 window.api만 열려 있다', async () => 
     process: typeof window.process,
     apiKeys: Object.keys(window.api),
   }));
-  expect(exposed).toEqual({ require: 'undefined', process: 'undefined', apiKeys: ['app'] });
+  expect(exposed).toEqual({
+    require: 'undefined',
+    process: 'undefined',
+    apiKeys: ['app', 'tasks'],
+  });
 });
 
 test('화면에 CSP가 적용되어 있다', async () => {

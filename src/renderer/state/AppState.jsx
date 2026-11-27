@@ -18,22 +18,48 @@ export function AppStateProvider({ children }) {
   // 저장·삭제가 일어날 때마다 올려서 목록·건수를 다시 불러오게 한다.
   const [dataVersion, setDataVersion] = useState(0);
   const [toast, setToast] = useState(/** @type {Toast} */ (null));
+  // 상세 패널에 연 업무 id. 'new'면 새 업무 만들기.
+  const [selectedTaskId, setSelectedTaskId] = useState(/** @type {string | null} */ (null));
 
-  const navigate = useCallback((next) => setView(next), []);
+  const navigate = useCallback((next) => {
+    setView(next);
+    setSelectedTaskId(null);
+  }, []);
+  const selectTask = useCallback((id) => setSelectedTaskId(id), []);
   const dataChanged = useCallback(() => setDataVersion((v) => v + 1), []);
   const notify = useCallback((message, undo) => setToast({ id: Date.now(), message, undo }), []);
   const closeToast = useCallback(() => setToast(null), []);
 
   const value = useMemo(
-    () => ({ view, navigate, dataVersion, dataChanged, toast, notify, closeToast }),
-    [view, navigate, dataVersion, dataChanged, toast, notify, closeToast],
+    () => ({
+      view,
+      navigate,
+      dataVersion,
+      dataChanged,
+      toast,
+      notify,
+      closeToast,
+      selectedTaskId,
+      selectTask,
+    }),
+    [
+      view,
+      navigate,
+      dataVersion,
+      dataChanged,
+      toast,
+      notify,
+      closeToast,
+      selectedTaskId,
+      selectTask,
+    ],
   );
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
 }
 
 /**
  * 앱 상태를 쓴다.
- * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toast: Toast, notify: (message: string, undo?: () => void) => void, closeToast: () => void }}
+ * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toast: Toast, notify: (message: string, undo?: () => void) => void, closeToast: () => void, selectedTaskId: string | null, selectTask: (id: string | null) => void }}
  */
 export function useAppState() {
   const ctx = useContext(AppStateContext);
