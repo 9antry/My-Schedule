@@ -95,7 +95,8 @@ docs/            문서
 **브랜치 흐름**: `user/<사용자 ID>` → `integration` → `release` → `main`
 
 - 직접 커밋은 사용자 브랜치에서만 합니다.
-- 나머지 브랜치는 GitHub PR로만 병합합니다.
+- `integration`에는 병합 세션이 사용자 브랜치를 병합합니다.
+- `release`·`main` 병합과 버전 태그는 저장소 관리자가 직접 합니다. GitHub PR은 쓰지 않습니다.
 - 버전은 `main`의 태그(`v0.1.0` 등)로 구분합니다.
 
 ## 문서
