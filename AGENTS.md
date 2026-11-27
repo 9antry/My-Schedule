@@ -1,6 +1,6 @@
-# AGENTS.md - 에이전트 표준 운영 가이드 v1.0 (핵심)
+# AGENTS.md - 에이전트 표준 운영 가이드 v1.2 (핵심)
 
-> 공통 문서. 모든 프로젝트가 공통으로 사용하므로, 이 문서에서는 프로젝트별 설정을 하지 않는다. 프로젝트의 설정 문서는 [PROJECT.md](docs/agents/PROJECT.md)에 있다.
+> 공통 문서. 모든 프로젝트가 공통으로 사용하므로, 이 문서에서는 프로젝트별 설정을 하지 않는다. 프로젝트의 설정 문서는 [PROJECT.md](docs/agents/project/PROJECT.md)에 있다.
 
 모든 AI 에이전트는 **세션을 시작할 때 이 문서 전체를 읽는다.** 자세한 규칙은 영역별 문서로 나눴다. 아래 "문서 지도"의 상황이 되면, 그 일을 하기 **전에** 해당 문서를 읽는다.
 
@@ -13,7 +13,7 @@
 | 커밋하기 전 | [GIT.md](docs/agents/common/GIT.md) "1. 커밋 규칙"·"3. 공용 폴더 규칙" |
 | 최신 변경 받기, 푸시, PR, 병합, 태그, 배포 전 | [GIT.md](docs/agents/common/GIT.md) "4. 여러 사용자 협업" |
 | 세션 간 메시지를 보내거나 받을 때 | [MESSAGING.md](docs/agents/common/MESSAGING.md) |
-| 경로·명령·포트·브랜치 이름·세션 이름이 필요할 때 | [PROJECT.md](docs/agents/PROJECT.md)의 해당 `[P번호]` 절 |
+| 경로·명령·포트·브랜치 이름·세션 이름이 필요할 때 | [PROJECT.md](docs/agents/project/PROJECT.md)의 해당 `[P번호]` 절 |
 | 세션을 끝내거나 이어받을 때 | [WORKFLOW.md](docs/agents/common/WORKFLOW.md) "3. 세션 인수인계" |
 
 **문서 구성**
@@ -21,7 +21,7 @@
 | 구분 | 파일 | 다루는 방법 |
 | :--- | :--- | :--- |
 | 공통 | `AGENTS.md`, `docs/agents/common/` | 다른 프로젝트에 그대로 복사한다. 바꿀 때는 원본 템플릿을 고치고 버전을 올린 뒤 각 프로젝트에 다시 복사한다 |
-| 전용 | `docs/agents/PROJECT.md` | 프로젝트마다 새로 쓴다 |
+| 전용 | `docs/agents/project/PROJECT.md` | 프로젝트마다 새로 쓴다 |
 
 - 공통 규칙과 프로젝트 설정이 어긋나면 공통 규칙이 우선한다. 예외가 필요하면 [P8]에 적고 사용자 승인을 받는다.
 - `[P번호]`는 PROJECT.md의 절이다. 공통 문서가 번호로 참조하므로, 번호는 모든 프로젝트에서 같게 유지한다. 쓰지 않는 번호는 지우지 않고 "비움"으로 남긴다.

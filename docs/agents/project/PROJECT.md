@@ -1,6 +1,6 @@
 # PROJECT.md - 프로젝트 전용 설정 (My-Schedule)
 
-> 이 프로젝트에서만 쓰는 값이다. 공통 문서([AGENTS.md](../../AGENTS.md), [common/](common/))가 `[P번호]`로 참조한다. P 번호는 바꾸지 않고, 쓰지 않는 번호는 "비움"으로 남긴다. 아직 정하지 않은 값은 `TODO(미정)`으로 둔다.
+> 이 프로젝트에서만 쓰는 값이다. 공통 문서([AGENTS.md](../../../AGENTS.md), [common/](../common/))가 `[P번호]`로 참조한다. P 번호는 바꾸지 않고, 쓰지 않는 번호는 "비움"으로 남긴다. 아직 정하지 않은 값은 `TODO(미정)`으로 둔다.
 
 **읽는 때**: 경로·명령·포트·브랜치 이름·세션 이름 같은 값이 필요할 때, 해당 P절만 읽는다.
 
@@ -8,13 +8,13 @@
 | :--- | :--- |
 | P1 | 프로젝트 정보 |
 | P2 | 세션 이름 |
-| P3 | 작업 위치·디렉터리 (작성 보류) |
+| P3 | 작업 위치·디렉터리 |
 | P4 | 파일 담당표 |
 | P5 | 커밋 메시지 값 |
 | P6 | (비움) |
 | P7 | 작업 경로·명령 |
 | P8 | 승인 등급 조정 |
-| P9 | 기술 제약 (미정) |
+| P9 | 기술 제약 |
 | P10 | 버전·배포 정책 |
 | P11 | 협업 설정 |
 
@@ -23,8 +23,11 @@
 | 항목 | 값 |
 | :--- | :--- |
 | 프로젝트 이름 | My-Schedule |
-| 목적 | TODO(미정) |
-| 기술 스택 | TODO(미정) |
+| 목적 | 사내 직원이 개인 업무(할 일)와 일정(캘린더)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 업무관리·일정관리이고, 공유·보고 기능은 2차 후보로 보류한다 |
+| 대상 OS | Windows, Mac |
+| 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다 |
+| 데이터 저장 | DB 서버 없이 각 PC의 SQLite 파일 하나에 저장한다(better-sqlite3, 앱에 포함) |
+| 외부 패키지 | Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다 |
 | 작업 폴더 | 저장소 루트(`.`). 모든 경로는 여기를 기준으로 한다 |
 | 기준 브랜치 | `main` (브랜치 구성 전체는 P11) |
 | 현재 버전 | 이 문서에 적지 않는다. `README.md`를 참고한다 |
@@ -45,41 +48,48 @@
 
 ## P3. 작업 위치와 디렉터리 구조
 
-> 작성 보류: 프로젝트 주제와 소스코드 구조가 정해진 뒤 작성한다. 그 전까지 아래 TODO는 비워 둔다.
-
-경로는 저장소 루트 기준 상대경로로 적고, 디렉터리는 끝에 `/`를 붙인다.
+경로는 저장소 루트 기준 상대경로로 적고, 디렉터리는 끝에 `/`를 붙인다. 아래 구조는 계획이다. 실제 폴더는 개발을 시작할 때 만든다.
 
 | 디렉터리 / 파일 | 성격 | 담당 역할 |
 | :--- | :--- | :--- |
 | `docs/` | 프로젝트 문서 | P4 참고 |
-| TODO(미정: 예, `src/`) | 현재 개발 소스 | 개발 |
+| `src/main/` | Electron 메인 프로세스: 창, 트레이, 알림, DB 접근, IPC | 개발 |
+| `src/preload/` | 화면(renderer)에 여는 API. DB는 이 API로만 접근한다 | 개발 |
+| `src/renderer/` | React 화면 | 개발 |
+| `src/shared/` | 메인·화면이 같이 쓰는 상수와 함수 | 개발 |
+| `migrations/` | DB 스키마 변경 파일(번호 순서대로 적용) | 개발 |
+| `vendor/editor-packages/` | Editor 패키지 복사본(`services/editor`, `notes`, `sheets`). 고치지 않고, 출처 버전은 `VERSION.md`에 적는다 | 개발 |
 | `prototypes/` | 프로토타입 | 개발 |
-| TODO(미정: 예, `tests/`) | 검사·회귀 | 개발 |
+| `tests/` | 단위 검사(`tests/unit/`)와 Electron 화면 검사(`tests/e2e/`) | 개발 |
+| `build/` | 설치 파일 설정과 아이콘 | 개발 |
+| `package.json` | 의존성과 실행 명령(P7) | 개발 |
 | (없음) | 배포 스냅샷은 디렉터리로 두지 않고 기준 브랜치의 버전 태그로 구분한다(P10) | - |
 
 ## P4. 파일 담당표
 
 | 파일·디렉터리 | 담당 역할 |
 | :--- | :--- |
-| `AGENTS.md`, `CLAUDE.md`, `docs/agents/`(`common/`, `PROJECT.md`), `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
-| TODO(미정: 로드맵 문서, 예 `docs/standards/ROADMAP.md`) | 로드맵 |
+| `AGENTS.md`, `CLAUDE.md`, `docs/agents/common/`, `docs/agents/project/PROJECT.md`, `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
+| `docs/ROADMAP.md` (우선순위·버전 범위) | 로드맵 |
 | P3의 개발 소스·프로토타입·테스트, 작업 문서(`docs/process/`, `docs/plans/`), 아키텍처 문서, 매뉴얼 | 개발 |
 | 패치노트·배포 이력, `README.md`의 배포 안내 | 개발 (등급 3: 사용자 승인 필요) |
 | PR 병합, 버전 태그, 배포 진행 (파일 아님) | 관리자 (등급 3: 사용자 승인 필요) |
 
+- `docs/ROADMAP.md`는 아직 없다. 로드맵 역할이 처음 작업할 때 만든다. 그 전까지 버전 계획 후보는 `README.md`의 "버전 계획"에 있다.
+
 ## P5. 커밋 메시지 값
 
-커밋 메시지 `<타입>(<버전> · <서비스> : <작업 영역>)`의 서비스·작업 영역은 아래 표에서 고른다. 서비스마다 작업 이력 파일이 하나씩 있다([WORKFLOW.md](common/WORKFLOW.md) 2절). 새 값이 필요하면 표에 먼저 추가한다.
+커밋 메시지 `<타입>(<버전> · <서비스> : <작업 영역>)`의 서비스·작업 영역은 아래 표에서 고른다. 서비스마다 작업 이력 파일이 하나씩 있다([WORKFLOW.md](../common/WORKFLOW.md) 2절). 새 값이 필요하면 표에 먼저 추가한다.
 
 | 서비스 | 작업 영역 | 설명 | 작업 이력 파일 |
 | :--- | :--- | :--- | :--- |
 | `common` | `workflow`, `policy`, `tooling` | 저장소 공통 작업: 작업 절차, 운영 규칙(에이전트 문서 등), 개발 도구·설정 | `docs/process/common-process.md` |
 | `docs` | `manual`, `guide`, `roadmap` | 문서 작업: 사용 설명서, 개발 안내, 로드맵 | `docs/process/docs-process.md` |
-| TODO(미정: 예, `app`) | TODO(미정: 예, `ui`, `calendar`, `event`) | 프로젝트 본체. 주제와 소스 구조가 정해진 뒤 작성 | TODO(예, `docs/process/app-process.md`) |
+| `app` | `task`, `calendar`, `reminder`, `category`, `backup`, `editor`, `db`, `ui`, `build` | 앱 본체. 순서대로 업무, 일정·캘린더, 알림·트레이, 프로젝트·태그 분류, 백업·복원, Editor 패키지 연동, DB·스키마, 공통 화면, 설치 파일 | `docs/process/app-process.md` |
 
 ## P6. (비움)
 
-- 작업 이력·계획 문서는 공통 문서 [WORKFLOW.md](common/WORKFLOW.md) 2절로 옮겼다.
+- 작업 이력·계획 문서는 공통 문서 [WORKFLOW.md](../common/WORKFLOW.md) 2절로 옮겼다.
 
 ## P7. 작업 경로·명령
 
@@ -88,10 +98,14 @@
 | 프로토타입 경로 | `prototypes/<후보>/preview-sample.html` |
 | 검수 서버 | `127.0.0.1:18080` (실행 설정은 `.claude/launch.json`) |
 | 형식 검사·전체 회귀 시점 | 사용자 → 통합, 통합 → 배포 준비 병합 요청(PR) 전에 실행한다. 사용자 브랜치의 작업 단위에서는 그 작업의 대상 검사만 실행한다 |
-| 형식 검사 명령 | TODO(미정: 소스 구조가 정해진 뒤 작성) |
-| 전체 회귀 명령 | TODO(미정: 소스 구조가 정해진 뒤 작성) |
+| 형식 검사 명령 | `npm run lint` (ESLint + Prettier 검사) |
+| 단위 검사 명령 | `npm test` (Vitest) |
+| 전체 회귀 명령 | `npm run lint`, `npm test`, `npm run test:e2e`(Playwright로 Electron 화면 검사)를 차례로 실행한다 |
+| 개발 실행 | `npm run dev` |
 
-- 통합 → 배포 준비 PR 전의 회귀는 통합 브랜치 상태로 돌려야 한다. 브랜치를 바꾸지 않고, 개발이 임시 작업 폴더(`git worktree add --detach <임시경로> origin/integration`)에서 실행한 뒤 지운다([GIT.md](common/GIT.md) 3절).
+- 명령 이름은 계획이다. 개발을 시작할 때 `package.json`에 이 이름으로 만든다.
+
+- 통합 → 배포 준비 PR 전의 회귀는 통합 브랜치 상태로 돌려야 한다. 브랜치를 바꾸지 않고, 개발이 임시 작업 폴더(`git worktree add --detach <임시경로> origin/integration`)에서 실행한 뒤 지운다([GIT.md](../common/GIT.md) 3절).
 
 ## P8. 승인 등급 조정
 
@@ -104,7 +118,34 @@
 
 ## P9. 기술 제약
 
-- TODO(미정: 프로젝트 주제와 기술 스택이 정해진 뒤 작성. 예, 의존성 정책, 코드 형식 규칙, 이름 규칙)
+**보안**
+- Electron 창은 `contextIsolation`과 `sandbox`를 켜고, `nodeIntegration`은 끈다.
+- 화면(renderer)은 DB나 파일에 직접 접근하지 않는다. `src/preload/`가 여는 IPC API로만 접근한다.
+- 외부 네트워크는 호출하지 않는다. 네트워크가 없어도 모든 기능이 동작해야 한다.
+
+**데이터**
+- DB는 메인 프로세스만 연다.
+- 모든 테이블에 다음 칸을 둔다. 나중에 공유·동기화를 붙일 때 구조를 바꾸지 않기 위해서다.
+  - `id`: UUID
+  - `created_at`, `updated_at`
+  - `deleted_at`: 삭제는 지운 표시만 한다
+- 스키마 변경은 `migrations/`에 새 파일로만 추가한다. 이미 배포한 마이그레이션은 고치지 않는다.
+- 마이그레이션을 적용하기 전에 DB를 자동으로 백업한다.
+- 데이터가 사라지거나 깨지는 것은 가장 큰 실패로 본다. 저장·삭제·복원 코드에는 검사를 꼭 붙인다.
+
+**의존성**
+- 가벼운 구성을 유지한다. 새 라이브러리를 더하기 전에 계획 문서에 이유를 적는다.
+- 기본으로 쓸 라이브러리: React, Vite, Electron, electron-builder, better-sqlite3, dayjs, rrule. 캘린더 화면은 프로토타입 단계에서 직접 구현할지, 무료 캘린더 라이브러리를 쓸지 정한다.
+- 상태 관리는 React 기본 기능(Context + hooks)으로 시작한다.
+
+**Editor 패키지**
+- `vendor/editor-packages/`의 파일은 고치지 않는다.
+- 업데이트할 때는 Editor 프로젝트의 새 release를 통째로 복사하고, `VERSION.md`에 출처 버전과 커밋을 적는다.
+- 저장은 `onSave`·`onAutoSave`로 받아 SQLite `documents` 테이블에 넣는다. 바이너리가 섞인 데이터는 JSON 문자열로 바꾸지 않고 BLOB으로 저장한다.
+
+**코드**
+- JavaScript(ES 모듈)로 쓴다. 함수 설명은 JSDoc과 한국어 주석으로 단다.
+- 형식은 Prettier 설정을 따른다. `npm run lint`가 통과해야 한다.
 
 ## P10. 버전·배포 정책
 
@@ -117,7 +158,18 @@
     - 예: `v0.1.0`(첫 배포) → `v0.2.0`(기능 추가) → `v0.2.1`(버그 수정) → `v1.0.0`(정식 출시)
   - 태그는 `main`에 병합된 배포 커밋에만 단다. 설명을 담는 주석 태그를 쓴다. 예: `git tag -a v0.1.0 origin/main -m "v0.1.0 배포: 월간 일정 보기"` 후 `git push origin v0.1.0`(등급 3)
   - 한 번 올린 태그는 지우거나 옮기지 않는다. 고칠 것이 있으면 다음 번호로 새로 배포한다.
-- TODO(미정: 배포 절차와 명령, 배포 이력 문서)
+- **설치 파일**: electron-builder로 만든다.
+
+  | OS | 파일 | 빌드 위치 |
+  | :--- | :--- | :--- |
+  | Windows | `.exe` (설치 프로그램) | Windows PC |
+  | Mac | `.dmg` | Mac (better-sqlite3가 OS마다 따로 빌드되기 때문) |
+
+- **배포 방식**: 설치 파일을 사내에 직접 나눠 준다. 자동 업데이트는 넣지 않고, 업데이트도 새 설치 파일로 한다.
+- **코드 서명**: 1차에서는 하지 않는다. 설치할 때 뜨는 보안 경고(Windows SmartScreen, Mac Gatekeeper)를 넘기는 방법을 `README.md`에 안내한다.
+- **업데이트 시 데이터 보호**: 새 버전이 처음 실행되면 마이그레이션을 적용하기 전에 DB를 자동으로 백업한다(P9).
+- **배포 이력**: 패치노트는 `docs/RELEASE_LOG.md`에 버전별로 추가한다. 설치 파일은 같은 버전 태그의 GitHub Release에 첨부한다.
+- TODO(미정: 설치 파일을 만드는 `npm run` 명령 이름은 개발을 시작할 때 정한다)
 - 병합·태그·배포는 관리자가 사용자 승인(등급 3) 후에 한다. 패치노트와 배포 이력은 개발이 사용자 브랜치에서 작성해 같은 경로로 올린다. 커밋 안 된 파일은 배포에 넣지 않는다. 기존 배포 버전은 임의로 덮어쓰지 않는다.
 
 ## P11. 협업 설정
@@ -146,3 +198,5 @@
 | 2026-11-27 | 작업 문서 구조를 공통으로 옮기고 P6은 비움. 병합·태그·배포는 관리자, 파일 수정은 개발로 나눔 |
 | 2026-11-27 | 승인 등급은 사용자 브랜치 안 작업에 적용, 형식 검사·전체 회귀는 병합 요청 전으로 옮김. P2 비고·P5 표·P7 값 작성 |
 | 2026-11-27 | 공통 문서 v1.1: 한 파일 구조를 핵심 `AGENTS.md`와 영역별 문서(`docs/agents/common/` GIT·WORKFLOW·MESSAGING·ROLES)로 나누고, 프로젝트 전용 설정은 이 문서로 옮김 |
+| 2026-11-27 | 기획 인터뷰 결과 반영: P1 목적·스택·저장·외부 패키지, P3 디렉터리 구조, P5 `app` 작업 영역, P7 검사 명령, P9 기술 제약, P10 설치 파일·배포 방식 |
+| 2026-11-27 | 공통 문서 v1.2: 이 문서를 `docs/agents/project/PROJECT.md`로 옮기고 공통 문서의 참조를 고침. 로드맵 문서 경로를 `docs/ROADMAP.md`로 정함(P4) |
