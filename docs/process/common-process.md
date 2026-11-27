@@ -1,0 +1,31 @@
+# common 작업 이력
+
+> 저장소 공통 작업(작업 절차·운영 규칙·개발 도구)의 작업 이력이다. 작업이 끝날 때마다 맨 아래에 항목을 추가한다. 다른 사용자가 쓴 항목은 고치거나 지우지 않는다([WORKFLOW.md](../agents/common/WORKFLOW.md) 2절).
+
+### 2026-11-28 · workflow · 9antry
+- 작업: v0.1.0 구현 계획 문서 작성과 확정 (`docs/plans/9antry/2026-11-28-workflow.md`)
+  - 초안 → 로드맵 결정 D1~D10 반영 → 스켈레톤 UI 반영·계획 값 8건 확정 → Editor 연동 검증 보류(D11)·자동 백업 값 확정
+- 커밋: a0f8b2d, 850c249, 6c74958, d1f8b39
+- 검증: 문서 작업이라 검사 대상 없음
+- 남은 일·한계: Editor 관련 단계 7은 보류(D11)
+- 다음에 이어서 진행할 작업 (Next TODOs):
+  - [ ] 계획 단계 0부터 차례로 구현
+
+### 2026-11-28 · tooling · 9antry
+- 작업: v0.1 계획 단계 0(초기 설정)
+  - `package.json`과 P7 명령(`dev`, `build`, `lint`, `format`, `test`, `test:e2e`), 의존성 버전 고정(Electron 45.5.0, better-sqlite3 13.2.0, React 19.3.1, electron-vite 6.0.0 등)
+  - electron-vite 설정: preload를 CommonJS(`out/preload/index.cjs`)로 빌드(sandbox 조건), 정식 빌드 화면에 CSP `default-src 'self'` 삽입
+  - 최소 앱: 보안 설정(`contextIsolation`·`sandbox` 켬, `nodeIntegration` 끔), 페이지 이동·새 창 차단, 세션에서 http(s) 요청 차단(개발 실행은 개발 서버만 허용), 권한 요청 거절, 앱 한 개만 실행, `window.api.app.getInfo()`
+  - ESLint(flat config)·Prettier·Vitest·Playwright 설정
+  - 계획 R1 해결: better-sqlite3가 Electron용으로 빌드되므로 `npm test`는 `tests/tools/run-vitest.js`로 Vitest를 Electron의 Node(`ELECTRON_RUN_AS_NODE`)에서 실행한다. 새 라이브러리는 더하지 않았다
+  - ESLint는 9.x를 쓴다. `eslint-plugin-react` 7.37.5가 ESLint 10을 아직 지원한다고 밝히지 않아서다
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 6건 통과·실패 0 / `npm run test:e2e` 7건 통과·실패 0 (Windows 11)
+  - 화면 검사 항목: 창 표시와 preload API, 창 보안 설정 값, 화면에 `require`·`process` 없음, CSP 적용, 화면·메인 양쪽의 http 요청 차단(이 PC 안의 임시 서버로 확인), 새 창 차단
+- 남은 일·한계:
+  - `npm run dev`(개발 실행)는 창이 뜨는지 눈으로 확인하지 않았다. 빌드와 화면 검사는 정식 빌드 기준이다
+  - `.gitignore`에 `node_modules/`·`out/`·`dist/`·`test-results/`·`playwright-report/` 추가가 필요하다. 담당표(P4)에 없는 파일이라 관리자에게 확인을 요청했다
+  - `npm install` 결과 moderate 취약점 6건 보고가 있다(개발 도구 의존성). 단계 8(설치 파일) 전에 다시 확인한다
+  - 검수 서버(`.claude/launch.json`)는 Python `http.server`로 저장소 루트를 띄운다. 프로토타입 주소는 `http://127.0.0.1:18080/prototypes/<후보>/preview-sample.html`이 된다
+- 다음에 이어서 진행할 작업 (Next TODOs):
+  - [ ] 단계 1 DB 기반(`app : db`): 경로, 연결, 마이그레이션과 적용 전 백업, `0001_init.sql`, 작업 이력 `docs/process/app-process.md` 생성

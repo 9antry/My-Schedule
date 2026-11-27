@@ -1,0 +1,50 @@
+// 메인 창 만들기와 창 단위 보안 설정.
+import { BrowserWindow } from 'electron';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const currentDir = path.dirname(fileURLToPath(import.meta.url));
+
+/** 창의 보안 설정(P9). 검사에서도 이 값을 기준으로 확인한다. */
+export const SECURE_WEB_PREFERENCES = Object.freeze({
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false,
+  webSecurity: true,
+  allowRunningInsecureContent: false,
+  webviewTag: false,
+});
+
+/**
+ * 메인 창을 만든다. 다른 페이지로 이동하거나 새 창을 여는 것은 막는다.
+ * @param {{ devServerUrl?: string }} [options]
+ * @returns {BrowserWindow}
+ */
+export function createMainWindow({ devServerUrl } = {}) {
+  const win = new BrowserWindow({
+    width: 1200,
+    height: 800,
+    minWidth: 800,
+    minHeight: 560,
+    title: 'My-Schedule',
+    show: false,
+    webPreferences: {
+      ...SECURE_WEB_PREFERENCES,
+      preload: path.join(currentDir, '../preload/index.cjs'),
+    },
+  });
+
+  win.once('ready-to-show', () => win.show());
+
+  // 앱 화면 밖으로 이동하지 않는다(링크 클릭·끌어다 놓기 등).
+  win.webContents.on('will-navigate', (event) => event.preventDefault());
+  // 새 창은 열지 않는다.
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  if (devServerUrl) {
+    win.loadURL(devServerUrl);
+  } else {
+    win.loadFile(path.join(currentDir, '../renderer/index.html'));
+  }
+  return win;
+}

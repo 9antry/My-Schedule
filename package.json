@@ -1,0 +1,39 @@
+{
+  "name": "my-schedule",
+  "productName": "My-Schedule",
+  "version": "0.0.0",
+  "description": "사내 직원용 개인 업무·일정 관리 데스크톱 앱",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "test": "node tests/tools/run-vitest.js run",
+    "test:e2e": "electron-vite build && playwright test",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@playwright/test": "1.65.1",
+    "@vitejs/plugin-react": "6.3.0",
+    "electron": "45.5.0",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "10.1.9",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
+  }
+}
