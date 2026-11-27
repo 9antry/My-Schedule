@@ -1,0 +1,19 @@
+// DB 연결 열기. DB는 메인 프로세스만 연다(P9).
+import Database from 'better-sqlite3';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/**
+ * DB 파일을 열고 기본 설정을 적용한다. 폴더가 없으면 만든다.
+ * @param {string} file DB 파일 경로
+ * @param {{ readonly?: boolean }} [options]
+ * @returns {import('better-sqlite3').Database}
+ */
+export function openDatabase(file, { readonly = false } = {}) {
+  if (!readonly) fs.mkdirSync(path.dirname(file), { recursive: true });
+  const db = new Database(file, { readonly, fileMustExist: readonly });
+  db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
+  if (!readonly) db.pragma('journal_mode = WAL');
+  return db;
+}

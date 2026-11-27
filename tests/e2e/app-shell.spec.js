@@ -1,19 +1,24 @@
 // 단계 0 화면 검사: 창이 뜨고, 보안 설정과 네트워크 차단이 적용되는지 확인한다.
-import { _electron as electron, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import fs from 'node:fs';
 import http from 'node:http';
+import { launchApp, makeDataDir } from './helpers.js';
 
 /** @type {import('@playwright/test').ElectronApplication} */
 let app;
 /** @type {import('@playwright/test').Page} */
 let page;
+let dataDir;
 
 test.beforeAll(async () => {
-  app = await electron.launch({ args: ['.'] });
+  dataDir = makeDataDir();
+  app = await launchApp(dataDir);
   page = await app.firstWindow();
 });
 
 test.afterAll(async () => {
   await app?.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
 test('창이 뜨고 preload API로 앱 정보를 받는다', async () => {
