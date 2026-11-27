@@ -25,7 +25,7 @@
 | 프로젝트 이름 | My-Schedule |
 | 목적 | 사내 직원이 개인 업무(할 일)와 일정(캘린더)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 업무관리·일정관리이고, 공유·보고 기능은 2차 후보로 보류한다 |
 | 대상 OS | Windows, Mac |
-| 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다 |
+| 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다. 데이터를 불러오는 동안은 스켈레톤 UI로 표시한다(P9) |
 | 데이터 저장 | DB 서버 없이 각 PC의 SQLite 파일 하나에 저장한다(better-sqlite3, 앱에 포함) |
 | 외부 패키지 | Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다 |
 | 작업 폴더 | 저장소 루트(`.`). 모든 경로는 여기를 기준으로 한다 |
@@ -141,6 +141,10 @@
 - 기본으로 쓸 라이브러리: React, Vite, Electron, electron-builder, better-sqlite3, dayjs, rrule. 캘린더 화면은 프로토타입 단계에서 직접 구현할지, 무료 캘린더 라이브러리를 쓸지 정한다.
 - 상태 관리는 React 기본 기능(Context + hooks)으로 시작한다.
 
+**화면**
+- 데이터를 불러오는 동안은 빈 화면이나 회전 아이콘 대신 스켈레톤 UI(실제 화면 모양의 회색 자리 표시)를 보여 준다. 목록, "오늘" 화면, 캘린더처럼 데이터를 읽어 그리는 화면에 적용한다.
+- 스켈레톤은 별도 라이브러리 없이 React 컴포넌트와 CSS로 만들어 공용 컴포넌트로 같이 쓴다(가벼운 구성 유지). 라이브러리가 필요해지면 계획 문서에 이유를 적는다.
+
 **Editor 패키지**
 - `vendor/editor-packages/`의 파일은 고치지 않는다.
 - 업데이트할 때는 Editor 프로젝트의 새 release를 통째로 복사하고, `VERSION.md`에 출처 버전과 커밋을 적는다.
@@ -208,3 +212,4 @@
 | 2026-11-27 | 공통 문서 v1.2: 이 문서를 `docs/agents/project/PROJECT.md`로 옮기고 공통 문서의 참조를 고침. 로드맵 문서 경로를 `docs/ROADMAP.md`로 정함(P4) |
 | 2026-11-27 | 공통 문서 v1.3: GitHub PR 대신 로컬 병합으로 변경. 사용자 → `integration`은 병합 세션(새 역할)이, `release`·`main`과 태그는 저장소 관리자(@9antry)가 직접 병합·푸시(P2, P4, P7, P10, P11) |
 | 2026-11-27 | 공통 문서 v1.4: 에이전트는 어떤 브랜치도 푸시하지 않고 "푸시 준비 완료"까지만 보고, 푸시는 사용자가 직접 함(P4, P7, P11) |
+| 2026-11-28 | 기술 스택에 스켈레톤 UI 추가: 데이터 로딩 중 표시 방식, 라이브러리 없이 공용 컴포넌트로 구현(P1, P9) |
