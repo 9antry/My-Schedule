@@ -49,6 +49,7 @@
 | 구분 | 사용 기술 |
 | :--- | :--- |
 | 앱 | Electron + React + JavaScript(ES 모듈) |
+| 화면 | 데이터를 불러오는 동안 스켈레톤 UI 표시(라이브러리 없이 공용 컴포넌트로 구현) |
 | 빌드·설치 파일 | Vite, electron-builder |
 | 데이터 | SQLite(better-sqlite3). 각 PC의 파일 하나에 저장하고 DB 서버는 없습니다 |
 | 날짜·반복 | dayjs, rrule |
