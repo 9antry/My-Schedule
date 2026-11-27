@@ -8,7 +8,7 @@
 | :--- | :--- |
 | 현재 버전 | **없음 (기획 단계)**: 아직 배포한 버전이 없습니다 |
 | 다음 목표 | `v0.1.0`: 업무 목록·상태·분류, DB, 백업 |
-| 진행 중 | `v0.1.0` 구현 계획 확정 후 구현 시작(단계 0 초기 설정부터, [계획](docs/plans/9antry/2026-11-28-workflow.md)). Editor 패키지 적용은 보류 |
+| 진행 중 | `v0.1.0` 구현: 단계 0 초기 설정 완료, 단계 1 DB 기반 진행([계획](docs/plans/9antry/2026-11-28-workflow.md)). Editor 패키지 적용은 보류 |
 | 최근 변경 | 2026-11-28 로드맵 확정([docs/ROADMAP.md](docs/ROADMAP.md)), 역할 세션 5개(관리자·로드맵·분석·개발·병합) 구성 |
 
 > 에이전트 문서(`docs/agents/project/PROJECT.md`)는 현재 버전을 이 표에서 확인합니다. 배포할 때마다 이 표를 갱신하세요.
@@ -90,14 +90,16 @@ docs/            문서
 
 ## 개발
 
-개발 명령은 개발을 시작할 때 `package.json`에 만듭니다.
+처음 받은 뒤 `npm install`을 한 번 실행합니다. 명령은 `package.json`에 있습니다.
 
 | 명령 | 용도 |
 | :--- | :--- |
 | `npm run dev` | 개발 실행 |
-| `npm run lint` | 형식 검사 |
+| `npm run build` | 앱 빌드 |
+| `npm run lint` | 형식 검사 (ESLint + Prettier) |
+| `npm run format` | 형식 자동 정리 |
 | `npm test` | 단위 검사 |
-| `npm run test:e2e` | Electron 화면 검사 |
+| `npm run test:e2e` | Electron 화면 검사 (빌드 후 실행) |
 
 **브랜치 흐름**: `user/<사용자 ID>` → `integration` → `release` → `main`
 
