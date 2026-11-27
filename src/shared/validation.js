@@ -11,6 +11,8 @@ export const TASK_FIELDS = Object.freeze([
   'priority',
   'startDate',
   'dueDate',
+  'projectId',
+  'tagIds',
 ]);
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -63,6 +65,45 @@ export function normalizeTaskInput(input, { partial = false, fields = TASK_FIELD
     if (v == null || v === '') out[key] = null;
     else if (!isValidDateString(v)) errors[key] = '날짜 형식이 올바르지 않습니다.';
     else out[key] = v;
+  }
+  if (has('projectId')) {
+    const v = input.projectId;
+    if (v == null || v === '') out.projectId = null;
+    else if (typeof v !== 'string' || v.length > 64)
+      errors.projectId = '프로젝트 값이 올바르지 않습니다.';
+    else out.projectId = v;
+  }
+  if (has('tagIds')) {
+    const v = input.tagIds;
+    if (!Array.isArray(v) || v.some((id) => typeof id !== 'string' || !id || id.length > 64))
+      errors.tagIds = '태그 값이 올바르지 않습니다.';
+    else if (new Set(v).size > LIMITS.tagsPerTask)
+      errors.tagIds = `태그는 ${LIMITS.tagsPerTask}개까지 붙일 수 있습니다.`;
+    else out.tagIds = [...new Set(v)];
+  }
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  return out;
+}
+
+/**
+ * 프로젝트·태그 입력을 검사한다.
+ * @param {unknown} input
+ * @param {{ partial?: boolean }} [options]
+ * @returns {{ name?: string }}
+ */
+export function normalizeCategoryInput(input, { partial = false } = {}) {
+  if (!isPlainObject(input)) throw new ValidationError({ _: '입력이 올바르지 않습니다.' });
+  const errors = {};
+  for (const key of Object.keys(input)) {
+    if (key !== 'name') errors[key] = `알 수 없는 칸입니다: ${key}`;
+  }
+  const out = {};
+  if ('name' in input || !partial) {
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
+    if (!name) errors.name = '이름을 적어 주세요.';
+    else if (name.length > LIMITS.categoryName)
+      errors.name = `이름은 ${LIMITS.categoryName}자까지 쓸 수 있습니다.`;
+    else out.name = name;
   }
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return out;

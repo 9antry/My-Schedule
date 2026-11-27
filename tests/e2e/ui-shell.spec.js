@@ -30,10 +30,10 @@ test('불러오기가 늦으면 스켈레톤을 보였다가 데이터로 바꾼
   const { app, page } = await openApp(dataDir, { MY_SCHEDULE_TEST_IPC_DELAY_MS: '1200' });
   try {
     await goTo(page, '설정');
-    await expect(page.getByTestId('skeleton')).toBeVisible();
+    await expect(page.locator('section.settings').getByTestId('skeleton')).toBeVisible();
     await expect(page.locator('section.settings')).toHaveAttribute('aria-busy', 'true');
     await expect(page.getByTestId('app-version')).toBeVisible({ timeout: 5000 });
-    await expect(page.getByTestId('skeleton')).toHaveCount(0);
+    await expect(page.locator('section.settings').getByTestId('skeleton')).toHaveCount(0);
   } finally {
     await app.close();
   }
@@ -64,10 +64,10 @@ test('불러오기에 실패하면 스켈레톤 대신 오류 안내를 보인�
   });
   try {
     await goTo(page, '설정');
-    await expect(page.getByTestId('skeleton')).toBeVisible();
+    await expect(page.locator('section.settings').getByTestId('skeleton')).toBeVisible();
     const alert = page.getByRole('alert');
     await expect(alert).toContainText('데이터를 불러오지 못했습니다');
-    await expect(page.getByTestId('skeleton')).toHaveCount(0);
+    await expect(page.locator('section.settings').getByTestId('skeleton')).toHaveCount(0);
     await expect(alert.getByRole('button', { name: '다시 불러오기' })).toBeVisible();
   } finally {
     await app.close();

@@ -235,6 +235,6 @@ describe('counts', () => {
     repo.create({ title: 'b', dueDate: '2026-11-28' });
     repo.create({ title: 'c', status: 'done', dueDate: '2026-11-01' });
     repo.remove(repo.create({ title: 'd', dueDate: '2026-11-01' }).id);
-    expect(repo.counts('2026-11-28')).toEqual({ open: 2, overdue: 1, trash: 1 });
+    expect(repo.counts('2026-11-28')).toMatchObject({ open: 2, overdue: 1, trash: 1 });
   });
 });

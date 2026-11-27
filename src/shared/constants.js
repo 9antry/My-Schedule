@@ -11,6 +11,14 @@ export const IPC = Object.freeze({
   TASKS_RESTORE: 'tasks:restore',
   TASKS_LIST_DELETED: 'tasks:listDeleted',
   TASKS_COUNTS: 'tasks:counts',
+  PROJECTS_LIST: 'projects:list',
+  PROJECTS_CREATE: 'projects:create',
+  PROJECTS_UPDATE: 'projects:update',
+  PROJECTS_REMOVE: 'projects:remove',
+  TAGS_LIST: 'tags:list',
+  TAGS_CREATE: 'tags:create',
+  TAGS_UPDATE: 'tags:update',
+  TAGS_REMOVE: 'tags:remove',
 });
 
 /** 업무 상태 값과 화면 이름(확정: 대기/진행/완료). */
@@ -31,4 +39,20 @@ export const TASK_SORTS = Object.freeze({
 export const DEFAULT_TASK_SORT = 'due-asc';
 
 /** 입력 길이 제한 */
-export const LIMITS = Object.freeze({ title: 200, description: 10000, query: 100 });
+export const LIMITS = Object.freeze({
+  title: 200,
+  description: 10000,
+  query: 100,
+  categoryName: 50,
+  tagsPerTask: 20,
+});
+
+/** 새 프로젝트에 차례로 붙이는 색(v0.1은 색 고르기 없음) */
+export const PROJECT_COLORS = Object.freeze([
+  '#2f5fd0',
+  '#2e7d5b',
+  '#9a6512',
+  '#7a4cc2',
+  '#c3352b',
+  '#2a7f8f',
+]);

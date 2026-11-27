@@ -34,6 +34,26 @@ const api = Object.freeze({
     /** 메뉴 건수. today는 'YYYY-MM-DD' */
     counts: (today) => call(IPC.TASKS_COUNTS, today),
   }),
+  projects: Object.freeze({
+    /** 살아 있는 프로젝트 목록 */
+    list: () => call(IPC.PROJECTS_LIST),
+    /** 프로젝트 만들기 { name } */
+    create: (input) => call(IPC.PROJECTS_CREATE, input),
+    /** 프로젝트 이름 바꾸기 { name } */
+    update: (id, patch) => call(IPC.PROJECTS_UPDATE, id, patch),
+    /** 프로젝트 지우기(업무는 남고 "프로젝트 없음"이 된다) */
+    remove: (id) => call(IPC.PROJECTS_REMOVE, id),
+  }),
+  tags: Object.freeze({
+    /** 살아 있는 태그 목록 */
+    list: () => call(IPC.TAGS_LIST),
+    /** 태그 만들기 { name } */
+    create: (input) => call(IPC.TAGS_CREATE, input),
+    /** 태그 이름 바꾸기 { name } */
+    update: (id, patch) => call(IPC.TAGS_UPDATE, id, patch),
+    /** 태그 지우기(업무에서도 떨어진다) */
+    remove: (id) => call(IPC.TAGS_REMOVE, id),
+  }),
 });
 
 contextBridge.exposeInMainWorld('api', api);

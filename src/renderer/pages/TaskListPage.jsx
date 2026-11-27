@@ -4,6 +4,7 @@ import { DEFAULT_TASK_SORT, PRIORITY, TASK_SORTS, TASK_STATUS } from '../../shar
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
+import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useToday } from '../hooks/useToday.js';
@@ -37,13 +38,14 @@ function SearchBox({ value, onChange }) {
 }
 
 /**
- * @param {{ title: string, scope?: { projectId?: string, tagId?: string }, tagNames?: Record<string, string>, headActions?: import('react').ReactNode }} props
+ * @param {{ title: string, scope?: { projectId?: string, tagId?: string }, headActions?: import('react').ReactNode }} props
  * @returns {import('react').JSX.Element}
  */
-export default function TaskListPage({ title, scope = {}, tagNames, headActions }) {
+export default function TaskListPage({ title, scope = {}, headActions }) {
   const { dataVersion, selectedTaskId, selectTask } = useAppState();
   const { toggleDone } = useTaskActions();
   const today = useToday();
+  const { tagNames } = useCategories();
   const [filters, setFilters] = useState({
     query: '',
     status: '',

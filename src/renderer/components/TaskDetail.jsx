@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { DEFAULT_PRIORITY, PRIORITY, TASK_STATUS } from '../../shared/constants.js';
 import { assertDateOrder, normalizeTaskInput } from '../../shared/validation.js';
+import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -15,6 +16,8 @@ const EMPTY = {
   startDate: '',
   dueDate: '',
   description: '',
+  projectId: '',
+  tagIds: [],
 };
 
 /**
@@ -28,6 +31,9 @@ const toDraft = (task) => ({
   startDate: task.startDate || '',
   dueDate: task.dueDate || '',
   description: task.description || '',
+  // 지운 프로젝트는 이름이 오지 않는다 → "프로젝트 없음"으로 보인다(확정 9절 4번).
+  projectId: task.projectName ? task.projectId : '',
+  tagIds: task.tagIds,
 });
 
 /**
@@ -42,6 +48,8 @@ function draftToInput(draft) {
     startDate: draft.startDate,
     dueDate: draft.dueDate,
     description: draft.description,
+    projectId: draft.projectId || null,
+    tagIds: draft.tagIds,
   });
   assertDateOrder(input);
   return input;
@@ -55,10 +63,16 @@ function draftToInput(draft) {
 function TaskForm({ initial, isNew, task, onSaved }) {
   const { notify, dataChanged } = useAppState();
   const { removeTask } = useTaskActions();
+  const { projects, tags } = useCategories();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  const toggleTag = (tagId, on) =>
+    setDraft((d) => ({
+      ...d,
+      tagIds: on ? [...d.tagIds, tagId] : d.tagIds.filter((x) => x !== tagId),
+    }));
 
   const submit = async (e) => {
     e.preventDefault();
@@ -149,6 +163,38 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         {dateError && <div className="field-error">{dateError}</div>}
       </div>
       <div className="field">
+        <label htmlFor="d-project">프로젝트</label>
+        <select id="d-project" value={draft.projectId} onChange={set('projectId')}>
+          <option value="">프로젝트 없음</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        {errors.projectId && <div className="field-error">{errors.projectId}</div>}
+      </div>
+      <fieldset className="field">
+        <legend className="label">태그</legend>
+        {tags.length ? (
+          <div className="tag-picks">
+            {tags.map((g) => (
+              <label key={g.id}>
+                <input
+                  type="checkbox"
+                  checked={draft.tagIds.includes(g.id)}
+                  onChange={(e) => toggleTag(g.id, e.target.checked)}
+                />
+                #{g.name}
+              </label>
+            ))}
+          </div>
+        ) : (
+          <p className="meta">태그가 없습니다. 왼쪽 메뉴의 태그 +로 만들 수 있습니다.</p>
+        )}
+        {errors.tagIds && <div className="field-error">{errors.tagIds}</div>}
+      </fieldset>
+      <div className="field">
         <label htmlFor="d-desc">설명</label>
         <textarea
           id="d-desc"
@@ -184,8 +230,14 @@ function TaskForm({ initial, isNew, task, onSaved }) {
  * @returns {import('react').JSX.Element | null}
  */
 export default function TaskDetail() {
-  const { selectedTaskId, selectTask } = useAppState();
+  const { selectedTaskId, selectTask, view } = useAppState();
   const isNew = selectedTaskId === 'new';
+  // 프로젝트·태그 화면에서 만들면 그 분류를 미리 넣는다.
+  const newInitial = {
+    ...EMPTY,
+    projectId: view.kind === 'project' ? view.id : '',
+    tagIds: view.kind === 'tag' ? [view.id] : [],
+  };
   const { data, error, showSkeleton, reload } = useLoadedData(
     () => (isNew ? Promise.resolve(null) : window.api.tasks.get(selectedTaskId)),
     [selectedTaskId],
@@ -201,7 +253,7 @@ export default function TaskDetail() {
 
   let body = null;
   if (isNew) {
-    body = <TaskForm key="new" initial={EMPTY} isNew onSaved={(t) => selectTask(t.id)} />;
+    body = <TaskForm key="new" initial={newInitial} isNew onSaved={(t) => selectTask(t.id)} />;
   } else if (showSkeleton) {
     body = (
       <div data-testid="skeleton" aria-hidden="true">

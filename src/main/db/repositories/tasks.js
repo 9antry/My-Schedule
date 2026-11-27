@@ -98,6 +98,58 @@ export function createTaskRepository(
     return row;
   };
 
+  /**
+   * 프로젝트·태그가 살아 있는지 검사한다.
+   * @param {{ projectId?: string | null, tagIds?: string[] }} v
+   * @param {string | null} [unchangedProjectId] 이미 연결된 프로젝트(지웠어도 그대로 두는 것은 허용)
+   */
+  const assertCategoryRefs = (v, unchangedProjectId = null) => {
+    if (v.projectId && v.projectId !== unchangedProjectId) {
+      const p = db
+        .prepare('SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL')
+        .get(v.projectId);
+      if (!p) throw new ValidationError({ projectId: '프로젝트를 찾을 수 없습니다.' });
+    }
+    if (v.tagIds?.length) {
+      const n = db
+        .prepare(
+          `SELECT count(*) AS n FROM tags WHERE deleted_at IS NULL AND id IN (${v.tagIds.map(() => '?').join(',')})`,
+        )
+        .get(...v.tagIds).n;
+      if (n !== v.tagIds.length) throw new ValidationError({ tagIds: '태그를 찾을 수 없습니다.' });
+    }
+  };
+
+  /**
+   * 업무의 태그를 주어진 목록으로 맞춘다. 뗀 태그는 연결에 지운 표시만 한다.
+   * @param {string} taskId
+   * @param {string[]} tagIds
+   * @param {string} ts
+   */
+  const setTags = (taskId, tagIds, ts) => {
+    const current = db
+      .prepare('SELECT id, tag_id FROM task_tags WHERE task_id = ? AND deleted_at IS NULL')
+      .all(taskId);
+    const want = new Set(tagIds);
+    for (const link of current) {
+      if (!want.has(link.tag_id)) {
+        db.prepare('UPDATE task_tags SET deleted_at = ?, updated_at = ? WHERE id = ?').run(
+          ts,
+          ts,
+          link.id,
+        );
+      }
+    }
+    const have = new Set(current.map((l) => l.tag_id));
+    for (const tagId of tagIds) {
+      if (!have.has(tagId)) {
+        db.prepare(
+          'INSERT INTO task_tags (id, task_id, tag_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        ).run(newId(), taskId, tagId, ts, ts);
+      }
+    }
+  };
+
   const repo = {
     /**
      * 살아 있는 업무 목록. 완료 업무는 includeDone이거나 상태 조건이 완료일 때만 포함한다(확정 9절 6번).
@@ -154,6 +206,7 @@ export function createTaskRepository(
       const v = normalizeTaskInput(input);
       const task = { status: 'todo', priority: 2, ...v };
       assertDateOrder(task);
+      assertCategoryRefs(task);
       const id = newId();
       const ts = now();
       const cols = Object.keys(task).filter((k) => COLUMNS[k]);
@@ -162,6 +215,7 @@ export function createTaskRepository(
           `INSERT INTO tasks (id, ${cols.map((k) => COLUMNS[k]).join(', ')}, completed_at, created_at, updated_at)
            VALUES (?, ${cols.map(() => '?').join(', ')}, ?, ?, ?)`,
         ).run(id, ...cols.map((k) => task[k] ?? null), task.status === 'done' ? ts : null, ts, ts);
+        if (task.tagIds) setTags(id, task.tagIds, ts);
       });
       create();
       return repo.get(id);
@@ -177,6 +231,7 @@ export function createTaskRepository(
       const v = normalizeTaskInput(patch, { partial: true });
       const merged = { ...before, ...v };
       assertDateOrder(merged);
+      assertCategoryRefs(v, before.projectId);
       const ts = now();
       const sets = Object.keys(v)
         .filter((k) => COLUMNS[k])
@@ -189,6 +244,7 @@ export function createTaskRepository(
         db.prepare(
           `UPDATE tasks SET ${sets.map((s) => `${s.col} = ?`).join(', ')} WHERE id = ?`,
         ).run(...sets.map((s) => s.value), id);
+        if (v.tagIds) setTags(id, v.tagIds, ts);
       });
       update();
       return repo.get(id);
@@ -235,7 +291,28 @@ export function createTaskRepository(
       const trash = db
         .prepare('SELECT count(*) AS n FROM tasks WHERE deleted_at IS NOT NULL')
         .get().n;
-      return { open, overdue, trash };
+      const byProject = Object.fromEntries(
+        db
+          .prepare(
+            `SELECT project_id AS id, count(*) AS n FROM tasks
+             WHERE deleted_at IS NULL AND status <> 'done' AND project_id IS NOT NULL
+             GROUP BY project_id`,
+          )
+          .all()
+          .map((r) => [r.id, r.n]),
+      );
+      const byTag = Object.fromEntries(
+        db
+          .prepare(
+            `SELECT tt.tag_id AS id, count(*) AS n FROM task_tags tt
+             JOIN tasks t ON t.id = tt.task_id
+             WHERE tt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status <> 'done'
+             GROUP BY tt.tag_id`,
+          )
+          .all()
+          .map((r) => [r.id, r.n]),
+      );
+      return { open, overdue, trash, byProject, byTag };
     },
 
     /** 오늘 화면용: 살아 있고 완료되지 않은 업무 전부 */

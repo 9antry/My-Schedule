@@ -2,6 +2,7 @@
 import { IPC } from '../../shared/constants.js';
 import { isValidDateString } from '../../shared/dates.js';
 import { ValidationError } from '../../shared/ipc-result.js';
+import { createProjectRepository, createTagRepository } from '../db/repositories/categories.js';
 import { createTaskRepository } from '../db/repositories/tasks.js';
 
 /**
@@ -21,6 +22,8 @@ function assertToday(today) {
  */
 export function createHandlers({ db, appInfo }) {
   const tasks = createTaskRepository(db);
+  const projects = createProjectRepository(db);
+  const tags = createTagRepository(db);
   return {
     [IPC.APP_GET_INFO]: appInfo,
     [IPC.TASKS_LIST]: (options) => tasks.list(options ?? {}),
@@ -31,5 +34,13 @@ export function createHandlers({ db, appInfo }) {
     [IPC.TASKS_RESTORE]: (id) => tasks.restore(id),
     [IPC.TASKS_LIST_DELETED]: () => tasks.listDeleted(),
     [IPC.TASKS_COUNTS]: (today) => tasks.counts(assertToday(today)),
+    [IPC.PROJECTS_LIST]: () => projects.list(),
+    [IPC.PROJECTS_CREATE]: (input) => projects.create(input),
+    [IPC.PROJECTS_UPDATE]: (id, patch) => projects.update(id, patch),
+    [IPC.PROJECTS_REMOVE]: (id) => projects.remove(id),
+    [IPC.TAGS_LIST]: () => tags.list(),
+    [IPC.TAGS_CREATE]: (input) => tags.create(input),
+    [IPC.TAGS_UPDATE]: (id, patch) => tags.update(id, patch),
+    [IPC.TAGS_REMOVE]: (id) => tags.remove(id),
   };
 }

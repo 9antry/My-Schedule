@@ -2,6 +2,7 @@
 import Sidebar from './components/Sidebar.jsx';
 import TaskDetail from './components/TaskDetail.jsx';
 import Toast from './components/Toast.jsx';
+import CategoryPage from './pages/CategoryPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import TaskListPage from './pages/TaskListPage.jsx';
 import TrashPage from './pages/TrashPage.jsx';
@@ -23,6 +24,10 @@ function Content() {
       break;
     case 'all':
       page = <TaskListPage title="전체 업무" />;
+      break;
+    case 'project':
+    case 'tag':
+      page = <CategoryPage kind={view.kind} id={view.id} />;
       break;
     default:
       page = <h1>오늘</h1>;
