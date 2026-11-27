@@ -1,6 +1,6 @@
 # MESSAGING.md - 세션 간 소통 규칙
 
-> 공통 문서 v1.3. 프로젝트에서 고치지 않는다. 세션 이름(메시지 주소)은 [PROJECT.md](../project/PROJECT.md) [P2]에 있다.
+> 공통 문서 v1.4. 프로젝트에서 고치지 않는다. 세션 이름(메시지 주소)은 [PROJECT.md](../project/PROJECT.md) [P2]에 있다.
 
 **읽는 때**: 세션 간 메시지를 보내거나 받을 때.
 
