@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 주요 화면 프로토타입</title>
+<style>
+  /* 프로토타입 A: 견본 데이터는 메모리에만 있다. 새로고침하면 처음 상태로 돌아간다. */
+  :root {
+    --paper: #f6f7f5;
+    --sheet: #ffffff;
+    --ink: #1e2a3a;
+    --muted: #5b6b7f;
+    --rule: #d8dde3;
+    --rule-soft: #eceff2;
+    --action: #2f5fd0;
+    --action-soft: #e8eefb;
+    --stamp: #c3352b;
+    --stamp-soft: #fbeceb;
+    --soon: #9a6512;
+    --soon-soft: #fbf3e4;
+    --done: #2e7d5b;
+    --skeleton: #e6e9ed;
+    --skeleton-shine: #f2f4f6;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink);
+    background: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; flex-direction: column; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+  /* 검수용 막대 — 실제 앱에는 없다 */
+  .review-bar {
+    display: flex; gap: 16px; align-items: center; padding: 6px 16px;
+    background: #2b3442; color: #e9edf2; font-size: 12px;
+  }
+  .review-bar select { background: #3a4556; color: #fff; border: 0; padding: 2px 6px; border-radius: 3px; }
+  .review-bar strong { font-weight: 600; }
+
+  .app { flex: 1; display: grid; grid-template-columns: 216px 1fr; min-height: 0; }
+
+  /* 사이드바 */
+  .sidebar { border-right: 1px solid var(--rule); padding: 18px 10px; overflow-y: auto; background: var(--paper); }
+  .brand { font-weight: 700; font-size: 15px; padding: 0 10px 16px; letter-spacing: -0.01em; }
+  .nav-group { margin-bottom: 18px; }
+  .nav-group h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 10px 4px; }
+  .nav-item {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+    border: 0; background: none; padding: 6px 10px; border-radius: 4px; text-align: left;
+  }
+  .nav-item:hover { background: var(--rule-soft); }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .nav-item .count { font-size: 12px; color: var(--muted); }
+  .nav-item .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+  .nav-item .label { display: flex; align-items: center; }
+
+  /* 본문 */
+  .main { display: grid; grid-template-columns: 1fr; min-width: 0; min-height: 0; }
+  .main.with-detail { grid-template-columns: 1fr 380px; }
+  .content { overflow-y: auto; padding: 28px 36px 48px; min-width: 0; }
+  .page-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .page-head h1 { font-size: 22px; margin: 0; letter-spacing: -0.02em; }
+  .primary {
+    background: var(--action); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600;
+  }
+  .ghost { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; }
+  .ghost:hover { background: var(--rule-soft); }
+
+  /* 오늘 화면: 이 앱의 얼굴 */
+  .today-date { margin-bottom: 26px; }
+  .today-date .day { font-size: 40px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.1; }
+  .today-date .sub { color: var(--muted); margin-top: 4px; }
+  .section { margin-bottom: 28px; }
+  .section h2 { font-size: 15px; margin: 0 0 6px; display: flex; gap: 8px; align-items: baseline; }
+  .section h2 .n { font-size: 13px; color: var(--muted); font-weight: 400; }
+  .section.overdue h2 { color: var(--stamp); }
+  .empty { color: var(--muted); padding: 10px 0; border-top: 1px solid var(--rule); }
+
+  /* 업무 줄: 장부처럼 줄로 구분한다 */
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .row {
+    display: grid; grid-template-columns: 22px 1fr auto auto auto; gap: 12px; align-items: center;
+    padding: 9px 4px; border-bottom: 1px solid var(--rule); min-height: 42px;
+  }
+  .row:hover { background: var(--sheet); }
+  .row.selected { background: var(--action-soft); }
+  .row .title { border: 0; background: none; padding: 0; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.is-done .title { color: var(--muted); text-decoration: line-through; }
+  .row .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .check { width: 16px; height: 16px; accent-color: var(--done); }
+  .prio { font-size: 12px; white-space: nowrap; }
+  .prio.p1 { color: var(--stamp); font-weight: 600; }
+  .prio.p3 { color: var(--muted); }
+  .badge { font-size: 12px; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+  .badge.late { color: var(--stamp); border: 1.5px solid var(--stamp); transform: rotate(-2deg); font-weight: 700; }
+  .badge.soon { color: var(--soon); background: var(--soon-soft); }
+  .badge.doing { color: var(--action); background: var(--action-soft); }
+  .tagchip { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: 10px; padding: 0 7px; margin-left: 6px; }
+
+  /* 걸러 보기 막대 */
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .toolbar input[type='search'] { flex: 1 1 220px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); }
+  .toolbar select { padding: 5px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); }
+  .toolbar label.inline { display: flex; gap: 4px; align-items: center; font-size: 13px; color: var(--muted); }
+
+  /* 상세 패널 */
+  .detail { border-left: 1px solid var(--rule); background: var(--sheet); overflow-y: auto; padding: 22px 22px 32px; }
+  .detail h2 { font-size: 15px; margin: 0 0 16px; display: flex; justify-content: space-between; }
+  .field { margin-bottom: 14px; }
+  .field label, .field .label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .field input, .field select, .field textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 4px; background: #fff; }
+  .field textarea { min-height: 120px; resize: vertical; }
+  .field .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field-error { color: var(--stamp); font-size: 12px; margin-top: 4px; }
+  .field [aria-invalid='true'] { border-color: var(--stamp); }
+  .tag-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-picks label { display: flex; gap: 4px; align-items: center; border: 1px solid var(--rule); border-radius: 12px; padding: 2px 9px; font-size: 13px; }
+  .detail-actions { display: flex; justify-content: space-between; margin-top: 20px; }
+  .danger { background: none; border: 0; color: var(--stamp); padding: 6px 0; }
+
+  /* 알림 */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 4px; display: flex; gap: 14px; align-items: center;
+  }
+  .toast button { background: none; border: 0; color: #9fb9ff; font-weight: 600; }
+
+  /* 스켈레톤: 실제 줄과 같은 높이 */
+  .sk { background: var(--skeleton); border-radius: 3px; position: relative; overflow: hidden; }
+  .sk::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+    transform: translateX(-100%); animation: shine 1.2s infinite;
+  }
+  @keyframes shine { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } }
+  .sk-row { display: grid; grid-template-columns: 22px 1fr 60px 70px; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); min-height: 42px; }
+  .sk-box { width: 16px; height: 16px; }
+  .sk-line { height: 12px; }
+
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .settings p { max-width: 60ch; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    .main.with-detail { grid-template-columns: 1fr; }
+    .content { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="review-bar" role="region" aria-label="검수용 설정">
+  <strong>검수용</strong>
+  <label>불러오기 지연
+    <select id="delay">
+      <option value="0">없음</option>
+      <option value="1000" selected>1초</option>
+      <option value="3000">3초</option>
+    </select>
+  </label>
+  <span>오늘 날짜는 2026-11-28(토)로 고정했습니다. 데이터는 새로고침하면 처음으로 돌아갑니다.</span>
+</div>
+
+<div class="app">
+  <nav class="sidebar" aria-label="메뉴">
+    <div class="brand">My-Schedule</div>
+    <div class="nav-group" id="nav-main"></div>
+    <div class="nav-group"><h2>프로젝트</h2><div id="nav-projects"></div></div>
+    <div class="nav-group"><h2>태그</h2><div id="nav-tags"></div></div>
+    <div class="nav-group" id="nav-bottom"></div>
+  </nav>
+  <div class="main" id="main">
+    <section class="content" id="content" aria-live="polite"></section>
+    <aside class="detail" id="detail" hidden aria-label="업무 상세"></aside>
+  </div>
+</div>
+<div id="toast-root"></div>
+
+<script>
+'use strict';
+// ── 견본 데이터 ─────────────────────────────────────────────
+const TODAY = '2026-11-28';
+const PRIORITY = { 1: '높음', 2: '보통', 3: '낮음' };
+const STATUS = { todo: '대기', doing: '진행', done: '완료' };
+
+const projects = [
+  { id: 'p1', name: '연말 정산 지원', color: '#2f5fd0' },
+  { id: 'p2', name: '사내 교육', color: '#2e7d5b' },
+  { id: 'p3', name: '주간 보고', color: '#9a6512' },
+];
+const tags = [
+  { id: 'g1', name: '긴급' },
+  { id: 'g2', name: '회의' },
+  { id: 'g3', name: '서류' },
+];
+let seq = 100;
+const tasks = [
+  t('부서별 공제 서류 취합', { status: 'doing', priority: 1, due: '2026-11-26', project: 'p1', tags: ['g1', 'g3'] }),
+  t('교육 장소 예약 확인', { priority: 2, due: '2026-11-27', project: 'p2' }),
+  t('주간 보고서 초안 작성', { priority: 1, due: '2026-11-28', project: 'p3', description: '지난주 실적과 다음 주 계획.\n표는 엑셀에서 옮겨 온다.' }),
+  t('팀장 회의 안건 정리', { status: 'doing', priority: 2, project: 'p3', tags: ['g2'] }),
+  t('신규 입사자 교육 자료 검토', { priority: 2, start: '2026-11-25', due: '2026-12-02', project: 'p2' }),
+  t('법인카드 사용 내역 제출', { priority: 1, due: '2026-12-01', tags: ['g3'] }),
+  t('연말 정산 안내 메일 문구 확인', { priority: 3, due: '2026-12-04', project: 'p1' }),
+  t('복합기 토너 신청', { priority: 3, due: '2026-12-10' }),
+  t('11월 출장비 정산', { status: 'done', priority: 2, due: '2026-11-25', completed: '2026-11-24' }),
+  t('보안 교육 수강', { status: 'done', priority: 3, completed: '2026-11-20', project: 'p2' }),
+  t('지난 회의록 정리', { deleted: '2026-11-27T05:12:00Z', tags: ['g2'] }),
+];
+function t(title, o = {}) {
+  return {
+    id: 'k' + seq++, title, description: o.description || '', status: o.status || 'todo',
+    priority: o.priority || 2, startDate: o.start || '', dueDate: o.due || '',
+    projectId: o.project || '', tagIds: o.tags || [], completedAt: o.completed || '',
+    deletedAt: o.deleted || '',
+  };
+}
+
+// ── 화면 상태 ────────────────────────────────────────────────
+const state = {
+  view: { kind: 'today' }, // today | all | project | tag | trash | settings
+  query: '', status: '', priority: '', includeDone: false, sort: 'due-asc',
+  selectedId: null, loading: false, toast: null,
+};
+
+// ── 도구 ────────────────────────────────────────────────────
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const live = () => tasks.filter((x) => !x.deletedAt);
+const dayDiff = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 86400000);
+const addDays = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+const fmtDate = (d) => { if (!d) return ''; const [, m, dd] = d.split('-'); return `${Number(m)}월 ${Number(dd)}일`; };
+const projectName = (id) => projects.find((p) => p.id === id)?.name || '';
+
+// ── "오늘" 분류 규칙 (계획 단계 5, 확정) ───────────────────────
+function todaySections(today) {
+  const open = live().filter((x) => x.status !== 'done');
+  const overdue = [], todays = [], upcoming = [];
+  const soonLimit = addDays(today, 7);
+  for (const x of open) {
+    if (x.dueDate && x.dueDate < today) overdue.push(x);
+    else if (x.dueDate === today || x.status === 'doing' || (x.startDate && x.startDate <= today && (!x.dueDate || x.dueDate > today))) todays.push(x);
+    else if (x.dueDate && x.dueDate > today && x.dueDate <= soonLimit) upcoming.push(x);
+  }
+  const byDue = (a, b) => (a.dueDate || '9999').localeCompare(b.dueDate || '9999') || a.priority - b.priority;
+  return [
+    { key: 'overdue', title: '밀린 일', items: overdue.sort(byDue), empty: '밀린 일이 없습니다.' },
+    { key: 'today', title: '오늘 할 일', items: todays.sort((a, b) => a.priority - b.priority), empty: '오늘 할 일이 없습니다. 전체 업무에서 시작일을 정해 보세요.' },
+    { key: 'upcoming', title: '다가오는 마감 (7일 안)', items: upcoming.sort(byDue), empty: '7일 안에 마감되는 업무가 없습니다.' },
+  ];
+}
+
+// ── 목록 조회 (검색·걸러 보기·정렬) ──────────────────────────
+function listTasks() {
+  const v = state.view;
+  let list = live();
+  if (v.kind === 'project') list = list.filter((x) => x.projectId === v.id);
+  if (v.kind === 'tag') list = list.filter((x) => x.tagIds.includes(v.id));
+  if (!state.includeDone && state.status !== 'done') list = list.filter((x) => x.status !== 'done');
+  if (state.status) list = list.filter((x) => x.status === state.status);
+  if (state.priority) list = list.filter((x) => String(x.priority) === state.priority);
+  const q = state.query.trim().toLowerCase();
+  if (q) list = list.filter((x) => x.title.toLowerCase().includes(q));
+  const [key, dir] = state.sort.split('-');
+  const sign = dir === 'desc' ? -1 : 1;
+  const cmp = {
+    due: (a, b) => (!a.dueDate) - (!b.dueDate) || sign * a.dueDate.localeCompare(b.dueDate),
+    priority: (a, b) => sign * (a.priority - b.priority),
+    created: (a, b) => sign * a.id.localeCompare(b.id),
+    title: (a, b) => sign * a.title.localeCompare(b.title, 'ko'),
+  }[key];
+  return list.sort(cmp);
+}
+
+// ── 불러오기 흉내 + 스켈레톤 (표시 지연 150ms, 최소 유지 300ms) ──
+let loadToken = 0;
+function load(render) {
+  const delay = Number($('#delay').value);
+  const token = ++loadToken;
+  let shownAt = 0;
+  const showTimer = setTimeout(() => { shownAt = Date.now(); state.loading = true; renderContent(); }, 150);
+  setTimeout(() => {
+    if (token !== loadToken) return;
+    clearTimeout(showTimer);
+    const wait = shownAt ? Math.max(0, 300 - (Date.now() - shownAt)) : 0;
+    setTimeout(() => { if (token !== loadToken) return; state.loading = false; render(); }, wait);
+  }, delay);
+}
+const skeletonRows = (n) =>
+  `<ul class="rows" aria-hidden="true">${Array.from({ length: n }, (_, i) =>
+    `<li class="sk-row"><span class="sk sk-box"></span><span class="sk sk-line" style="width:${[72, 55, 64, 48, 60][i % 5]}%"></span><span class="sk sk-line"></span><span class="sk sk-line"></span></li>`).join('')}</ul>`;
+
+// ── 그리기 ──────────────────────────────────────────────────
+function navItem(kind, id, label, count, color) {
+  const cur = state.view.kind === kind && (state.view.id || '') === (id || '');
+  return `<button class="nav-item" data-nav="${kind}" data-id="${id || ''}" ${cur ? 'aria-current="page"' : ''}>
+    <span class="label">${color ? `<span class="dot" style="background:${color}"></span>` : ''}${esc(label)}</span>
+    ${count != null ? `<span class="count">${count}</span>` : ''}</button>`;
+}
+function renderNav() {
+  const open = live().filter((x) => x.status !== 'done');
+  const overdueCount = open.filter((x) => x.dueDate && x.dueDate < TODAY).length;
+  $('#nav-main').innerHTML = navItem('today', '', '오늘', overdueCount ? `밀림 ${overdueCount}` : null) + navItem('all', '', '전체 업무', open.length);
+  $('#nav-projects').innerHTML = projects.map((p) => navItem('project', p.id, p.name, open.filter((x) => x.projectId === p.id).length, p.color)).join('');
+  $('#nav-tags').innerHTML = tags.map((g) => navItem('tag', g.id, '#' + g.name, open.filter((x) => x.tagIds.includes(g.id)).length)).join('');
+  $('#nav-bottom').innerHTML = navItem('trash', '', '휴지통', tasks.filter((x) => x.deletedAt).length) + navItem('settings', '', '설정');
+}
+
+function rowHtml(x, { showLate = true } = {}) {
+  const late = showLate && x.status !== 'done' && x.dueDate && x.dueDate < TODAY;
+  const soon = x.status !== 'done' && x.dueDate && x.dueDate >= TODAY;
+  let dueBadge = '';
+  if (late) dueBadge = `<span class="badge late">${dayDiff(TODAY, x.dueDate)}일 지남</span>`;
+  else if (soon) dueBadge = x.dueDate === TODAY ? `<span class="badge soon">오늘 마감</span>` : `<span class="meta">${fmtDate(x.dueDate)} 마감</span>`;
+  else if (x.status === 'done') dueBadge = `<span class="meta">${x.completedAt ? fmtDate(x.completedAt) + ' 완료' : '완료'}</span>`;
+  else dueBadge = `<span class="meta">마감 없음</span>`;
+  const tagChips = x.tagIds.map((id) => `<span class="tagchip">#${esc(tags.find((g) => g.id === id)?.name || '')}</span>`).join('');
+  return `<li class="row ${x.status === 'done' ? 'is-done' : ''} ${state.selectedId === x.id ? 'selected' : ''}">
+    <input type="checkbox" class="check" data-done="${x.id}" ${x.status === 'done' ? 'checked' : ''} aria-label="${esc(x.title)} 완료로 표시" />
+    <button class="title" data-open="${x.id}">${esc(x.title)}${tagChips}</button>
+    ${x.status === 'doing' ? '<span class="badge doing">진행</span>' : '<span></span>'}
+    <span class="prio p${x.priority}">${PRIORITY[x.priority]}</span>
+    ${dueBadge}</li>`;
+}
+
+function renderContent() {
+  const el = $('#content');
+  const v = state.view;
+  el.setAttribute('aria-busy', state.loading ? 'true' : 'false');
+
+  if (v.kind === 'today') {
+    const d = new Date(TODAY + 'T00:00:00');
+    const week = '일월화수목금토'[d.getDay()];
+    const head = `<div class="today-date"><div class="day">${d.getMonth() + 1}월 ${d.getDate()}일 ${week}요일</div>`;
+    if (state.loading) {
+      el.innerHTML = `${head}<div class="sub">&nbsp;</div></div>` +
+        ['밀린 일', '오늘 할 일', '다가오는 마감 (7일 안)'].map((tt) => `<div class="section"><h2>${tt}</h2>${skeletonRows(2)}</div>`).join('');
+      return;
+    }
+    const secs = todaySections(TODAY);
+    const total = secs.reduce((n, s) => n + s.items.length, 0);
+    el.innerHTML = `${head}<div class="sub">챙길 업무 ${total}건</div></div>` + secs.map((s) => `
+      <div class="section ${s.key}"><h2>${s.title} <span class="n">${s.items.length}건</span></h2>
+      ${s.items.length ? `<ul class="rows">${s.items.map((x) => rowHtml(x)).join('')}</ul>` : `<div class="empty">${s.empty}</div>`}</div>`).join('');
+    return;
+  }
+
+  if (v.kind === 'trash') {
+    const list = tasks.filter((x) => x.deletedAt).sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+    el.innerHTML = `<div class="page-head"><h1>휴지통</h1></div>
+      <p class="meta" style="margin-top:-8px">지운 업무는 여기에 남습니다. 되살리면 원래 내용 그대로 돌아갑니다.</p>` +
+      (state.loading ? skeletonRows(3) : list.length
+        ? `<ul class="rows">${list.map((x) => `<li class="row"><span></span><span class="title">${esc(x.title)}</span><span></span>
+            <span class="meta">${fmtDate(x.deletedAt.slice(0, 10))} 지움</span><button class="ghost" data-restore="${x.id}">되살리기</button></li>`).join('')}</ul>`
+        : `<div class="empty">휴지통이 비어 있습니다.</div>`);
+    return;
+  }
+
+  if (v.kind === 'settings') {
+    el.innerHTML = `<div class="page-head"><h1>설정</h1></div><div class="settings">
+      <p>백업·복원과 자동 백업 화면은 프로토타입 B에서 따로 검수합니다.</p></div>`;
+    return;
+  }
+
+  const title = v.kind === 'project' ? projectName(v.id) : v.kind === 'tag' ? '#' + tags.find((g) => g.id === v.id).name : '전체 업무';
+  const head = `<div class="page-head"><h1>${esc(title)}</h1><button class="primary" data-new>새 업무</button></div>
+    <div class="toolbar" role="search">
+      <label class="visually-hidden" for="q">제목으로 찾기</label>
+      <input type="search" id="q" placeholder="제목으로 찾기" value="${esc(state.query)}" />
+      <select id="f-status" aria-label="상태"><option value="">모든 상태</option>${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${state.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="f-priority" aria-label="우선순위"><option value="">모든 우선순위</option>${Object.entries(PRIORITY).map(([k, l]) => `<option value="${k}" ${state.priority === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <select id="f-sort" aria-label="정렬">${[['due-asc', '마감일 빠른 순'], ['due-desc', '마감일 늦은 순'], ['priority-asc', '우선순위 높은 순'], ['created-desc', '최근 만든 순'], ['title-asc', '제목 가나다순']].map(([k, l]) => `<option value="${k}" ${state.sort === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <label class="inline"><input type="checkbox" id="f-done" ${state.includeDone ? 'checked' : ''} /> 완료 포함</label>
+    </div>`;
+  if (state.loading) { el.innerHTML = head + skeletonRows(6); bindToolbar(); return; }
+  const list = listTasks();
+  const emptyMsg = state.query ? `"${esc(state.query)}"이(가) 들어간 업무가 없습니다.` : '조건에 맞는 업무가 없습니다. 걸러 보기를 바꾸거나 새 업무를 만들어 보세요.';
+  el.innerHTML = head + (list.length ? `<ul class="rows">${list.map((x) => rowHtml(x)).join('')}</ul>` : `<div class="empty">${emptyMsg}</div>`);
+  bindToolbar();
+}
+
+function bindToolbar() {
+  const q = $('#q');
+  if (!q) return;
+  let timer;
+  q.oninput = () => { clearTimeout(timer); timer = setTimeout(() => { state.query = q.value; refresh(true); }, 200); };
+  $('#f-status').onchange = (e) => { state.status = e.target.value; refresh(true); };
+  $('#f-priority').onchange = (e) => { state.priority = e.target.value; refresh(true); };
+  $('#f-sort').onchange = (e) => { state.sort = e.target.value; refresh(true); };
+  $('#f-done').onchange = (e) => { state.includeDone = e.target.checked; refresh(true); };
+}
+
+// ── 상세 패널 ───────────────────────────────────────────────
+function renderDetail(err = {}, draft = null) {
+  const panel = $('#detail');
+  const main = $('#main');
+  if (!state.selectedId) { panel.hidden = true; main.classList.remove('with-detail'); return; }
+  const isNew = state.selectedId === 'new';
+  const saved = isNew ? t('', {}) : tasks.find((k) => k.id === state.selectedId);
+  if (isNew && state.view.kind === 'project') saved.projectId = state.view.id;
+  // 저장이 막혔을 때는 사용자가 적은 내용을 그대로 다시 보여 준다.
+  const x = draft ? { ...saved, ...draft } : saved;
+  panel.hidden = false; main.classList.add('with-detail');
+  panel.innerHTML = `<h2>${isNew ? '새 업무' : '업무 상세'}<button class="ghost" data-close aria-label="닫기">닫기</button></h2>
+  <form id="task-form" novalidate>
+    <div class="field"><label for="d-title">제목</label>
+      <input id="d-title" value="${esc(x.title)}" ${err.title ? 'aria-invalid="true"' : ''} />
+      ${err.title ? `<div class="field-error">${err.title}</div>` : ''}</div>
+    <div class="field"><div class="row2"><div><label for="d-status">상태</label><select id="d-status">${Object.entries(STATUS).map(([k, l]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div><label for="d-priority">우선순위</label><select id="d-priority">${Object.entries(PRIORITY).map(([k, l]) => `<option value="${k}" ${String(x.priority) === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div></div>
+    <div class="field"><div class="row2"><div><label for="d-start">시작일</label><input type="date" id="d-start" value="${x.startDate}" ${err.dates ? 'aria-invalid="true"' : ''} /></div>
+      <div><label for="d-due">마감일</label><input type="date" id="d-due" value="${x.dueDate}" ${err.dates ? 'aria-invalid="true"' : ''} /></div></div>
+      ${err.dates ? `<div class="field-error">${err.dates}</div>` : ''}</div>
+    <div class="field"><label for="d-project">프로젝트</label><select id="d-project"><option value="">프로젝트 없음</option>${projects.map((p) => `<option value="${p.id}" ${x.projectId === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></div>
+    <div class="field"><span class="label">태그</span><div class="tag-picks">${tags.map((g) => `<label><input type="checkbox" name="d-tag" value="${g.id}" ${x.tagIds.includes(g.id) ? 'checked' : ''}/>#${esc(g.name)}</label>`).join('')}</div></div>
+    <div class="field"><label for="d-desc">설명</label><textarea id="d-desc" placeholder="메모를 자유롭게 적습니다.">${esc(x.description)}</textarea></div>
+    <div class="detail-actions">${isNew ? '<span></span>' : `<button type="button" class="danger" data-delete="${x.id}">휴지통으로 옮기기</button>`}
+      <button type="submit" class="primary">${isNew ? '만들기' : '저장'}</button></div>
+  </form>`;
+  $('#task-form').onsubmit = (e) => { e.preventDefault(); saveDetail(saved, isNew); };
+  if (!draft) $('#d-title').focus();
+}
+
+function saveDetail(x, isNew) {
+  const v = {
+    title: $('#d-title').value.trim(), status: $('#d-status').value, priority: Number($('#d-priority').value),
+    startDate: $('#d-start').value, dueDate: $('#d-due').value, projectId: $('#d-project').value,
+    tagIds: [...document.querySelectorAll('input[name="d-tag"]:checked')].map((i) => i.value), description: $('#d-desc').value,
+  };
+  const err = {};
+  if (!v.title) err.title = '제목을 적어 주세요.';
+  if (v.startDate && v.dueDate && v.startDate > v.dueDate) err.dates = '시작일이 마감일보다 늦습니다. 날짜를 고쳐야 저장할 수 있습니다.';
+  if (Object.keys(err).length) { renderDetail(err, v); return; }
+  if (v.status === 'done' && x.status !== 'done') v.completedAt = TODAY;
+  if (v.status !== 'done') v.completedAt = '';
+  Object.assign(x, v);
+  if (isNew) { tasks.push(x); state.selectedId = x.id; }
+  showToast(isNew ? '업무를 만들었습니다.' : '저장했습니다.');
+  refresh(false); renderDetail();
+}
+
+// ── 동작 ────────────────────────────────────────────────────
+function showToast(msg, undo) {
+  const root = $('#toast-root');
+  root.innerHTML = `<div class="toast" role="status">${esc(msg)}${undo ? '<button data-undo>되돌리기</button>' : ''}</div>`;
+  if (undo) root.querySelector('[data-undo]').onclick = () => { undo(); root.innerHTML = ''; };
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => (root.innerHTML = ''), 5000);
+}
+
+function refresh(withLoading) {
+  renderNav();
+  if (withLoading) load(renderContent); else renderContent();
+}
+
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-nav]');
+  if (nav) {
+    state.view = { kind: nav.dataset.nav, id: nav.dataset.id || undefined };
+    state.query = ''; state.status = ''; state.priority = ''; state.selectedId = null;
+    renderDetail(); refresh(true); return;
+  }
+  const open = e.target.closest('[data-open]');
+  if (open) { state.selectedId = open.dataset.open; renderContent(); renderDetail(); return; }
+  if (e.target.closest('[data-new]')) { state.selectedId = 'new'; renderDetail(); return; }
+  if (e.target.closest('[data-close]')) { state.selectedId = null; renderDetail(); renderContent(); return; }
+  const del = e.target.closest('[data-delete]');
+  if (del) {
+    const x = tasks.find((k) => k.id === del.dataset.delete);
+    x.deletedAt = new Date().toISOString();
+    state.selectedId = null; renderDetail(); refresh(false);
+    showToast(`"${x.title}"을(를) 휴지통으로 옮겼습니다.`, () => { x.deletedAt = ''; refresh(false); });
+    return;
+  }
+  const res = e.target.closest('[data-restore]');
+  if (res) {
+    const x = tasks.find((k) => k.id === res.dataset.restore);
+    x.deletedAt = ''; refresh(false); showToast(`"${x.title}"을(를) 되살렸습니다.`);
+  }
+});
+document.addEventListener('change', (e) => {
+  const c = e.target.closest('[data-done]');
+  if (!c) return;
+  const x = tasks.find((k) => k.id === c.dataset.done);
+  x.status = c.checked ? 'done' : 'todo';
+  x.completedAt = c.checked ? TODAY : '';
+  refresh(false);
+  if (state.selectedId === x.id) renderDetail();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.selectedId) { state.selectedId = null; renderDetail(); renderContent(); }
+});
+
+refresh(true);
+</script>
+</body>
+</html>

@@ -22,8 +22,10 @@ test.afterAll(async () => {
 });
 
 test('창이 뜨고 preload API로 앱 정보를 받는다', async () => {
-  await expect(page.getByRole('heading', { name: 'My-Schedule' })).toBeVisible();
-  await expect(page.getByTestId('app-version')).toHaveText(/버전 \d+\.\d+\.\d+/);
+  await expect(page.getByRole('navigation', { name: '메뉴' })).toBeVisible();
+  await page.getByRole('button', { name: '설정' }).click();
+  await expect(page.getByTestId('app-version')).toHaveText(/^\d+\.\d+\.\d+$/);
+  await expect(page.getByTestId('data-dir')).toHaveText(dataDir);
 });
 
 test('창의 보안 설정이 켜져 있다', async () => {

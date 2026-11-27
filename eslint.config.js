@@ -42,6 +42,8 @@ export default [
       globals: { ...globals.browser },
     },
     settings: { react: { version: 'detect' } },
+    // 컴포넌트 props는 JSDoc으로 설명한다(P9). prop-types 패키지는 쓰지 않는다.
+    rules: { ...react.configs.flat.recommended.rules, 'react/prop-types': 'off' },
   },
   {
     files: ['src/renderer/**/*.{js,jsx}'],

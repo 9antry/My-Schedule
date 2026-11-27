@@ -13,7 +13,7 @@ test('처음 실행하면 최신 스키마의 DB를 만들고, 백업은 만들�
   const dataDir = makeDataDir();
   try {
     const app = await launchApp(dataDir);
-    await (await app.firstWindow()).getByRole('heading', { name: 'My-Schedule' }).waitFor();
+    await (await app.firstWindow()).getByRole('navigation', { name: '메뉴' }).waitFor();
     await app.close();
 
     const dbFile = path.join(dataDir, 'data', 'my-schedule.db');
@@ -31,7 +31,7 @@ test('다시 실행해도 같은 DB를 쓰고 백업을 새로 만들지 않는�
   try {
     for (let i = 0; i < 2; i += 1) {
       const app = await launchApp(dataDir);
-      await (await app.firstWindow()).getByRole('heading', { name: 'My-Schedule' }).waitFor();
+      await (await app.firstWindow()).getByRole('navigation', { name: '메뉴' }).waitFor();
       await app.close();
     }
     const dbFile = path.join(dataDir, 'data', 'my-schedule.db');

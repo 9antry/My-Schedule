@@ -1,19 +1,279 @@
+/* 화면 공통 스타일. 프로토타입 A(prototypes/v01-main/)에서 승인받은 모양을 옮겼다. */
 :root {
-  font-family:
-    'Pretendard',
-    'Malgun Gothic',
-    'Apple SD Gothic Neo',
-    system-ui,
-    -apple-system,
-    sans-serif;
-  color: #1f2328;
-  background: #ffffff;
+  --paper: #f6f7f5;
+  --sheet: #ffffff;
+  --ink: #1e2a3a;
+  --muted: #5b6b7f;
+  --rule: #d8dde3;
+  --rule-soft: #eceff2;
+  --action: #2f5fd0;
+  --action-soft: #e8eefb;
+  --stamp: #c3352b;
+  --stamp-soft: #fbeceb;
+  --soon: #9a6512;
+  --soon-soft: #fbf3e4;
+  --done: #2e7d5b;
+  --skeleton: #e6e9ed;
+  --skeleton-shine: #f2f4f6;
+  font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
 }
 
 body {
   margin: 0;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* 틀 */
 .app {
-  padding: 24px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 216px 1fr;
+  min-height: 0;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-width: 0;
+  min-height: 0;
+}
+
+.main.with-detail {
+  grid-template-columns: 1fr 380px;
+}
+
+.content {
+  overflow-y: auto;
+  padding: 28px 36px 48px;
+  min-width: 0;
+}
+
+/* 사이드바 */
+.sidebar {
+  border-right: 1px solid var(--rule);
+  padding: 18px 10px;
+  overflow-y: auto;
+  background: var(--paper);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 15px;
+  padding: 0 10px 16px;
+  letter-spacing: -0.01em;
+}
+
+.nav-group {
+  margin-bottom: 18px;
+}
+
+.nav-group h2 {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 10px 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nav-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 6px 10px;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.nav-item:hover {
+  background: var(--rule-soft);
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--action-soft);
+  color: var(--action);
+  font-weight: 600;
+}
+
+.nav-item .count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.nav-item .label {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.nav-item .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 8px;
+  flex: none;
+}
+
+/* 머리말과 버튼 */
+.page-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.page-head h1 {
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: -0.02em;
+}
+
+.page-note {
+  color: var(--muted);
+  margin: -8px 0 12px;
+}
+
+.primary {
+  background: var(--action);
+  color: #fff;
+  border: 0;
+  border-radius: 4px;
+  padding: 7px 14px;
+  font-weight: 600;
+}
+
+.ghost {
+  background: none;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 6px 12px;
+}
+
+.ghost:hover {
+  background: var(--rule-soft);
+}
+
+.danger {
+  background: none;
+  border: 0;
+  color: var(--stamp);
+  padding: 6px 0;
+}
+
+.empty {
+  color: var(--muted);
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.error-notice {
+  border-top: 1px solid var(--stamp);
+  color: var(--stamp);
+  padding: 10px 0;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.error-notice p {
+  margin: 0;
+}
+
+/* 알림 */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: #fff;
+  padding: 9px 14px;
+  border-radius: 4px;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.toast button {
+  background: none;
+  border: 0;
+  color: #9fb9ff;
+  font-weight: 600;
+}
+
+/* 설정 */
+.info-list {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.info-list dt {
+  color: var(--muted);
+}
+
+.info-list dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+/* 창 최소 너비(800px)까지 사이드바는 유지하고, 본문 여백과 상세 패널만 줄인다. */
+@media (max-width: 1000px) {
+  .app {
+    grid-template-columns: 184px 1fr;
+  }
+
+  .main.with-detail {
+    grid-template-columns: 1fr 320px;
+  }
+
+  .content {
+    padding: 20px;
+  }
 }

@@ -15,13 +15,36 @@ export function makeDataDir() {
 /**
  * 정식 빌드(out/)를 지정한 데이터 폴더로 실행한다.
  * @param {string} dataDir
+ * @param {Record<string, string>} [extraEnv] 검사용 환경 변수(IPC 지연·실패 등)
  * @returns {Promise<import('@playwright/test').ElectronApplication>}
  */
-export function launchApp(dataDir) {
+export function launchApp(dataDir, extraEnv = {}) {
   return electron.launch({
     args: ['.'],
-    env: { ...process.env, MY_SCHEDULE_DATA_DIR: dataDir },
+    env: { ...process.env, MY_SCHEDULE_DATA_DIR: dataDir, ...extraEnv },
   });
+}
+
+/**
+ * 앱을 띄우고 첫 창이 준비될 때까지 기다린다.
+ * @param {string} dataDir
+ * @param {Record<string, string>} [extraEnv]
+ * @returns {Promise<{ app: import('@playwright/test').ElectronApplication, page: import('@playwright/test').Page }>}
+ */
+export async function openApp(dataDir, extraEnv) {
+  const app = await launchApp(dataDir, extraEnv);
+  const page = await app.firstWindow();
+  await page.getByRole('navigation', { name: '메뉴' }).waitFor();
+  return { app, page };
+}
+
+/**
+ * 사이드바 메뉴를 누른다.
+ * @param {import('@playwright/test').Page} page
+ * @param {string} name
+ */
+export async function goTo(page, name) {
+  await page.getByRole('navigation', { name: '메뉴' }).getByRole('button', { name }).click();
 }
 
 /**

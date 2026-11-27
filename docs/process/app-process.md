@@ -22,3 +22,23 @@
   - Electron은 데이터 폴더를 바꿔도 자체 캐시를 기본 userData 폴더(`%APPDATA%/my-schedule`)에 만든다. 업무 데이터는 아니다
 - 다음에 이어서 진행할 작업 (Next TODOs):
   - [ ] 단계 2 화면 틀(`app : ui`): 프로토타입 A(`prototypes/v01-main/preview-sample.html`)를 만들어 검수 서버로 띄우고 사용자 승인(등급 2)을 기다린다
+
+### 2026-11-28 · ui · 9antry
+- 작업: v0.1 계획 단계 2(화면 틀). 프로토타입 A는 2026-11-28 사용자 승인(등급 2)을 받았다
+  - 프로토타입 A `prototypes/v01-main/preview-sample.html`(단계 2~5 공용)을 이 커밋에 넣었다
+  - 화면 틀: 사이드바(오늘·전체 업무·휴지통·설정), 화면 전환(`AppState` Context), 알림(5초, 되돌리기 지원), 불러오기 실패 안내(`ErrorNotice`, 다시 불러오기)
+  - 공용 스켈레톤(P9 "화면"): `Skeleton`·`SkeletonList`(`components/skeleton/`), 동작 줄이기 설정을 따름, `aria-busy` 표시
+  - `useLoadedData` 훅과 `loading-controller.js`: 150ms 안에 끝나면 스켈레톤을 띄우지 않고, 띄우면 최소 300ms 유지(프로토타입 A 승인 값)
+  - IPC 결과 봉투(`src/shared/ipc-result.js`): 메인은 `{ ok, data | error }`로 돌려주고 preload가 풀어 준다. 입력 검사 오류는 칸별 안내(`fields`)를 유지한다
+  - 검사 전용 환경 변수 `MY_SCHEDULE_TEST_IPC_DELAY_MS`(응답 지연), `MY_SCHEDULE_TEST_IPC_FAIL`(채널 실패). 설치본(`app.isPackaged`)에서는 무시한다
+  - 설정 화면: 앱 버전과 데이터 위치(불러오는 동안 스켈레톤)
+  - 창 최소 너비(800px)에서도 사이드바를 유지하도록 좁은 화면 규칙을 조정했다
+  - ESLint: props 설명은 JSDoc으로 하므로 `react/prop-types`를 껐다
+  - 처리: 2026-11-28 · tooling(common-process) 이후 `.gitignore`에 빌드·검사 산출물 무시 줄 추가(커밋 33e6f79, 사용자 승인)
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 46건 통과·실패 0 / `npm run test:e2e` 13건 통과·실패 0 (Windows 11)
+  - 단위: 스켈레톤 표시 지연·최소 유지·취소(가짜 시계), IPC 봉투, 검사용 설정이 설치본에서 꺼짐
+  - 화면: 메뉴 전환, 늦은 불러오기에서 스켈레톤이 보였다가 데이터로 바뀜, 빠른 불러오기에서는 스켈레톤이 안 뜸, 실패 시 오류 안내로 바뀜
+- 남은 일·한계: 오늘·전체 업무·휴지통 화면 본문은 단계 3~5에서 채운다
+- 다음에 이어서 진행할 작업 (Next TODOs):
+  - [ ] 단계 3 업무(`app : task`): 저장소·IPC·목록·상세·검색·휴지통

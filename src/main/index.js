@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import { IPC } from '../shared/constants.js';
 import { initDatabase } from './db/index.js';
 import { DbTooNewError } from './db/migrate.js';
+import { readTestOptions, registerHandlers } from './ipc/register.js';
 import { getDataPaths, resolveBaseDir } from './paths.js';
 import { blockExternalRequests } from './security.js';
 import { createMainWindow } from './window.js';
@@ -41,10 +42,17 @@ async function prepareDatabase() {
 
 /** IPC 처리기를 등록한다. */
 function registerIpcHandlers() {
-  ipcMain.handle(IPC.APP_GET_INFO, () => ({
-    name: app.getName(),
-    version: app.getVersion(),
-  }));
+  registerHandlers(
+    ipcMain,
+    {
+      [IPC.APP_GET_INFO]: () => ({
+        name: app.getName(),
+        version: app.getVersion(),
+        dataDir: paths.baseDir,
+      }),
+    },
+    readTestOptions(process.env, app.isPackaged),
+  );
 }
 
 // 같은 DB를 두 프로세스가 동시에 쓰지 않도록 앱은 한 개만 실행한다.
