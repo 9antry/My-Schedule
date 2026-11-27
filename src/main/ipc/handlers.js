@@ -34,6 +34,7 @@ export function createHandlers({ db, appInfo }) {
     [IPC.TASKS_RESTORE]: (id) => tasks.restore(id),
     [IPC.TASKS_LIST_DELETED]: () => tasks.listDeleted(),
     [IPC.TASKS_COUNTS]: (today) => tasks.counts(assertToday(today)),
+    [IPC.TASKS_TODAY]: (today) => tasks.today(assertToday(today)),
     [IPC.PROJECTS_LIST]: () => projects.list(),
     [IPC.PROJECTS_CREATE]: (input) => projects.create(input),
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects.update(id, patch),

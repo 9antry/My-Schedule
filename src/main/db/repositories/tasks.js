@@ -1,6 +1,7 @@
 // 업무 저장소. 삭제는 deleted_at만 채우고(P9), 휴지통에서 되살린다(D4).
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
+import { buildTodaySections } from '../../../shared/today.js';
 import {
   assertDateOrder,
   assertId,
@@ -313,6 +314,14 @@ export function createTaskRepository(
           .map((r) => [r.id, r.n]),
       );
       return { open, overdue, trash, byProject, byTag };
+    },
+
+    /**
+     * "오늘" 화면 칸 목록(밀린 일, 오늘 할 일, 다가오는 마감).
+     * @param {string} today 'YYYY-MM-DD'
+     */
+    today(today) {
+      return buildTodaySections(repo.listOpen(), today);
     },
 
     /** 오늘 화면용: 살아 있고 완료되지 않은 업무 전부 */

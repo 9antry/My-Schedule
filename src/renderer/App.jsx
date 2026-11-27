@@ -5,6 +5,7 @@ import Toast from './components/Toast.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import TaskListPage from './pages/TaskListPage.jsx';
+import TodayPage from './pages/TodayPage.jsx';
 import TrashPage from './pages/TrashPage.jsx';
 import { AppStateProvider, useAppState } from './state/AppState.jsx';
 
@@ -30,7 +31,7 @@ function Content() {
       page = <CategoryPage kind={view.kind} id={view.id} />;
       break;
     default:
-      page = <h1>오늘</h1>;
+      page = <TodayPage />;
   }
   return (
     <main className="content" key={`${view.kind}:${view.id || ''}`}>

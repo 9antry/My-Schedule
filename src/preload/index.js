@@ -33,6 +33,8 @@ const api = Object.freeze({
     listDeleted: () => call(IPC.TASKS_LIST_DELETED),
     /** 메뉴 건수. today는 'YYYY-MM-DD' */
     counts: (today) => call(IPC.TASKS_COUNTS, today),
+    /** "오늘" 화면 칸 목록. today는 'YYYY-MM-DD' */
+    today: (today) => call(IPC.TASKS_TODAY, today),
   }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */

@@ -246,6 +246,46 @@ button {
   font-weight: 600;
 }
 
+/* 오늘 화면: 이 앱의 얼굴. 날짜를 크게 보여 준다 */
+.today-date {
+  margin-bottom: 26px;
+}
+
+.today-date .day {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.today-date .sub {
+  color: var(--muted);
+  margin-top: 4px;
+}
+
+.section {
+  margin-bottom: 28px;
+}
+
+.section h2 {
+  font-size: 15px;
+  margin: 0 0 6px;
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.section h2 .n {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.section.overdue h2 {
+  color: var(--stamp);
+}
+
 /* 업무 줄: 장부처럼 줄로 구분한다 */
 .rows {
   list-style: none;
