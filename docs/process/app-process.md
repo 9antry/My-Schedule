@@ -376,3 +376,13 @@
 - 남은 일·한계
   - 날짜 달력 팝업은 OS 기본 모양이다. 직접 만들지는 사용자가 정한다
   - base-select 목록을 화면 낭독기(NVDA·내레이터)로 읽는 동작과 스크롤 막대 모양은 화면 검사로 확인하지 않았다(캡처로만 확인)
+
+### 2026-11-28 · ui · 9antry
+- 작업: 날짜 고르기 팝업(폼 요소 2단계)에 앞서, 메인 업무 캘린더의 달력 계산과 그리기를 공용으로 나눴다(관리자 지시, 사용자 "되도록 컴포넌트화해 재사용"). 화면 동작은 바꾸지 않았다. 계획 `docs/plans/9antry/2026-11-28-review-fixes.md` 6.4
+  - 공용 날짜 함수(`src/shared/dates.js`): `WEEKDAYS`, `weekdayOf`, `monthGrid`(6주 42칸), `shiftMonth`, `daysInMonth`, `addMonths`(없는 날은 그달 마지막 날), `formatYearMonth`, `formatLongDate`, `formatFullDate`. `MainPage.jsx`에 있던 `monthGrid`·`shiftMonth`·`formatLongDate`·요일 목록을 옮겼다. 요일은 시간대 영향이 없게 UTC로 계산한다
+  - 공용 부품 `src/renderer/components/MonthGrid.jsx`: 요일 머리 + 6주 × 7칸 표 구조(role grid·row·columnheader·gridcell)와 칸 정보(앞뒤 달·오늘·요일)를 맡고, 칸 모양은 쓰는 쪽이 `renderDay`로 그린다. 줄·칸 감싸개는 `display: contents`라 기존 7칸 grid CSS를 그대로 쓴다
+  - 메인 캘린더가 `MonthGrid`를 쓰도록 바꿨다. 날짜 칸 버튼·이름·건수·스켈레톤은 같고, 고른 칸에 `aria-selected`를 더했다
+  - 단위 검사 `tests/unit/renderer/month-grid.test.js`를 `tests/unit/shared/calendar-dates.test.js`로 옮기고 늘렸다
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 161건 통과·실패 0 / 화면 검사 중 메인 캘린더·반응형 5건 통과(전체는 다음 커밋에서 실행)
+  - 단위: 42칸·해 넘김·토요일 시작 달, 요일, 달 옮기기, 윤년 2월, 달 단위 날짜 옮기기(1월 31일 + 1개월 → 2월 28일), 날짜 글

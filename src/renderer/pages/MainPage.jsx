@@ -3,8 +3,9 @@
 // 일정·반복은 v0.2(D12)에서 같은 칸에 더한다.
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
-import { addDays } from '../../shared/dates.js';
+import { formatLongDate, formatYearMonth, monthGrid, shiftMonth } from '../../shared/dates.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
+import MonthGrid from '../components/MonthGrid.jsx';
 import { Skeleton, SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
 import { useCategories } from '../hooks/useCategories.js';
@@ -12,43 +13,6 @@ import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
-
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
-const pad = (n) => String(n).padStart(2, '0');
-
-/**
- * 'YYYY-MM-DD'를 '11월 28일 토요일'로 보여 준다.
- * @param {string} date
- * @returns {string}
- */
-function formatLongDate(date) {
-  const [y, m, d] = date.split('-').map(Number);
-  return `${m}월 ${d}일 ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}요일`;
-}
-
-/**
- * 달('YYYY-MM')의 6주(42칸) 날짜 목록. 일요일부터 시작한다.
- * @param {string} month
- * @returns {string[]}
- */
-export function monthGrid(month) {
-  const [y, m] = month.split('-').map(Number);
-  const first = new Date(y, m - 1, 1);
-  const start = `${y}-${pad(m)}-01`;
-  return Array.from({ length: 42 }, (_, i) => addDays(start, i - first.getDay()));
-}
-
-/**
- * 달을 n개월 옮긴다.
- * @param {string} month 'YYYY-MM'
- * @param {number} n
- * @returns {string}
- */
-function shiftMonth(month, n) {
-  const [y, m] = month.split('-').map(Number);
-  const d = new Date(y, m - 1 + n, 1);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-}
 
 /**
  * 고른 날의 업무 한 묶음(예정 또는 종료)
@@ -99,7 +63,6 @@ export default function MainPage() {
   );
   const day = useLoadedData(() => window.api.tasks.day(selected), [selected, dataVersion]);
 
-  const [y, m] = month.split('-').map(Number);
   const pick = (date) => {
     setSelected(date);
     if (date.slice(0, 7) !== month) setMonth(date.slice(0, 7));
@@ -108,9 +71,7 @@ export default function MainPage() {
   return (
     <>
       <div className="cal-head">
-        <h1>
-          {y}년 {m}월
-        </h1>
+        <h1>{formatYearMonth(month)}</h1>
         <button
           type="button"
           className="ghost small"
@@ -149,26 +110,22 @@ export default function MainPage() {
       {cal.error ? (
         <ErrorNotice error={cal.error} onRetry={cal.reload} />
       ) : (
-        <div
+        <MonthGrid
+          month={month}
+          today={today}
+          label={`${formatYearMonth(month)} 업무 캘린더`}
           className="cal-grid"
-          aria-label={`${y}년 ${m}월 업무 캘린더`}
-          aria-busy={cal.showSkeleton}
-        >
-          {WEEKDAYS.map((w, i) => (
-            <div key={w} className={`cal-dow${i === 0 ? ' sun' : ''}`} aria-hidden="true">
-              {w}
-            </div>
-          ))}
-          {days.map((date, i) => {
+          headClassName="cal-dow"
+          busy={cal.showSkeleton}
+          cellProps={(date) => ({ 'aria-selected': date === selected })}
+          renderDay={(date, { outside, isToday, weekday }) => {
             const c = cal.data?.[date] || { planned: 0, done: 0 };
-            const out = date.slice(0, 7) !== month;
             return (
               <button
-                key={date}
                 type="button"
-                className={`cal-day${out ? ' out' : ''}${date === today ? ' today' : ''}${i % 7 === 0 ? ' sun' : ''}`}
+                className={`cal-day${outside ? ' out' : ''}${isToday ? ' today' : ''}${weekday === 0 ? ' sun' : ''}`}
                 aria-pressed={date === selected}
-                aria-label={`${formatLongDate(date)}${date === today ? '(오늘)' : ''}, 예정 ${c.planned}건, 종료 ${c.done}건`}
+                aria-label={`${formatLongDate(date)}${isToday ? '(오늘)' : ''}, 예정 ${c.planned}건, 종료 ${c.done}건`}
                 data-date={date}
                 onClick={() => pick(date)}
               >
@@ -193,8 +150,8 @@ export default function MainPage() {
                 )}
               </button>
             );
-          })}
-        </div>
+          }}
+        />
       )}
       <h2 className="cal-day-title">
         {formatLongDate(selected)}
