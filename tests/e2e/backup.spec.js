@@ -37,8 +37,11 @@ test('내보낸 파일로 되살리면 나중에 만든 업무는 사라지고 �
     await createTask(page, '남길 업무');
 
     await goTo(page, '설정');
-    await page.getByRole('button', { name: '백업 파일 저장' }).click();
+    // 처음에는 문서 폴더에서 연다고 알리고, 내보낸 뒤에는 그 폴더를 기억한다(검토 수정 7).
+    await expect(page.getByTestId('last-dir').first()).toHaveText('처음에는 문서 폴더에서 엽니다.');
+    await page.getByRole('button', { name: '저장 위치 골라 내보내기…' }).click();
     await expect(page.getByText('백업 파일을 저장했습니다.')).toBeVisible();
+    await expect(page.getByTestId('last-dir').first()).toHaveText(`최근 사용한 폴더: ${dataDir}`);
     await expect(page.getByText(exported)).toBeVisible();
     expect(fs.existsSync(exported)).toBe(true);
 

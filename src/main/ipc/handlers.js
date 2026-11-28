@@ -23,7 +23,7 @@ function assertToday(today) {
  * @param {{ db: import('better-sqlite3').Database }} deps.store
  * @param {() => object} deps.appInfo
  * @param {ReturnType<typeof import('../backup/service.js').createBackupService>} deps.backup
- * @param {{ chooseSavePath: (defaultName: string) => Promise<string | null>, chooseOpenPath: () => Promise<string | null> }} deps.dialogs
+ * @param {{ chooseSavePath: (defaultName: string, lastDir: string | null) => Promise<string | null>, chooseOpenPath: (lastDir: string | null) => Promise<string | null> }} deps.dialogs
  * @returns {Record<string, (...args: unknown[]) => unknown>}
  */
 export function createHandlers({ store, appInfo, backup, dialogs }) {
@@ -76,12 +76,17 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
     [IPC.TAGS_REMOVE]: (id) => tags().remove(id),
     [IPC.BACKUP_EXPORT]: async () => {
       const name = `My-Schedule-백업-${fileTimestamp(new Date()).slice(0, 8)}`;
-      const file = await dialogs.chooseSavePath(name);
-      return file ? backup.exportTo(file) : null;
+      const file = await dialogs.chooseSavePath(name, backup.getLastDir());
+      if (!file) return null;
+      const result = await backup.exportTo(file);
+      backup.rememberDir(file);
+      return result;
     },
     [IPC.BACKUP_PICK_RESTORE]: async () => {
-      const file = await dialogs.chooseOpenPath();
+      const file = await dialogs.chooseOpenPath(backup.getLastDir());
       if (!file) return null;
+      // 되살릴 수 없는 파일이어도 고른 폴더는 기억한다(다시 고를 때 같은 폴더에서 연다).
+      backup.rememberDir(file);
       return { ...backup.inspect(file), token: issueToken(file) };
     },
     [IPC.BACKUP_INSPECT_AUTO]: (name) => {

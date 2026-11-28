@@ -1,5 +1,6 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import path from 'node:path';
 import { createBackupService } from './backup/service.js';
 import { initDatabase } from './db/index.js';
 import { DbTooNewError } from './db/migrate.js';
@@ -17,6 +18,11 @@ const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 if (devServerUrl) app.setPath('userData', `${app.getPath('userData')}-dev`);
 
 const paths = getDataPaths(resolveBaseDir(app.getPath('userData'), process.env));
+// 데이터 폴더를 따로 지정한 실행(검사)은 Electron 프로필도 그 안에 둔다.
+// 그래야 설치본이 켜져 있어도 한 개만 실행 잠금에 막히지 않고, 화면 저장소도 섞이지 않는다.
+if (paths.baseDir !== app.getPath('userData')) {
+  app.setPath('userData', path.join(paths.baseDir, 'electron-profile'));
+}
 // 되살리기 뒤 연결이 바뀌므로 연결은 store.db 하나로만 주고받는다.
 /** @type {{ db: import('better-sqlite3').Database | null }} */
 const store = { db: null };
@@ -55,7 +61,7 @@ function registerIpcHandlers() {
     createHandlers({
       store,
       backup,
-      dialogs: createDialogs(dialog, process.env, app.isPackaged),
+      dialogs: createDialogs(dialog, process.env, app.isPackaged, app.getPath('documents')),
       appInfo: () => ({
         name: app.getName(),
         version: app.getVersion(),

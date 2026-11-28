@@ -157,8 +157,24 @@ function RestoreDialog({ info, running, onCancel, onConfirm }) {
   );
 }
 
-/** 백업 파일로 내보내기 */
-function ExportBlock() {
+/**
+ * 저장·열기 창을 처음 여는 폴더 안내
+ * @param {{ lastDir: string | null | undefined }} props
+ */
+function FolderNote({ lastDir }) {
+  if (lastDir === undefined) return null;
+  return (
+    <p className="folder-note" data-testid="last-dir">
+      {lastDir ? `최근 사용한 폴더: ${lastDir}` : '처음에는 문서 폴더에서 엽니다.'}
+    </p>
+  );
+}
+
+/**
+ * 백업 파일로 내보내기
+ * @param {{ lastDir: string | null | undefined, onFolderUsed: () => void }} props
+ */
+function ExportBlock({ lastDir, onFolderUsed }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
 
@@ -167,6 +183,7 @@ function ExportBlock() {
     setResult({ kind: 'info', body: <span className="progress">저장하는 중…</span> });
     try {
       const saved = await window.api.backup.exportFile();
+      if (saved) onFolderUsed();
       setResult(
         saved ? { kind: 'ok', title: '백업 파일을 저장했습니다.', path: saved.file } : null,
       );
@@ -186,9 +203,10 @@ function ExportBlock() {
       </p>
       <div className="actions">
         <button type="button" className="primary" onClick={onExport} disabled={busy}>
-          백업 파일 저장
+          저장 위치 골라 내보내기…
         </button>
       </div>
+      <FolderNote lastDir={lastDir} />
       <div aria-live="polite">
         <ResultNotice result={result} />
       </div>
@@ -390,6 +408,13 @@ function AppInfoBlock() {
 export default function SettingsPage() {
   const { dataChanged, selectTask } = useAppState();
   const restoreRef = useRef(null);
+  // 저장·열기 창을 처음 여는 폴더. 내보내기·파일 고르기를 하면 다시 읽는다.
+  const [folderVersion, setFolderVersion] = useState(0);
+  const { data: lastDir } = useLoadedData(
+    () => window.api.backup.autoStatus().then((s) => s.lastDir),
+    [folderVersion],
+  );
+  const onFolderUsed = () => setFolderVersion((v) => v + 1);
   // idle → checking → confirm → running → idle(결과)
   const [phase, setPhase] = useState('idle');
   const [info, setInfo] = useState(null);
@@ -407,6 +432,7 @@ export default function SettingsPage() {
       const checked = autoName
         ? await window.api.backup.inspectAuto(autoName)
         : await window.api.backup.pickRestoreFile();
+      if (!autoName) onFolderUsed();
       setResult(null);
       if (!checked) {
         setPhase('idle');
@@ -415,6 +441,7 @@ export default function SettingsPage() {
       setInfo(checked);
       setPhase('confirm');
     } catch (err) {
+      if (!autoName) onFolderUsed();
       const [title, body] = REJECT_TEXT[err.code] || ['파일을 확인하지 못했습니다.', err.message];
       setResult({ kind: 'fail', title, body });
       setPhase('idle');
@@ -460,7 +487,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <h1>설정</h1>
       </div>
-      <ExportBlock />
+      <ExportBlock lastDir={lastDir} onFolderUsed={onFolderUsed} />
       <section className="block" aria-labelledby="h-restore" ref={restoreRef}>
         <h2 id="h-restore">백업 파일로 되살리기</h2>
         <p>
@@ -477,6 +504,7 @@ export default function SettingsPage() {
             백업 파일 고르기…
           </button>
         </div>
+        <FolderNote lastDir={lastDir} />
         <div aria-live="polite">
           <ResultNotice result={result} />
         </div>

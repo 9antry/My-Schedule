@@ -21,7 +21,20 @@ export const SETTING_KEYS = Object.freeze({
   enabled: 'backup.auto.enabled',
   keep: 'backup.auto.keep',
   lastAt: 'backup.auto.lastAt',
+  lastDir: 'backup.lastDir',
 });
+
+/**
+ * 저장·열기 창을 처음 열 폴더. 마지막으로 쓴 폴더가 남아 있으면 그곳, 아니면 문서 폴더.
+ * @param {string | null} lastDir
+ * @param {string} documentsDir
+ * @returns {string}
+ */
+export function startDir(lastDir, documentsDir) {
+  return lastDir && fs.statSync(lastDir, { throwIfNoEntry: false })?.isDirectory()
+    ? lastDir
+    : documentsDir;
+}
 
 /**
  * 자동 백업 파일 이름에서 만든 시각을 읽는다.
@@ -190,7 +203,25 @@ export function createBackupService({
 
   /** 자동 백업 상태(설정·목록·마지막 실패) */
   function autoStatus() {
-    return { ...getAutoSettings(), lastError: lastAutoError, items: listAutoBackups() };
+    return {
+      ...getAutoSettings(),
+      lastError: lastAutoError,
+      lastDir: getLastDir(),
+      items: listAutoBackups(),
+    };
+  }
+
+  /** 내보내기·되살리기에 마지막으로 쓴 폴더. 없으면 null */
+  function getLastDir() {
+    return settings().get(SETTING_KEYS.lastDir);
+  }
+
+  /**
+   * 내보내기·되살리기에 쓴 파일의 폴더를 기억한다.
+   * @param {string} file
+   */
+  function rememberDir(file) {
+    settings().set(SETTING_KEYS.lastDir, path.dirname(file));
   }
 
   /**
@@ -357,5 +388,7 @@ export function createBackupService({
     setAutoSettings,
     listAutoBackups,
     autoBackupPath,
+    getLastDir,
+    rememberDir,
   };
 }

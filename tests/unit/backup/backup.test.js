@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackupRejectedError } from '../../../src/main/backup/inspect.js';
-import { createBackupService, SETTING_KEYS } from '../../../src/main/backup/service.js';
+import { createBackupService, SETTING_KEYS, startDir } from '../../../src/main/backup/service.js';
 import { getSchemaVersion, migrate } from '../../../src/main/db/migrate.js';
 import { MIGRATIONS } from '../../../src/main/db/migrations.js';
 import { createSettingsRepository } from '../../../src/main/db/repositories/settings.js';
@@ -419,5 +419,23 @@ describe('파일 연결', () => {
     expect(fs.readFileSync(file).equals(bytes)).toBe(true);
     // 원본 옆에 -wal·-shm이 생기지 않는다(원본은 열지 않음).
     expect(fs.existsSync(`${file}-wal`)).toBe(false);
+  });
+});
+
+describe('저장·열기 창의 처음 폴더(검토 수정 7)', () => {
+  it('마지막으로 쓴 폴더를 기억하고 상태에 담는다', async () => {
+    const { service, dir } = await setup();
+    expect(service.getLastDir()).toBeNull();
+    expect(service.autoStatus().lastDir).toBeNull();
+    service.rememberDir(path.join(dir, 'out', 'a.msbackup'));
+    expect(service.getLastDir()).toBe(path.join(dir, 'out'));
+    expect(service.autoStatus().lastDir).toBe(path.join(dir, 'out'));
+  });
+
+  it('기억한 폴더가 남아 있으면 그곳, 없거나 사라졌으면 문서 폴더에서 연다', () => {
+    const dir = makeTempDir();
+    expect(startDir(dir, 'DOCS')).toBe(dir);
+    expect(startDir(null, 'DOCS')).toBe('DOCS');
+    expect(startDir(path.join(dir, '없는 폴더'), 'DOCS')).toBe('DOCS');
   });
 });

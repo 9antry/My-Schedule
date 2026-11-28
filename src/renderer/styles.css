@@ -655,6 +655,13 @@ fieldset.field legend {
   padding: 7px 14px;
 }
 
+.folder-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
 /* 결과 안내: 성공은 초록 줄, 실패는 빨간 줄 */
 .result {
   margin-top: 14px;
