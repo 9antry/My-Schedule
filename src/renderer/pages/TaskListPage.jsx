@@ -4,6 +4,8 @@ import { DEFAULT_TASK_SORT, PRIORITY, TASK_SORTS, TASK_STATUS } from '../../shar
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
+import Checkbox from '../components/ui/Checkbox.jsx';
+import Select from '../components/ui/Select.jsx';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
@@ -114,8 +116,9 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
       </div>
       <div className="toolbar" role="search">
         <SearchBox value={filters.query} onChange={setQuery} />
-        <select
-          aria-label="상태"
+        <Select
+          label="상태"
+          labelMode="hidden"
           value={filters.status}
           onChange={(e) => setFilter('status')(e.target.value)}
         >
@@ -125,9 +128,10 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
               {l}
             </option>
           ))}
-        </select>
-        <select
-          aria-label="우선순위"
+        </Select>
+        <Select
+          label="우선순위"
+          labelMode="hidden"
           value={filters.priority}
           onChange={(e) => setFilter('priority')(e.target.value)}
         >
@@ -137,9 +141,10 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
               {l}
             </option>
           ))}
-        </select>
-        <select
-          aria-label="정렬"
+        </Select>
+        <Select
+          label="정렬"
+          labelMode="hidden"
           value={filters.sort}
           onChange={(e) => setFilter('sort')(e.target.value)}
         >
@@ -148,15 +153,13 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
               {l}
             </option>
           ))}
-        </select>
-        <label className="inline">
-          <input
-            type="checkbox"
-            checked={filters.includeDone}
-            onChange={(e) => setFilter('includeDone')(e.target.checked)}
-          />
-          완료 포함
-        </label>
+        </Select>
+        <Checkbox
+          label="완료 포함"
+          className="inline"
+          checked={filters.includeDone}
+          onChange={(e) => setFilter('includeDone')(e.target.checked)}
+        />
       </div>
       <section aria-busy={showSkeleton}>{body}</section>
     </>

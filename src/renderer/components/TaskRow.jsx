@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { PRIORITY } from '../../shared/constants.js';
 import { diffDays, formatMonthDay } from '../../shared/dates.js';
+import Checkbox from './ui/Checkbox.jsx';
 
 /**
  * 마감 표시를 고른다.
@@ -38,11 +39,11 @@ export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, 
   const done = pending ?? saved;
   return (
     <li className={`row${saved ? ' is-done' : ''}${selected ? ' selected' : ''}`}>
-      <input
-        type="checkbox"
-        className="check"
+      <Checkbox
+        label={`${task.title} 완료로 표시`}
+        hideLabel
+        inputClassName="check"
         checked={done}
-        aria-label={`${task.title} 완료로 표시`}
         onChange={(e) => {
           setPending(e.target.checked);
           Promise.resolve(onToggleDone(task, e.target.checked)).finally(() => setPending(null));

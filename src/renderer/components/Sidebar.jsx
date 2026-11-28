@@ -1,5 +1,6 @@
 // 왼쪽 메뉴. 건수와 프로젝트·섹션·태그 목록은 데이터가 바뀔 때마다 다시 불러온다.
 // 검토 수정 2: 접기(다시 켜도 유지), 프로젝트 섹션(폴더), 프로젝트를 끌어서 순서 바꾸기·섹션에 넣기.
+// 끌기의 키보드 대안: 프로젝트에 포커스하고 Alt+↑·↓로 한 칸씩 옮긴다(섹션 넣고 빼기 포함). 결과는 aria-live로 알린다.
 import {
   CalendarCheck,
   CalendarDays,
@@ -15,13 +16,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
 import ConfirmDialog from './ui/ConfirmDialog.jsx';
 import NameForm from './NameForm.jsx';
+import { keyboardMoveTarget } from './sidebar-order.js';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 
 /** 사이드바 아이콘 공통 크기·선 굵기(글자색을 따른다) */
@@ -130,14 +132,62 @@ function ProjectGroup({ projects, sections, counts, loading }) {
   // 끌고 있는 프로젝트 id와, 지금 놓으려는 곳(프로젝트 앞 또는 섹션 안)
   const [dragId, setDragId] = useState(/** @type {string | null} */ (null));
   const [dropAt, setDropAt] = useState(/** @type {string | null} */ (null));
+  // 키보드로 방금 옮긴 프로젝트(옅은 파랑 표시), 낭독기에 알릴 문장, 다시 그린 뒤 포커스할 프로젝트
+  const [movedId, setMovedId] = useState(/** @type {string | null} */ (null));
+  const [live, setLive] = useState('');
+  const refocus = useRef(/** @type {string | null} */ (null));
+  const groupRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const hintId = useId();
 
+  /** @returns {Promise<boolean>} 옮겼으면 true */
   const move = async (id, target) => {
     try {
       await window.api.projects.move(id, target);
       dataChanged();
+      return true;
     } catch (err) {
-      notify(`프로젝트를 옮기지 못했습니다. ${err.message}`);
+      notify(`프로젝트를 옮기지 못했습니다. ${err.message}`, { kind: 'error' });
+      return false;
     }
+  };
+
+  // 옮긴 뒤 목록이 다시 그려지면(다른 섹션으로 가면 버튼이 새로 생긴다) 그 프로젝트로 포커스를 돌려준다
+  useEffect(() => {
+    if (!refocus.current) return;
+    const el = groupRef.current?.querySelector(`[data-project-id="${refocus.current}"]`);
+    if (el instanceof HTMLElement) {
+      el.focus();
+      refocus.current = null;
+    }
+  }, [projects]);
+
+  /**
+   * Alt+↑·↓: 한 칸 옮기기
+   * @param {import('react').KeyboardEvent} e
+   * @param {any} p
+   */
+  const onProjectKey = async (e, p) => {
+    if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    const up = e.key === 'ArrowUp';
+    const target = keyboardMoveTarget(projects, sections, p.id, up ? -1 : 1);
+    if (!target) {
+      setLive(`"${p.name}"은(는) 이미 맨 ${up ? '위' : '아래'}입니다.`);
+      return;
+    }
+    if (target.sectionId && folded.has(target.sectionId)) {
+      setFolded((prev) => {
+        const next = new Set(prev);
+        next.delete(target.sectionId);
+        return next;
+      });
+    }
+    refocus.current = p.id;
+    setMovedId(p.id);
+    const ok = await move(p.id, { sectionId: target.sectionId, beforeId: target.beforeId });
+    if (ok) {
+      setLive(`"${p.name}"을(를) ${target.containerName}의 ${target.index + 1}번째로 옮겼습니다.`);
+    } else refocus.current = null;
   };
 
   /**
@@ -173,10 +223,16 @@ function ProjectGroup({ projects, sections, counts, loading }) {
       label={p.name}
       color={p.color || undefined}
       count={counts[p.id] ?? 0}
-      className={`project-item${dropAt === `before:${p.id}` ? ' drop-before' : ''}`}
+      className={`project-item${dropAt === `before:${p.id}` ? ' drop-before' : ''}${movedId === p.id ? ' kb-moved' : ''}`}
       dragProps={{
         draggable: true,
         'data-project-id': p.id,
+        'aria-describedby': hintId,
+        onKeyDown: (e) => onProjectKey(e, p),
+        // 다른 곳으로 포커스를 옮기면 표시를 지운다(옮기느라 버튼이 새로 생길 때는 relatedTarget이 없다)
+        onBlur: (e) => {
+          if (e.relatedTarget) setMovedId((m) => (m === p.id ? null : m));
+        },
         onDragStart: (e) => {
           setDragId(p.id);
           e.dataTransfer.effectAllowed = 'move';
@@ -194,7 +250,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
   const loose = projects.filter((p) => !p.sectionId);
 
   return (
-    <div className="nav-group" aria-busy={loading}>
+    <div className="nav-group" aria-busy={loading} ref={groupRef}>
       <h2>
         <span className="grow">프로젝트</span>
         <button
@@ -334,6 +390,13 @@ function ProjectGroup({ projects, sections, counts, loading }) {
       {!loading && !projects.length && !sections.length && !adding && (
         <p className="nav-empty">아직 없습니다.</p>
       )}
+      {/* 프로젝트에 키보드 포커스가 있을 때만 보이는 안내(낭독기는 항목 설명으로 읽는다) */}
+      <p className="kb-hint" id={hintId}>
+        Alt+↑·↓로 순서 바꾸기
+      </p>
+      <div className="visually-hidden" aria-live="polite">
+        {live}
+      </div>
       {removing && (
         <ConfirmDialog
           title={`"${removing.name}" 섹션을 지울까요?`}
@@ -347,7 +410,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
               );
               dataChanged();
             } catch (err) {
-              notify(`섹션을 지우지 못했습니다. ${err.message}`);
+              notify(`섹션을 지우지 못했습니다. ${err.message}`, { kind: 'error' });
             }
             setRemoving(null);
           }}

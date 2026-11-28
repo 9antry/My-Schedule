@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { formatMonthDay, localDateString } from '../../shared/dates.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
+import Checkbox from '../components/ui/Checkbox.jsx';
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import { useLoadedData } from '../hooks/useLoadedData.js';
@@ -40,7 +41,7 @@ export default function TrashPage() {
       dataChanged();
       notify(`"${task.title}"을(를) 되살렸습니다.`);
     } catch (err) {
-      notify(`되살리지 못했습니다. ${err.message}`);
+      notify(`되살리지 못했습니다. ${err.message}`, { kind: 'error' });
     }
   };
 
@@ -53,7 +54,7 @@ export default function TrashPage() {
       notify(`업무 ${purged}건을 영구 삭제했습니다.`);
     } catch (err) {
       setConfirming(false);
-      notify(`영구 삭제하지 못했습니다. ${err.message}`);
+      notify(`영구 삭제하지 못했습니다. ${err.message}`, { kind: 'error' });
     }
   };
 
@@ -66,17 +67,13 @@ export default function TrashPage() {
     body = (
       <>
         <div className="select-bar">
-          <label className="inline">
-            <input
-              type="checkbox"
-              checked={allPicked}
-              ref={(el) => {
-                if (el) el.indeterminate = selected.length > 0 && !allPicked;
-              }}
-              onChange={(e) => setPicked(e.target.checked ? new Set(ids) : new Set())}
-            />
-            전체 선택
-          </label>
+          <Checkbox
+            label="전체 선택"
+            className="inline"
+            checked={allPicked}
+            indeterminate={selected.length > 0 && !allPicked}
+            onChange={(e) => setPicked(e.target.checked ? new Set(ids) : new Set())}
+          />
           <span className="meta">{selected.length}건 선택</span>
           <button
             type="button"
@@ -90,10 +87,10 @@ export default function TrashPage() {
         <ul className="rows" aria-label="휴지통 목록">
           {data.map((task) => (
             <li key={task.id} className={`row trash-row${picked.has(task.id) ? ' selected' : ''}`}>
-              <input
-                type="checkbox"
+              <Checkbox
+                label={`${task.title} 고르기`}
+                hideLabel
                 checked={picked.has(task.id)}
-                aria-label={`${task.title} 고르기`}
                 onChange={(e) => toggle(task.id, e.target.checked)}
               />
               <span className="title">{task.title}</span>

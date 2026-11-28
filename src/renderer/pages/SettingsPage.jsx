@@ -3,8 +3,10 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { AUTO_BACKUP_KEEP, BACKUP_ERRORS, BACKUP_EXT } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
+import Checkbox from '../components/ui/Checkbox.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
+import Select from '../components/ui/Select.jsx';
 import { Skeleton } from '../components/skeleton/Skeleton.jsx';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -146,7 +148,7 @@ function ThemeBlock() {
       await window.api.ui.setPref('theme', value);
     } catch (err) {
       setPicked(null);
-      notify(`화면 모드를 바꾸지 못했습니다. ${err.message}`);
+      notify(`화면 모드를 바꾸지 못했습니다. ${err.message}`, { kind: 'error' });
     }
   };
 
@@ -339,29 +341,25 @@ function AutoBackupBlock({ onRestore }) {
         자동 백업부터 지웁니다. 직접 저장한 백업 파일과 되살리기·업데이트 전 백업은 지우지 않습니다.
       </p>
       <div className="settings-row">
-        <label>
-          <input
-            type="checkbox"
-            checked={enabled}
-            disabled={!data}
-            onChange={(e) => change({ enabled: e.target.checked })}
-          />{' '}
-          자동 백업 켜기
-        </label>
-        <label>
-          보관 개수
-          <select
-            value={keep}
-            disabled={!data}
-            onChange={(e) => change({ keep: Number(e.target.value) })}
-          >
-            {KEEP_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {n}개
-              </option>
-            ))}
-          </select>
-        </label>
+        <Checkbox
+          label="자동 백업 켜기"
+          checked={enabled}
+          disabled={!data}
+          onChange={(e) => change({ enabled: e.target.checked })}
+        />
+        <Select
+          label="보관 개수"
+          labelMode="inline"
+          value={keep}
+          disabled={!data}
+          onChange={(e) => change({ keep: Number(e.target.value) })}
+        >
+          {KEEP_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              {n}개
+            </option>
+          ))}
+        </Select>
       </div>
       {data?.lastError && (
         <ResultNotice

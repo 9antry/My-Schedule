@@ -106,16 +106,23 @@ test('입력 오류 문구는 칸에 이어진다(aria-invalid·aria-describedby
     await expect(title).toHaveAttribute('aria-invalid', 'true');
     await expect(title).toHaveAccessibleDescription('제목을 적어 주세요.');
 
-    // 날짜 순서 오류는 시작일·마감일 두 칸에 모두 이어진다
-    await title.fill('날짜 순서 확인');
+    // 날짜 순서 오류는 시작일·마감일 두 칸에 모두 이어지고, 제목 오류와 한 번에 같이 보인다
     await form.getByLabel('시작일', { exact: true }).fill('2030-02-01');
     await form.getByLabel('마감일', { exact: true }).fill('2030-01-01');
     await form.getByRole('button', { name: '만들기' }).click();
+    await expect(title).toHaveAccessibleDescription('제목을 적어 주세요.');
     for (const name of ['시작일', '마감일']) {
       const input = form.getByLabel(name, { exact: true });
       await expect(input).toHaveAttribute('aria-invalid', 'true');
       await expect(input).toHaveAccessibleDescription(/시작일이 마감일보다 늦습니다/);
     }
+    // 제목을 고치면 날짜 오류만 남는다
+    await title.fill('날짜 순서 확인');
+    await form.getByRole('button', { name: '만들기' }).click();
+    await expect(form.getByLabel('시작일', { exact: true })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     await expect(title).not.toHaveAttribute('aria-invalid');
     await expect(title).toHaveAccessibleDescription('');
   } finally {

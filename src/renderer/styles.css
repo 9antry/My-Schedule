@@ -67,6 +67,7 @@
   --toast-bg: #1d2733;
   --toast-ink: #ffffff;
   --toast-action: #a9c1ff;
+  --toast-danger: #ff9b93;
   --backdrop: rgba(29, 39, 51, 0.32);
   --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
   --done-row-bg: #fafbfb;
@@ -130,6 +131,7 @@
     --toast-bg: #e6e9ed;
     --toast-ink: #17191c;
     --toast-action: #2f5fd0;
+    --toast-danger: #b3342c;
     --backdrop: rgba(0, 0, 0, 0.5);
     --shadow: none;
     --done-row-bg: #1a1c20;
@@ -417,6 +419,28 @@ textarea,
   outline: 1px dashed var(--action);
 }
 
+/* 끌기의 키보드 대안: 프로젝트에 키보드 포커스가 있을 때만 안내를 보이고, 방금 옮긴 줄은 옅은 파랑 */
+.kb-hint {
+  display: none;
+  margin: 4px 0 0;
+  padding: 0 12px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.nav-group:has(.project-item:focus-visible) .kb-hint {
+  display: block;
+}
+
+.sidebar-collapsed .nav-group .kb-hint {
+  display: none;
+}
+
+.project-item.kb-moved {
+  background: var(--action-soft);
+  color: var(--ink);
+}
+
 /* 접힌 사이드바: 아이콘과 색 점만 보인다 */
 .app.sidebar-collapsed,
 .app.sidebar-overlay {
@@ -576,28 +600,6 @@ textarea,
 
 .error-notice p {
   margin: 0;
-}
-
-/* 알림 */
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: var(--toast-bg);
-  color: var(--toast-ink);
-}
-
-.toast button {
-  border: 0;
-  background: none;
-  color: var(--toast-action);
-  font-weight: 500;
 }
 
 /* ── 오늘 화면: 날짜 제목이 이 앱의 얼굴이다 ─────────── */
@@ -1318,10 +1320,6 @@ textarea:disabled {
 
 .danger:hover:not(:disabled) {
   color: var(--danger-hover);
-  text-decoration: underline;
-}
-
-.toast button:hover {
   text-decoration: underline;
 }
 

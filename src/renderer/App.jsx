@@ -2,7 +2,7 @@
 import { useEffect } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import TaskDetail from './components/TaskDetail.jsx';
-import Toast from './components/Toast.jsx';
+import Toast from './components/ui/Toast.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
 import MainPage from './pages/MainPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
@@ -69,7 +69,7 @@ function AutoBackupNotice() {
     window.api.backup.autoStatus().then(
       (status) => {
         if (status.lastError) {
-          notify('자동 백업을 만들지 못했습니다. 설정 화면에서 확인해 주세요.');
+          notify('자동 백업을 만들지 못했습니다. 설정 화면에서 확인해 주세요.', { kind: 'error' });
         }
       },
       () => {},
@@ -95,6 +95,15 @@ function Shell() {
 }
 
 /**
+ * 앱 상태의 알림을 공용 Toast로 그린다.
+ * @returns {import('react').JSX.Element}
+ */
+function AppToasts() {
+  const { toasts, closeToast } = useAppState();
+  return <Toast items={toasts} onClose={closeToast} />;
+}
+
+/**
  * 앱 최상위 컴포넌트.
  * @returns {import('react').JSX.Element}
  */
@@ -102,7 +111,7 @@ export default function App() {
   return (
     <AppStateProvider>
       <Shell />
-      <Toast />
+      <AppToasts />
       <AutoBackupNotice />
     </AppStateProvider>
   );

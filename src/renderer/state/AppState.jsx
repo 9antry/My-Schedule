@@ -1,15 +1,27 @@
 // 앱 전체 상태: 지금 보는 화면, 데이터 변경 알림(다시 불러오기), 알림 메시지.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 /**
  * @typedef {{ kind: 'main' | 'today' | 'all' | 'project' | 'tag' | 'trash' | 'settings', id?: string }} View
- * @typedef {{ id: number, message: string, undo?: () => void } | null} Toast
+ * @typedef {import('../components/ui/Toast.jsx').ToastItem} ToastItem
+ * @typedef {{ kind?: 'info' | 'error', undo?: () => void }} NotifyOptions
  */
 
 const AppStateContext = createContext(null);
 
 /** 이 너비보다 좁으면 사이드바를 자동으로 접는다(styles.css의 899px 구간과 같은 값). */
 const NARROW_QUERY = '(max-width: 899px)';
+
+/** 한 번에 떠 있는 알림 수. 넘치면 오래된 것부터 닫는다. */
+const TOAST_MAX = 3;
 
 /**
  * 앱 상태 제공자.
@@ -20,7 +32,8 @@ export function AppStateProvider({ children }) {
   const [view, setView] = useState(/** @type {View} */ ({ kind: 'today' }));
   // 저장·삭제가 일어날 때마다 올려서 목록·건수를 다시 불러오게 한다.
   const [dataVersion, setDataVersion] = useState(0);
-  const [toast, setToast] = useState(/** @type {Toast} */ (null));
+  const [toasts, setToasts] = useState(/** @type {ToastItem[]} */ ([]));
+  const toastSeq = useRef(0);
   // 상세 패널에 연 업무 id. 'new'면 새 업무 만들기.
   const [selectedTaskId, setSelectedTaskId] = useState(/** @type {string | null} */ (null));
 
@@ -66,8 +79,25 @@ export function AppStateProvider({ children }) {
   const sidebarCollapsed = narrow ? !overlayOpen : savedCollapsed;
   const sidebarOverlay = narrow && overlayOpen;
   const dataChanged = useCallback(() => setDataVersion((v) => v + 1), []);
-  const notify = useCallback((message, undo) => setToast({ id: Date.now(), message, undo }), []);
-  const closeToast = useCallback(() => setToast(null), []);
+  /**
+   * 알림을 쌓는다. 두 번째 값이 함수면 되돌리기(예전 쓰임 그대로), 객체면 { kind, undo }.
+   * 실패 알림은 kind: 'error'(낭독기가 바로 읽는 alert 영역).
+   * @param {string} message
+   * @param {(() => void) | NotifyOptions} [options]
+   */
+  const notify = useCallback((message, options) => {
+    const { kind = 'info', undo } =
+      typeof options === 'function' ? { undo: options } : options || {};
+    toastSeq.current += 1;
+    const item = {
+      id: toastSeq.current,
+      message,
+      kind,
+      action: undo ? { label: '되돌리기', run: undo } : undefined,
+    };
+    setToasts((list) => [...list, item].slice(-TOAST_MAX));
+  }, []);
+  const closeToast = useCallback((id) => setToasts((list) => list.filter((t) => t.id !== id)), []);
 
   const value = useMemo(
     () => ({
@@ -75,7 +105,7 @@ export function AppStateProvider({ children }) {
       navigate,
       dataVersion,
       dataChanged,
-      toast,
+      toasts,
       notify,
       closeToast,
       selectedTaskId,
@@ -89,7 +119,7 @@ export function AppStateProvider({ children }) {
       navigate,
       dataVersion,
       dataChanged,
-      toast,
+      toasts,
       notify,
       closeToast,
       selectedTaskId,
@@ -104,7 +134,7 @@ export function AppStateProvider({ children }) {
 
 /**
  * 앱 상태를 쓴다.
- * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toast: Toast, notify: (message: string, undo?: () => void) => void, closeToast: () => void, selectedTaskId: string | null, selectTask: (id: string | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void }}
+ * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toasts: ToastItem[], notify: (message: string, options?: (() => void) | NotifyOptions) => void, closeToast: (id: number) => void, selectedTaskId: string | null, selectTask: (id: string | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void }}
  */
 export function useAppState() {
   const ctx = useContext(AppStateContext);

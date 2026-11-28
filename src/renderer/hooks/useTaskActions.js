@@ -14,7 +14,7 @@ export function useTaskActions() {
         await window.api.tasks.update(task.id, { status: done ? 'done' : 'todo' });
         dataChanged();
       } catch (err) {
-        notify(`완료 표시를 바꾸지 못했습니다. ${err.message}`);
+        notify(`완료 표시를 바꾸지 못했습니다. ${err.message}`, { kind: 'error' });
       }
     },
     [dataChanged, notify],
@@ -31,11 +31,11 @@ export function useTaskActions() {
             await window.api.tasks.restore(task.id);
             dataChanged();
           } catch (err) {
-            notify(`되돌리지 못했습니다. ${err.message}`);
+            notify(`되돌리지 못했습니다. ${err.message}`, { kind: 'error' });
           }
         });
       } catch (err) {
-        notify(`휴지통으로 옮기지 못했습니다. ${err.message}`);
+        notify(`휴지통으로 옮기지 못했습니다. ${err.message}`, { kind: 'error' });
       }
     },
     [dataChanged, notify, selectedTaskId, selectTask],

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import NameForm from '../components/NameForm.jsx';
+import Select from '../components/ui/Select.jsx';
 import { useCategories } from '../hooks/useCategories.js';
 import { useAppState } from '../state/AppState.jsx';
 import TaskListPage from './TaskListPage.jsx';
@@ -37,7 +38,7 @@ export default function CategoryPage({ kind, id }) {
       );
       navigate({ kind: 'all' });
     } catch (err) {
-      notify(`지우지 못했습니다. ${err.message}`);
+      notify(`지우지 못했습니다. ${err.message}`, { kind: 'error' });
     }
   };
 
@@ -61,28 +62,27 @@ export default function CategoryPage({ kind, id }) {
     headActions = (
       <>
         {kind === 'project' && item && (
-          <label className="inline section-pick">
-            섹션
-            <select
-              aria-label="섹션"
-              value={item.sectionId || ''}
-              onChange={async (e) => {
-                try {
-                  await window.api.projects.move(id, { sectionId: e.target.value || null });
-                  dataChanged();
-                } catch (err) {
-                  notify(`프로젝트를 옮기지 못했습니다. ${err.message}`);
-                }
-              }}
-            >
-              <option value="">섹션 없음</option>
-              {sections.map((sec) => (
-                <option key={sec.id} value={sec.id}>
-                  {sec.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="섹션"
+            labelMode="inline"
+            className="inline section-pick"
+            value={item.sectionId || ''}
+            onChange={async (e) => {
+              try {
+                await window.api.projects.move(id, { sectionId: e.target.value || null });
+                dataChanged();
+              } catch (err) {
+                notify(`프로젝트를 옮기지 못했습니다. ${err.message}`, { kind: 'error' });
+              }
+            }}
+          >
+            <option value="">섹션 없음</option>
+            {sections.map((sec) => (
+              <option key={sec.id} value={sec.id}>
+                {sec.name}
+              </option>
+            ))}
+          </Select>
         )}
         <button type="button" className="ghost" onClick={() => setMode('rename')}>
           이름 바꾸기
@@ -95,7 +95,7 @@ export default function CategoryPage({ kind, id }) {
               try {
                 setUsage(await window.api.projects.usage(id));
               } catch (err) {
-                notify(`지우지 못했습니다. ${err.message}`);
+                notify(`지우지 못했습니다. ${err.message}`, { kind: 'error' });
               }
             }}
           >

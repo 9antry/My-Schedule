@@ -1,12 +1,16 @@
 // 업무 상세 패널(오른쪽). 새 업무 만들기와 고치기를 같이 한다.
 import { useEffect, useState } from 'react';
 import { DEFAULT_PRIORITY, PRIORITY, TASK_STATUS } from '../../shared/constants.js';
+import { isValidDateString } from '../../shared/dates.js';
+import { ValidationError } from '../../shared/ipc-result.js';
 import { assertDateOrder, normalizeTaskInput } from '../../shared/validation.js';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useAppState } from '../state/AppState.jsx';
 import DatePicker from './ui/DatePicker.jsx';
+import Checkbox from './ui/Checkbox.jsx';
+import Select from './ui/Select.jsx';
 import TextField from './ui/TextField.jsx';
 import ErrorNotice from './ErrorNotice.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
@@ -43,7 +47,7 @@ const toDraft = (task) => ({
  * @param {typeof EMPTY} draft
  */
 function draftToInput(draft) {
-  const input = normalizeTaskInput({
+  const raw = {
     title: draft.title,
     status: draft.status,
     priority: Number(draft.priority),
@@ -52,7 +56,25 @@ function draftToInput(draft) {
     description: draft.description,
     projectId: draft.projectId || null,
     tagIds: draft.tagIds,
-  });
+  };
+  let input;
+  try {
+    input = normalizeTaskInput(raw);
+  } catch (err) {
+    // 다른 칸(예: 빈 제목) 오류가 있어도 날짜 순서 오류를 같이 보인다. 한 번 저장으로 고칠 곳을 모두 알린다
+    const dates = { startDate: raw.startDate || null, dueDate: raw.dueDate || null };
+    const datesValid = [dates.startDate, dates.dueDate].every((d) => !d || isValidDateString(d));
+    if (err instanceof ValidationError && datesValid) {
+      try {
+        assertDateOrder(dates);
+      } catch (dateErr) {
+        if (dateErr instanceof ValidationError) {
+          throw new ValidationError({ ...err.fields, ...dateErr.fields });
+        }
+      }
+    }
+    throw err;
+  }
   assertDateOrder(input);
   return input;
 }
@@ -116,26 +138,25 @@ function TaskForm({ initial, isNew, task, onSaved }) {
       />
       <div className="field">
         <div className="row2">
-          <div>
-            <label htmlFor="d-status">상태</label>
-            <select id="d-status" value={draft.status} onChange={set('status')}>
-              {Object.entries(TASK_STATUS).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="d-priority">우선순위</label>
-            <select id="d-priority" value={draft.priority} onChange={set('priority')}>
-              {Object.entries(PRIORITY).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select id="d-status" label="상태" value={draft.status} onChange={set('status')}>
+            {Object.entries(TASK_STATUS).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
+          <Select
+            id="d-priority"
+            label="우선순위"
+            value={draft.priority}
+            onChange={set('priority')}
+          >
+            {Object.entries(PRIORITY).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
         </div>
       </div>
       <div className="field">
@@ -169,41 +190,32 @@ function TaskForm({ initial, isNew, task, onSaved }) {
           </div>
         )}
       </div>
-      <div className="field">
-        <label htmlFor="d-project">프로젝트</label>
-        <select
-          id="d-project"
-          value={draft.projectId}
-          onChange={set('projectId')}
-          aria-invalid={errors.projectId ? true : undefined}
-          aria-describedby={errors.projectId ? 'd-project-error' : undefined}
-        >
-          <option value="">프로젝트 없음</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-        {errors.projectId && (
-          <div id="d-project-error" className="field-error">
-            {errors.projectId}
-          </div>
-        )}
-      </div>
+      <Select
+        id="d-project"
+        label="프로젝트"
+        className="field"
+        value={draft.projectId}
+        onChange={set('projectId')}
+        error={errors.projectId}
+      >
+        <option value="">프로젝트 없음</option>
+        {projects.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
+      </Select>
       <fieldset className="field" aria-describedby={errors.tagIds ? 'd-tags-error' : undefined}>
         <legend className="label">태그</legend>
         {tags.length ? (
           <div className="tag-picks">
             {tags.map((g) => (
-              <label key={g.id}>
-                <input
-                  type="checkbox"
-                  checked={draft.tagIds.includes(g.id)}
-                  onChange={(e) => toggleTag(g.id, e.target.checked)}
-                />
-                #{g.name}
-              </label>
+              <Checkbox
+                key={g.id}
+                label={`#${g.name}`}
+                checked={draft.tagIds.includes(g.id)}
+                onChange={(e) => toggleTag(g.id, e.target.checked)}
+              />
             ))}
           </div>
         ) : (
