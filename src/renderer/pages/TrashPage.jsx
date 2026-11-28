@@ -92,7 +92,6 @@ export default function TrashPage() {
             <li key={task.id} className={`row trash-row${picked.has(task.id) ? ' selected' : ''}`}>
               <input
                 type="checkbox"
-                className="check"
                 checked={picked.has(task.id)}
                 aria-label={`${task.title} 고르기`}
                 onChange={(e) => toggle(task.id, e.target.checked)}

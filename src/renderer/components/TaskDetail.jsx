@@ -146,6 +146,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
               type="date"
               value={draft.startDate}
               onChange={set('startDate')}
+              data-empty={draft.startDate ? undefined : ''}
               aria-invalid={dateError ? true : undefined}
             />
           </div>
@@ -156,6 +157,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
               type="date"
               value={draft.dueDate}
               onChange={set('dueDate')}
+              data-empty={draft.dueDate ? undefined : ''}
               aria-invalid={dateError ? true : undefined}
             />
           </div>
@@ -245,7 +247,10 @@ export default function TaskDetail() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key === 'Escape') selectTask(null);
+      if (e.key !== 'Escape') return;
+      // 펼친 선택 상자 목록을 Escape로 닫을 때는 목록만 닫고 상세는 둔다(base-select 목록은 화면 안에 그린다)
+      if (e.target instanceof Element && e.target.closest('select')?.matches(':open')) return;
+      selectTask(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
