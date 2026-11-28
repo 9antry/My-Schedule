@@ -1,7 +1,7 @@
 // 채널별 IPC 처리기 목록. 입력 검사는 저장소가 shared/validation.js로 한다.
 import { randomUUID } from 'node:crypto';
 import { IPC } from '../../shared/constants.js';
-import { isValidDateString } from '../../shared/dates.js';
+import { addDays, isValidDateString } from '../../shared/dates.js';
 import { NotFoundError, ValidationError } from '../../shared/ipc-result.js';
 import {
   createProjectRepository,
@@ -81,6 +81,13 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
     [IPC.TASKS_COUNTS]: (today) => tasks().counts(assertToday(today)),
     [IPC.TASKS_TODAY]: (today) => tasks().today(assertToday(today)),
     [IPC.TASKS_PURGE]: (ids) => tasks().purge(ids),
+    [IPC.TASKS_CALENDAR]: (from, to) => {
+      const [a, b] = [assertToday(from), assertToday(to)];
+      if (a > b || b > addDays(a, 62))
+        throw new ValidationError({ to: '기간이 올바르지 않습니다.' });
+      return tasks().calendar(a, b);
+    },
+    [IPC.TASKS_DAY]: (date) => tasks().day(assertToday(date)),
     [IPC.PROJECTS_LIST]: () => projects().list(),
     [IPC.PROJECTS_CREATE]: (input) => projects().create(input),
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),

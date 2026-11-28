@@ -4,6 +4,7 @@ import Sidebar from './components/Sidebar.jsx';
 import TaskDetail from './components/TaskDetail.jsx';
 import Toast from './components/Toast.jsx';
 import CategoryPage from './pages/CategoryPage.jsx';
+import MainPage from './pages/MainPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import TaskListPage from './pages/TaskListPage.jsx';
 import TodayPage from './pages/TodayPage.jsx';
@@ -18,6 +19,9 @@ function Content() {
   const { view } = useAppState();
   let page;
   switch (view.kind) {
+    case 'main':
+      page = <MainPage />;
+      break;
     case 'settings':
       page = <SettingsPage />;
       break;

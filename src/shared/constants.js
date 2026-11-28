@@ -13,6 +13,8 @@ export const IPC = Object.freeze({
   TASKS_COUNTS: 'tasks:counts',
   TASKS_TODAY: 'tasks:today',
   TASKS_PURGE: 'tasks:purge',
+  TASKS_CALENDAR: 'tasks:calendar',
+  TASKS_DAY: 'tasks:day',
   PROJECTS_LIST: 'projects:list',
   PROJECTS_CREATE: 'projects:create',
   PROJECTS_UPDATE: 'projects:update',

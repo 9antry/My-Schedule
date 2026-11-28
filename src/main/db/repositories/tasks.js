@@ -1,7 +1,7 @@
 // 업무 저장소. 삭제는 deleted_at만 채우고(P9), 휴지통에서 되살린다(D4).
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
-import { localDayStartIso } from '../../../shared/dates.js';
+import { addDays, localDateOf, localDayStartIso } from '../../../shared/dates.js';
 import { buildTodaySections } from '../../../shared/today.js';
 import {
   assertDateOrder,
@@ -298,6 +298,54 @@ export function createTaskRepository(
         db.prepare(`DELETE FROM tasks WHERE id IN (${marks})`).run(...unique);
       })();
       return { purged: unique.length };
+    },
+
+    /**
+     * 캘린더 날짜별 건수(검토 수정 3). 예정 = 그날 마감인 미완료 업무, 종료 = 그날(로컬) 완료한 업무.
+     * 지운 업무는 세지 않는다.
+     * @param {string} from 'YYYY-MM-DD' (포함)
+     * @param {string} to 'YYYY-MM-DD' (포함)
+     * @returns {Record<string, { planned: number, done: number }>}
+     */
+    calendar(from, to) {
+      const days = {};
+      const at = (d) => (days[d] ??= { planned: 0, done: 0 });
+      const planned = db
+        .prepare(
+          `SELECT due_date AS d, count(*) AS n FROM tasks
+           WHERE deleted_at IS NULL AND status <> 'done' AND due_date BETWEEN ? AND ?
+           GROUP BY due_date`,
+        )
+        .all(from, to);
+      for (const r of planned) at(r.d).planned = r.n;
+      const done = db
+        .prepare(
+          `SELECT completed_at FROM tasks
+           WHERE deleted_at IS NULL AND status = 'done' AND completed_at >= ? AND completed_at < ?`,
+        )
+        .all(localDayStartIso(from), localDayStartIso(addDays(to, 1)));
+      for (const r of done) at(localDateOf(r.completed_at)).done += 1;
+      return days;
+    },
+
+    /**
+     * 캘린더에서 고른 날의 예정 업무(우선순위 순)와 종료 업무(완료 시각 순).
+     * @param {string} date 'YYYY-MM-DD'
+     */
+    day(date) {
+      const planned = db
+        .prepare(
+          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status <> 'done' AND t.due_date = ?
+           ORDER BY t.priority ASC, t.created_at ASC`,
+        )
+        .all(date);
+      const done = db
+        .prepare(
+          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status = 'done'
+           AND t.completed_at >= ? AND t.completed_at < ? ORDER BY t.completed_at ASC`,
+        )
+        .all(localDayStartIso(date), localDayStartIso(addDays(date, 1)));
+      return { planned: withTags(planned.map(toTask)), done: withTags(done.map(toTask)) };
     },
 
     /** 휴지통 목록(지운 시각 최신순) */

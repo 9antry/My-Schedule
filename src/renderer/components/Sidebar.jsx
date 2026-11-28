@@ -368,6 +368,7 @@ export default function Sidebar() {
         </button>
       </div>
       <div className="nav-group">
+        <NavItem kind="main" label="메인" mark="메" />
         <NavItem
           kind="today"
           label="오늘"

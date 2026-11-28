@@ -331,3 +331,33 @@ describe('검토 수정 6: 휴지통 영구 삭제', () => {
     expect(r.get(live.id).title).toBe('살아 있는 업무');
   });
 });
+
+describe('검토 수정 3: 업무 캘린더', () => {
+  it('날짜별 예정(그날 마감·미완료)과 종료(그날 로컬 완료) 건수를 센다', async () => {
+    const { db: d } = await makeTestDb();
+    let iso = new Date(2026, 10, 20, 9, 0).toISOString();
+    const r = createTaskRepository(d, { now: () => iso });
+    r.create({ title: '28일 마감 1', dueDate: '2026-11-28' });
+    r.create({ title: '28일 마감 2', dueDate: '2026-11-28' });
+    const doneDue = r.create({ title: '28일 마감인데 끝냄', dueDate: '2026-11-28' });
+    const gone = r.create({ title: '지운 업무', dueDate: '2026-11-28' });
+    r.remove(gone.id);
+    r.create({ title: '범위 밖', dueDate: '2027-01-15' });
+    // 로컬 날짜 경계: 27일 23:59에 끝낸 일과 28일 00:01에 끝낸 일
+    iso = new Date(2026, 10, 27, 23, 59).toISOString();
+    r.update(doneDue.id, { status: 'done' });
+    const late = r.create({ title: '자정 넘어 끝냄' });
+    iso = new Date(2026, 10, 28, 0, 1).toISOString();
+    r.update(late.id, { status: 'done' });
+
+    const cal = r.calendar('2026-11-01', '2026-12-12');
+    expect(cal['2026-11-28']).toEqual({ planned: 2, done: 1 });
+    expect(cal['2026-11-27']).toEqual({ planned: 0, done: 1 });
+    expect(cal['2027-01-15']).toBeUndefined();
+
+    const day = r.day('2026-11-28');
+    expect(day.planned.map((t) => t.title).sort()).toEqual(['28일 마감 1', '28일 마감 2']);
+    expect(day.done.map((t) => t.title)).toEqual(['자정 넘어 끝냄']);
+    expect(r.day('2026-11-27').done.map((t) => t.title)).toEqual(['28일 마감인데 끝냄']);
+  });
+});

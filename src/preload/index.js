@@ -37,6 +37,10 @@ const api = Object.freeze({
     today: (today) => call(IPC.TASKS_TODAY, today),
     /** 휴지통 업무 영구 삭제(되돌릴 수 없음) */
     purge: (ids) => call(IPC.TASKS_PURGE, ids),
+    /** 캘린더 날짜별 건수 { 'YYYY-MM-DD': { planned, done } }. from·to는 포함 */
+    calendar: (from, to) => call(IPC.TASKS_CALENDAR, from, to),
+    /** 캘린더에서 고른 날의 { planned, done } 업무 목록 */
+    day: (date) => call(IPC.TASKS_DAY, date),
   }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */

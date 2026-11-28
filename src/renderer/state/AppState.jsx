@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 /**
- * @typedef {{ kind: 'today' | 'all' | 'project' | 'tag' | 'trash' | 'settings', id?: string }} View
+ * @typedef {{ kind: 'main' | 'today' | 'all' | 'project' | 'tag' | 'trash' | 'settings', id?: string }} View
  * @typedef {{ id: number, message: string, undo?: () => void } | null} Toast
  */
 
