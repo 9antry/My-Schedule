@@ -56,10 +56,12 @@ test('첫 화면은 오늘이고, 업무를 밀린 일·오늘 할 일·다가�
     await expect(page.getByText('한참 뒤 마감')).toHaveCount(0);
     await expect(nav.getByRole('button', { name: /밀림 1/ })).toBeVisible();
 
-    // 완료하면 오늘 화면에서 빠진다
+    // 완료하면 밀린 일에서 빠지고, 오늘 할 일 끝에 완료 모양으로 남는다(검토 수정 1-1)
     await page.getByLabel('어제 마감 보고 완료로 표시').check();
     await expect(page.getByText('밀린 일이 없습니다.')).toBeVisible();
     await expect(page.getByText('챙길 업무 3건')).toBeVisible();
+    await expect(section('오늘 할 일').locator('li.is-done')).toHaveText(/어제 마감 보고/);
+    await expect(section('오늘 할 일').getByRole('heading')).toHaveText(/2건/);
   } finally {
     await app.close();
   }

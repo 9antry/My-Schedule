@@ -1,5 +1,6 @@
 // 단계 3 검사: 업무 저장·수정·삭제(지운 표시)·되살리기·검색·걸러 보기·정렬.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { createProjectRepository } from '../../../src/main/db/repositories/categories.js';
 import { createTaskRepository } from '../../../src/main/db/repositories/tasks.js';
 import { makeClock, makeIds, makeTestDb } from '../helpers/db.js';
 
@@ -236,5 +237,62 @@ describe('counts', () => {
     repo.create({ title: 'c', status: 'done', dueDate: '2026-11-01' });
     repo.remove(repo.create({ title: 'd', dueDate: '2026-11-01' }).id);
     expect(repo.counts('2026-11-28')).toMatchObject({ open: 2, overdue: 1, trash: 1 });
+  });
+});
+
+describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이름', () => {
+  it('오늘 날짜를 주면 오늘 완료한 업무는 "완료 포함" 없이도 남고, 어제 완료한 업무는 빠진다', async () => {
+    const { db } = await makeTestDb();
+    // 완료 시각을 정하려고 시계를 직접 바꾼다.
+    let iso = new Date(2026, 10, 27, 18, 0).toISOString();
+    const repo = createTaskRepository(db, { now: () => iso });
+    const old = repo.create({ title: '어제 끝낸 일' });
+    repo.update(old.id, { status: 'done' });
+    iso = new Date(2026, 10, 28, 0, 30).toISOString();
+    const fresh = repo.create({ title: '오늘 끝낸 일' });
+    repo.update(fresh.id, { status: 'done' });
+    repo.create({ title: '아직 할 일' });
+
+    const titles = (opts) =>
+      repo
+        .list(opts)
+        .map((t) => t.title)
+        .sort();
+    expect(titles({ today: '2026-11-28' })).toEqual(['아직 할 일', '오늘 끝낸 일']);
+    expect(titles({})).toEqual(['아직 할 일']);
+    expect(titles({ today: '2026-11-28', includeDone: true })).toHaveLength(3);
+    // 체크를 풀면 다시 열린 업무
+    repo.update(fresh.id, { status: 'todo' });
+    expect(repo.get(fresh.id).completedAt).toBeNull();
+  });
+
+  it('오늘 화면은 오늘 완료한 업무를 오늘 할 일 끝에 두고, 건수는 열린 업무만 센다', async () => {
+    const { db } = await makeTestDb();
+    let iso = new Date(2026, 10, 28, 9, 0).toISOString();
+    const repo = createTaskRepository(db, { now: () => iso });
+    repo.create({ title: '오늘 마감', dueDate: '2026-11-28' });
+    const done = repo.create({ title: '방금 끝낸 밀린 일', dueDate: '2026-11-20' });
+    iso = new Date(2026, 10, 28, 10, 0).toISOString();
+    repo.update(done.id, { status: 'done' });
+
+    const [overdue, today] = repo.today('2026-11-28');
+    expect(overdue.items).toEqual([]);
+    expect(today.items.map((i) => i.title)).toEqual(['오늘 마감', '방금 끝낸 밀린 일']);
+    expect(today.openCount).toBe(1);
+    expect(repo.today('2026-11-29')[1].items.map((i) => i.title)).not.toContain(
+      '방금 끝낸 밀린 일',
+    );
+  });
+
+  it('업무에 프로젝트 이름과 색을 싣고, 프로젝트가 없으면 비운다', async () => {
+    const { db } = await makeTestDb();
+    const projects = createProjectRepository(db);
+    const repo = createTaskRepository(db);
+    const p = projects.create({ name: '연말 결산' });
+    repo.create({ title: '분류된 일', projectId: p.id });
+    repo.create({ title: '분류 없는 일' });
+    const byTitle = Object.fromEntries(repo.list({}).map((t) => [t.title, t]));
+    expect(byTitle['분류된 일']).toMatchObject({ projectName: '연말 결산', projectColor: p.color });
+    expect(byTitle['분류 없는 일']).toMatchObject({ projectName: null, projectColor: null });
   });
 });

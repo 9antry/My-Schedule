@@ -115,3 +115,14 @@ describe('buildTodaySections', () => {
     expect(upcoming.items.map((i) => i.title)).toEqual(['다가옴-11/30', '다가옴-12/3']);
   });
 });
+
+describe('검토 수정 1-1: 오늘 완료한 업무', () => {
+  it('오늘 할 일 칸 끝에 붙고, openCount는 열린 업무만 센다', () => {
+    const open = [task({ title: '열린 일', dueDate: TODAY })];
+    const done = [task({ title: '끝낸 일', status: 'done', dueDate: '2026-11-20' })];
+    const sections = buildTodaySections(open, TODAY, done);
+    expect(sections.map((s) => s.openCount)).toEqual([0, 1, 0]);
+    expect(sections[1].items.map((i) => i.title)).toEqual(['열린 일', '끝낸 일']);
+    expect(sections[1].items[1].kind).toBe('task');
+  });
+});

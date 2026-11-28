@@ -125,8 +125,16 @@ test('제목 검색, 완료 표시와 "완료 포함"', async () => {
     await page.getByLabel('제목으로 찾기').fill('');
     await expect(list(page).getByRole('listitem')).toHaveCount(2);
 
+    // 오늘 완료한 업무는 체크해도 목록에 완료 모양으로 남는다(검토 수정 1-1)
     await page.getByLabel('팀장 회의 안건 정리 완료로 표시').check();
-    await expect(list(page).getByRole('listitem')).toHaveCount(1);
+    await expect(list(page).getByRole('listitem')).toHaveCount(2);
+    await expect(list(page).locator('li.is-done')).toHaveText(/팀장 회의 안건 정리/);
+    await page.getByLabel('팀장 회의 안건 정리 완료로 표시').uncheck();
+    await expect(list(page).locator('li.is-done')).toHaveCount(0);
+    await page.getByLabel('팀장 회의 안건 정리 완료로 표시').check();
+    await goTo(page, /오늘/);
+    await goTo(page, /전체 업무/);
+    await expect(list(page).locator('li.is-done')).toHaveCount(1);
     await page.getByLabel('완료 포함').check();
     await expect(list(page).getByRole('listitem')).toHaveCount(2);
     await expect(page.getByLabel('팀장 회의 안건 정리 완료로 표시')).toBeChecked();

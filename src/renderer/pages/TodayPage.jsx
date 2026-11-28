@@ -45,7 +45,7 @@ export default function TodayPage() {
     [today, dataVersion],
   );
 
-  const total = data ? data.reduce((n, s) => n + s.items.length, 0) : null;
+  const total = data ? data.reduce((n, s) => n + s.openCount, 0) : null;
 
   let sections;
   if (showSkeleton) {
@@ -61,7 +61,7 @@ export default function TodayPage() {
     sections = data.map((s) => (
       <section key={s.key} className={`section ${s.key}`} aria-label={s.title}>
         <h2>
-          {s.title} <span className="n">{s.items.length}건</span>
+          {s.title} <span className="n">{s.openCount}건</span>
         </h2>
         {s.items.length ? (
           <ul className="rows">

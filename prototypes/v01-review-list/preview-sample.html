@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 검토 수정 4·1-1 — 목록 프로젝트 칸·완료 표시 유지 프로토타입</title>
+<style>
+  /* 검토 수정 4: 업무 줄에 프로젝트 칸(없으면 빈칸). 검토 수정 1-1: 오늘 완료한 업무는 목록에 완료 모양으로 남는다. */
+  :root {
+    --paper: #f6f7f5; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb;
+    --stamp: #c3352b; --soon: #9a6512; --soon-soft: #fbf3e4; --done: #2e7d5b;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .review-bar { display: flex; gap: 16px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .app { display: grid; grid-template-columns: 216px 1fr; min-height: calc(100vh - 32px); }
+  .sidebar { border-right: 1px solid var(--rule); padding: 18px 10px; }
+  .brand { font-weight: 700; font-size: 15px; padding: 0 10px 16px; }
+  .nav-item { display: block; width: 100%; border: 0; background: none; padding: 6px 10px; border-radius: 4px; text-align: left; color: var(--muted); cursor: pointer; }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .content { padding: 28px 36px; max-width: 980px; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 15px; margin: 22px 0 6px; }
+  .note { color: var(--muted); margin: 0 0 14px; }
+  .toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 140px 44px 44px 92px; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); min-height: 42px; }
+  .row .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row.is-done .title { color: var(--muted); text-decoration: line-through; }
+  .row.is-done { background: #fbfcfb; }
+  .proj { display: flex; gap: 6px; align-items: center; min-width: 0; color: var(--muted); font-size: 13px; }
+  .proj span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .badge { font-size: 12px; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+  .late { color: var(--stamp); border: 1px solid var(--stamp); font-weight: 600; }
+  .soon { background: var(--soon-soft); color: var(--soon); }
+  .doing { background: var(--action-soft); color: var(--action); }
+  .prio { font-size: 12px; color: var(--muted); }
+  .n { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .empty { color: var(--muted); padding: 10px 0; border-top: 1px solid var(--rule); }
+</style>
+</head>
+<body>
+<div class="review-bar" role="region" aria-label="검수용 설정">
+  <strong>검수용</strong>
+  <span>업무를 체크해 보세요. 오늘 완료한 업무는 목록에서 사라지지 않고 완료 모양으로 남습니다. 체크를 풀면 되돌아옵니다.</span>
+</div>
+<div class="app">
+  <nav class="sidebar" aria-label="메뉴">
+    <div class="brand">My-Schedule</div>
+    <button class="nav-item" data-view="today">오늘</button>
+    <button class="nav-item" data-view="all">전체 업무</button>
+  </nav>
+  <main class="content" id="main"></main>
+</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const TODAY = '2026-11-28';
+const PROJECTS = { p1: { name: '연말 결산', color: '#2f5fd0' }, p2: { name: '신입 교육 준비', color: '#2e7d5b' } };
+const tasks = [
+  { id: 1, title: '부서 예산 집행 내역 정리', due: '2026-11-26', prio: 1, project: 'p1', status: 'todo' },
+  { id: 2, title: '거래처 계약서 검토', due: '2026-11-28', prio: 2, project: null, status: 'todo' },
+  { id: 3, title: '교육 자료 초안 만들기', due: '2026-12-02', prio: 2, project: 'p2', status: 'doing' },
+  { id: 4, title: '월간 보고서 제출', due: '2026-12-01', prio: 2, project: 'p1', status: 'todo' },
+  { id: 5, title: '사무용품 주문', due: null, prio: 3, project: null, status: 'todo' },
+  { id: 6, title: '지난주 회의록 공유', due: '2026-11-25', prio: 3, project: 'p2', status: 'done', doneOn: '2026-11-26' },
+];
+let view = 'today';
+const PRIO = { 1: '높음', 2: '보통', 3: '낮음' };
+
+function due(t) {
+  if (t.status === 'done') return `<span class="meta">${t.doneOn === TODAY ? '오늘' : `${Number(t.doneOn.slice(5, 7))}/${Number(t.doneOn.slice(8))}`} 완료</span>`;
+  if (!t.due) return '<span class="meta">마감 없음</span>';
+  if (t.due < TODAY) return `<span class="badge late">${Number(TODAY.slice(8)) - Number(t.due.slice(8))}일 지남</span>`;
+  if (t.due === TODAY) return '<span class="badge soon">오늘 마감</span>';
+  return `<span class="meta">${Number(t.due.slice(5, 7))}월 ${Number(t.due.slice(8))}일 마감</span>`;
+}
+function row(t) {
+  const p = t.project && PROJECTS[t.project];
+  return `<li class="row${t.status === 'done' ? ' is-done' : ''}">
+    <input type="checkbox" ${t.status === 'done' ? 'checked' : ''} data-id="${t.id}" aria-label="${esc(t.title)} 완료로 표시" />
+    <span class="title">${esc(t.title)}</span>
+    <span class="proj" title="프로젝트">${p ? `<span class="dot" style="background:${p.color}"></span><span>${esc(p.name)}</span>` : ''}</span>
+    ${t.status === 'doing' ? '<span class="badge doing">진행</span>' : '<span></span>'}
+    <span class="prio">${PRIO[t.prio]}</span>
+    ${due(t)}
+  </li>`;
+}
+const doneToday = (t) => t.status === 'done' && t.doneOn === TODAY;
+
+function render() {
+  document.querySelectorAll('.nav-item').forEach((b) => {
+    if (b.dataset.view === view) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  if (view === 'all') {
+    const showAll = $('#inc')?.checked;
+    const list = tasks.filter((t) => t.status !== 'done' || doneToday(t) || showAll);
+    $('#main').innerHTML = `<h1>전체 업무</h1><p class="note">"완료 포함"을 켜지 않아도 오늘 완료한 업무는 남습니다.</p>
+      <div class="toolbar"><label><input type="checkbox" id="inc" ${showAll ? 'checked' : ''}/> 완료 포함</label></div>
+      <ul class="rows" aria-label="업무 목록">${list.map(row).join('')}</ul>`;
+    $('#inc').onchange = render;
+    return;
+  }
+  const open = tasks.filter((t) => t.status !== 'done');
+  const overdue = open.filter((t) => t.due && t.due < TODAY);
+  const today = open.filter((t) => t.due === TODAY || t.status === 'doing');
+  const upcoming = open.filter((t) => t.due && t.due > TODAY && !today.includes(t));
+  const doneNow = tasks.filter(doneToday);
+  const sec = (title, items, extra = []) => `<h2>${title} <span class="n">${items.length}건</span></h2>
+    ${items.length + extra.length ? `<ul class="rows">${[...items, ...extra].map(row).join('')}</ul>` : '<div class="empty">없습니다.</div>'}`;
+  $('#main').innerHTML = `<h1>11월 28일 토요일</h1><p class="note">챙길 업무 ${overdue.length + today.length + upcoming.length}건</p>
+    ${sec('밀린 일', overdue)}${sec('오늘 할 일', today, doneNow)}${sec('다가오는 마감 (7일 안)', upcoming)}`;
+}
+document.addEventListener('change', (e) => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  const t = tasks.find((x) => String(x.id) === id);
+  t.status = e.target.checked ? 'done' : 'todo';
+  t.doneOn = e.target.checked ? TODAY : null;
+  render();
+});
+document.querySelectorAll('.nav-item').forEach((b) => (b.onclick = () => { view = b.dataset.view; render(); }));
+render();
+</script>
+</body>
+</html>

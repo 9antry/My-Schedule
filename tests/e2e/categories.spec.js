@@ -56,6 +56,13 @@ test('프로젝트·태그를 만들고 업무에 붙여 걸러 본다', async (
     await createTask(page, '공제 서류 취합', { project: '연말 정산 지원', tags: ['긴급'] });
     await createTask(page, '복합기 토너 신청');
     await expect(list(page).getByText('#긴급')).toHaveCount(1);
+    // 목록에 프로젝트 칸: 있으면 이름, 없으면 빈칸(검토 수정 4)
+    const projectCell = (title) =>
+      list(page).getByRole('listitem').filter({ hasText: title }).getByTestId('task-project');
+    await expect(projectCell('공제 서류 취합')).toHaveText('연말 정산 지원');
+    await expect(projectCell('복합기 토너 신청')).toHaveText('');
+    await goTo(page, /오늘/);
+    await goTo(page, /전체 업무/);
 
     // 프로젝트 화면: 그 프로젝트 업무만
     await nav(page)

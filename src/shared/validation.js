@@ -128,7 +128,16 @@ export function assertDateOrder({ startDate, dueDate }) {
  */
 export function normalizeListOptions(input = {}) {
   if (!isPlainObject(input)) throw new ValidationError({ _: '조회 조건이 올바르지 않습니다.' });
-  const allowed = ['status', 'priority', 'includeDone', 'query', 'sort', 'projectId', 'tagId'];
+  const allowed = [
+    'status',
+    'priority',
+    'includeDone',
+    'query',
+    'sort',
+    'projectId',
+    'tagId',
+    'today',
+  ];
   const errors = {};
   for (const key of Object.keys(input)) {
     if (!allowed.includes(key)) errors[key] = `알 수 없는 조건입니다: ${key}`;
@@ -145,8 +154,12 @@ export function normalizeListOptions(input = {}) {
     if (input[key] != null && typeof input[key] !== 'string')
       errors[key] = '값이 올바르지 않습니다.';
   }
+  if (input.today != null && !isValidDateString(input.today))
+    errors.today = '날짜가 올바르지 않습니다.';
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return {
+    // 오늘 날짜를 주면 오늘 완료한 업무는 "완료 포함" 없이도 목록에 남는다(검토 수정 1-1).
+    today: input.today || null,
     status,
     priority,
     includeDone: Boolean(input.includeDone),

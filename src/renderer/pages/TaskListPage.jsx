@@ -65,9 +65,10 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
         ...filters,
         priority: filters.priority ? Number(filters.priority) : undefined,
         status: filters.status || undefined,
+        today,
         ...scope,
       }),
-    [JSON.stringify(filters), scope.projectId, scope.tagId, dataVersion],
+    [JSON.stringify(filters), scope.projectId, scope.tagId, dataVersion, today],
   );
 
   let body;

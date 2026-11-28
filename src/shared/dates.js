@@ -61,3 +61,22 @@ export function formatMonthDay(date) {
   const [, m, d] = date.split('-').map(Number);
   return `${m}월 ${d}일`;
 }
+
+/**
+ * PC 로컬 날짜 'YYYY-MM-DD'의 0시를 ISO 시각(UTC)으로 바꾼다. 완료 시각(completed_at)과 비교할 때 쓴다.
+ * @param {string} date
+ * @returns {string}
+ */
+export function localDayStartIso(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).toISOString();
+}
+
+/**
+ * ISO 시각을 PC 로컬 날짜 'YYYY-MM-DD'로 바꾼다.
+ * @param {string} iso
+ * @returns {string}
+ */
+export function localDateOf(iso) {
+  return localDateString(new Date(iso));
+}

@@ -46,11 +46,14 @@ export function classifyTask(task, today) {
 
 /**
  * "오늘" 화면 칸 목록을 만든다. 각 항목에는 종류(kind: 'task')를 단다.
+ * 오늘 완료한 업무(doneToday)는 "오늘 할 일" 칸 끝에 완료 모양으로 남긴다(검토 수정 1-1).
+ * 칸의 openCount는 완료하지 않은 항목 수다.
  * @param {any[]} tasks 살아 있는 업무들
  * @param {string} today 'YYYY-MM-DD'
- * @returns {{ key: string, title: string, items: any[] }[]}
+ * @param {any[]} [doneToday] 오늘 완료한 업무들
+ * @returns {{ key: string, title: string, items: any[], openCount: number }[]}
  */
-export function buildTodaySections(tasks, today) {
+export function buildTodaySections(tasks, today, doneToday = []) {
   const buckets = { overdue: [], today: [], upcoming: [] };
   for (const task of tasks) {
     const key = classifyTask(task, today);
@@ -59,5 +62,14 @@ export function buildTodaySections(tasks, today) {
   buckets.overdue.sort(byDueThenPriority);
   buckets.today.sort(byPriorityThenDue);
   buckets.upcoming.sort(byDueThenPriority);
-  return TODAY_SECTION_KEYS.map((key) => ({ key, title: TITLES[key], items: buckets[key] }));
+  const openCounts = Object.fromEntries(TODAY_SECTION_KEYS.map((k) => [k, buckets[k].length]));
+  for (const task of doneToday) {
+    if (task.status === 'done' && !task.deletedAt) buckets.today.push({ kind: 'task', ...task });
+  }
+  return TODAY_SECTION_KEYS.map((key) => ({
+    key,
+    title: TITLES[key],
+    items: buckets[key],
+    openCount: openCounts[key],
+  }));
 }

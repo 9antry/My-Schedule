@@ -58,6 +58,14 @@ export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, 
           ) : null,
         )}
       </button>
+      <span className="proj" data-testid="task-project">
+        {task.projectName && (
+          <>
+            <span className="dot" style={{ background: task.projectColor || 'var(--muted)' }} />
+            <span className="proj-name">{task.projectName}</span>
+          </>
+        )}
+      </span>
       {task.status === 'doing' ? <span className="badge doing">진행</span> : <span />}
       <span className={`prio p${task.priority}`}>{PRIORITY[task.priority]}</span>
       <DueBadge task={task} today={today} />

@@ -1,6 +1,7 @@
 // 업무 저장소. 삭제는 deleted_at만 채우고(P9), 휴지통에서 되살린다(D4).
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
+import { localDayStartIso } from '../../../shared/dates.js';
 import { buildTodaySections } from '../../../shared/today.js';
 import {
   assertDateOrder,
@@ -43,6 +44,7 @@ function toTask(row) {
     completedAt: row.completed_at ?? null,
     projectId: row.project_id ?? null,
     projectName: row.project_name ?? null,
+    projectColor: row.project_color ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at ?? null,
@@ -55,7 +57,7 @@ const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // 지운 프로젝트는 이름을 보여 주지 않는다("프로젝트 없음", 확정 9절 4번).
 const SELECT_TASK = `
-  SELECT t.*, p.name AS project_name
+  SELECT t.*, p.name AS project_name, p.color AS project_color
   FROM tasks t
   LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL`;
 
@@ -163,6 +165,10 @@ export function createTaskRepository(
       if (o.status) {
         where.push('t.status = ?');
         params.push(o.status);
+      } else if (!o.includeDone && o.today) {
+        // 오늘(로컬) 완료한 업무는 체크해도 목록에 남긴다(검토 수정 1-1).
+        where.push("(t.status <> 'done' OR t.completed_at >= ?)");
+        params.push(localDayStartIso(o.today));
       } else if (!o.includeDone) {
         where.push("t.status <> 'done'");
       }
@@ -321,7 +327,25 @@ export function createTaskRepository(
      * @param {string} today 'YYYY-MM-DD'
      */
     today(today) {
-      return buildTodaySections(repo.listOpen(), today);
+      return buildTodaySections(
+        repo.listOpen(),
+        today,
+        repo.listDoneSince(localDayStartIso(today)),
+      );
+    },
+
+    /**
+     * 주어진 시각 이후 완료한 살아 있는 업무(완료 시각 순)
+     * @param {string} sinceIso
+     */
+    listDoneSince(sinceIso) {
+      const rows = db
+        .prepare(
+          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status = 'done' AND t.completed_at >= ?
+           ORDER BY t.completed_at ASC`,
+        )
+        .all(sinceIso);
+      return withTags(rows.map(toTask));
     },
 
     /** 오늘 화면용: 살아 있고 완료되지 않은 업무 전부 */
