@@ -1,9 +1,11 @@
 // 채널별 IPC 처리기 목록. 입력 검사는 저장소가 shared/validation.js로 한다.
+import { randomUUID } from 'node:crypto';
 import { IPC } from '../../shared/constants.js';
 import { isValidDateString } from '../../shared/dates.js';
-import { ValidationError } from '../../shared/ipc-result.js';
+import { NotFoundError, ValidationError } from '../../shared/ipc-result.js';
 import { createProjectRepository, createTagRepository } from '../db/repositories/categories.js';
 import { createTaskRepository } from '../db/repositories/tasks.js';
+import { fileTimestamp } from '../db/snapshot.js';
 
 /**
  * 화면이 보낸 '오늘' 날짜를 검사한다.
@@ -16,32 +18,83 @@ function assertToday(today) {
 }
 
 /**
- * 처리기 목록을 만든다.
- * @param {{ db: import('better-sqlite3').Database, appInfo: () => object }} deps
+ * 처리기 목록을 만든다. DB 연결은 되살리기 뒤 바뀔 수 있어 store.db에서 그때그때 꺼낸다.
+ * @param {object} deps
+ * @param {{ db: import('better-sqlite3').Database }} deps.store
+ * @param {() => object} deps.appInfo
+ * @param {ReturnType<typeof import('../backup/service.js').createBackupService>} deps.backup
+ * @param {{ chooseSavePath: (defaultName: string) => Promise<string | null>, chooseOpenPath: () => Promise<string | null> }} deps.dialogs
  * @returns {Record<string, (...args: unknown[]) => unknown>}
  */
-export function createHandlers({ db, appInfo }) {
-  const tasks = createTaskRepository(db);
-  const projects = createProjectRepository(db);
-  const tags = createTagRepository(db);
+export function createHandlers({ store, appInfo, backup, dialogs }) {
+  let cache = { db: null, repos: null };
+  const repos = () => {
+    if (cache.db !== store.db) {
+      cache = {
+        db: store.db,
+        repos: {
+          tasks: createTaskRepository(store.db),
+          projects: createProjectRepository(store.db),
+          tags: createTagRepository(store.db),
+        },
+      };
+    }
+    return cache.repos;
+  };
+  const tasks = () => repos().tasks;
+  const projects = () => repos().projects;
+  const tags = () => repos().tags;
+
+  // 되살릴 파일은 메인이 고른 경로만 쓴다. 화면에는 표(token)만 준다.
+  /** @type {Map<string, string>} */
+  const restoreTokens = new Map();
+  const issueToken = (file) => {
+    restoreTokens.clear();
+    const token = randomUUID();
+    restoreTokens.set(token, file);
+    return token;
+  };
+
   return {
     [IPC.APP_GET_INFO]: appInfo,
-    [IPC.TASKS_LIST]: (options) => tasks.list(options ?? {}),
-    [IPC.TASKS_GET]: (id) => tasks.get(id),
-    [IPC.TASKS_CREATE]: (input) => tasks.create(input),
-    [IPC.TASKS_UPDATE]: (id, patch) => tasks.update(id, patch),
-    [IPC.TASKS_REMOVE]: (id) => tasks.remove(id),
-    [IPC.TASKS_RESTORE]: (id) => tasks.restore(id),
-    [IPC.TASKS_LIST_DELETED]: () => tasks.listDeleted(),
-    [IPC.TASKS_COUNTS]: (today) => tasks.counts(assertToday(today)),
-    [IPC.TASKS_TODAY]: (today) => tasks.today(assertToday(today)),
-    [IPC.PROJECTS_LIST]: () => projects.list(),
-    [IPC.PROJECTS_CREATE]: (input) => projects.create(input),
-    [IPC.PROJECTS_UPDATE]: (id, patch) => projects.update(id, patch),
-    [IPC.PROJECTS_REMOVE]: (id) => projects.remove(id),
-    [IPC.TAGS_LIST]: () => tags.list(),
-    [IPC.TAGS_CREATE]: (input) => tags.create(input),
-    [IPC.TAGS_UPDATE]: (id, patch) => tags.update(id, patch),
-    [IPC.TAGS_REMOVE]: (id) => tags.remove(id),
+    [IPC.TASKS_LIST]: (options) => tasks().list(options ?? {}),
+    [IPC.TASKS_GET]: (id) => tasks().get(id),
+    [IPC.TASKS_CREATE]: (input) => tasks().create(input),
+    [IPC.TASKS_UPDATE]: (id, patch) => tasks().update(id, patch),
+    [IPC.TASKS_REMOVE]: (id) => tasks().remove(id),
+    [IPC.TASKS_RESTORE]: (id) => tasks().restore(id),
+    [IPC.TASKS_LIST_DELETED]: () => tasks().listDeleted(),
+    [IPC.TASKS_COUNTS]: (today) => tasks().counts(assertToday(today)),
+    [IPC.TASKS_TODAY]: (today) => tasks().today(assertToday(today)),
+    [IPC.PROJECTS_LIST]: () => projects().list(),
+    [IPC.PROJECTS_CREATE]: (input) => projects().create(input),
+    [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),
+    [IPC.PROJECTS_REMOVE]: (id) => projects().remove(id),
+    [IPC.TAGS_LIST]: () => tags().list(),
+    [IPC.TAGS_CREATE]: (input) => tags().create(input),
+    [IPC.TAGS_UPDATE]: (id, patch) => tags().update(id, patch),
+    [IPC.TAGS_REMOVE]: (id) => tags().remove(id),
+    [IPC.BACKUP_EXPORT]: async () => {
+      const name = `My-Schedule-백업-${fileTimestamp(new Date()).slice(0, 8)}`;
+      const file = await dialogs.chooseSavePath(name);
+      return file ? backup.exportTo(file) : null;
+    },
+    [IPC.BACKUP_PICK_RESTORE]: async () => {
+      const file = await dialogs.chooseOpenPath();
+      if (!file) return null;
+      return { ...backup.inspect(file), token: issueToken(file) };
+    },
+    [IPC.BACKUP_INSPECT_AUTO]: (name) => {
+      const file = backup.autoBackupPath(name);
+      return { ...backup.inspect(file), token: issueToken(file) };
+    },
+    [IPC.BACKUP_RESTORE]: (token) => {
+      const file = typeof token === 'string' ? restoreTokens.get(token) : undefined;
+      if (!file) throw new NotFoundError('되살릴 파일을 다시 골라 주세요.');
+      restoreTokens.delete(token);
+      return backup.restore(file);
+    },
+    [IPC.BACKUP_AUTO_STATUS]: () => backup.autoStatus(),
+    [IPC.BACKUP_SET_AUTO]: (patch) => backup.setAutoSettings(patch),
   };
 }

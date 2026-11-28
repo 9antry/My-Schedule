@@ -49,7 +49,7 @@ test('화면에는 Node API가 없고 window.api만 열려 있다', async () => 
   expect(exposed).toEqual({
     require: 'undefined',
     process: 'undefined',
-    apiKeys: ['app', 'tasks', 'projects', 'tags'],
+    apiKeys: ['app', 'tasks', 'projects', 'tags', 'backup'],
   });
 });
 

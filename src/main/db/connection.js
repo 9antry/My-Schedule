@@ -12,8 +12,14 @@ import path from 'node:path';
 export function openDatabase(file, { readonly = false } = {}) {
   if (!readonly) fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new Database(file, { readonly, fileMustExist: readonly });
-  db.pragma('foreign_keys = ON');
-  db.pragma('busy_timeout = 5000');
-  if (!readonly) db.pragma('journal_mode = WAL');
+  try {
+    db.pragma('foreign_keys = ON');
+    db.pragma('busy_timeout = 5000');
+    if (!readonly) db.pragma('journal_mode = WAL');
+  } catch (err) {
+    // 깨진 파일이면 여기서 실패한다. 연결을 닫아 파일 잠금을 풀어 준다.
+    db.close();
+    throw err;
+  }
   return db;
 }

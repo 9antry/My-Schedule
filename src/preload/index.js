@@ -56,6 +56,20 @@ const api = Object.freeze({
     /** 태그 지우기(업무에서도 떨어진다) */
     remove: (id) => call(IPC.TAGS_REMOVE, id),
   }),
+  backup: Object.freeze({
+    /** 저장 위치를 골라 백업 파일로 내보내기. 취소하면 null */
+    exportFile: () => call(IPC.BACKUP_EXPORT),
+    /** 되살릴 파일을 골라 검사. 취소하면 null, 되살릴 수 없으면 오류 */
+    pickRestoreFile: () => call(IPC.BACKUP_PICK_RESTORE),
+    /** 자동 백업 하나를 검사 */
+    inspectAuto: (name) => call(IPC.BACKUP_INSPECT_AUTO, name),
+    /** 검사한 파일(token)로 되살리기 */
+    restore: (token) => call(IPC.BACKUP_RESTORE, token),
+    /** 자동 백업 설정·목록·마지막 실패 */
+    autoStatus: () => call(IPC.BACKUP_AUTO_STATUS),
+    /** 자동 백업 설정 바꾸기 { enabled?, keep? } */
+    setAuto: (patch) => call(IPC.BACKUP_SET_AUTO, patch),
+  }),
 });
 
 contextBridge.exposeInMainWorld('api', api);

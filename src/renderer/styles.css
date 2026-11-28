@@ -610,7 +610,173 @@ fieldset.field legend {
   width: auto;
 }
 
-/* 설정 */
+/* 설정(프로토타입 B) */
+.block {
+  border-top: 1px solid var(--ink);
+  padding: 16px 0 26px;
+  max-width: 860px;
+}
+
+.block h2 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+
+.block > p {
+  color: var(--muted);
+  margin: 0 0 14px;
+  max-width: 62ch;
+}
+
+.block .sub-head {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  margin: 8px 0 4px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.block .ghost,
+.dialog .ghost {
+  background: var(--sheet);
+}
+
+.block .ghost:hover,
+.dialog .ghost:hover {
+  background: var(--rule-soft);
+}
+
+.dialog .danger-button {
+  padding: 7px 14px;
+}
+
+/* 결과 안내: 성공은 초록 줄, 실패는 빨간 줄 */
+.result {
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--rule);
+  background: var(--sheet);
+  max-width: 62ch;
+}
+
+.result.ok {
+  border-color: var(--done);
+}
+
+.result.fail {
+  border-color: var(--stamp);
+}
+
+.result strong {
+  display: block;
+  margin-bottom: 2px;
+}
+
+.result .path {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.progress {
+  color: var(--muted);
+}
+
+.settings-row {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.settings-row label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.settings-row select {
+  padding: 4px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--sheet);
+}
+
+.backup-rows {
+  border-top-color: var(--rule);
+}
+
+.backup-row {
+  display: grid;
+  grid-template-columns: 1fr 90px auto;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 42px;
+}
+
+.backup-row .meta {
+  white-space: normal;
+}
+
+/* 되살리기 확인 창 */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 42, 58, 0.35);
+  display: grid;
+  place-items: center;
+  z-index: 20;
+}
+
+.dialog {
+  background: var(--sheet);
+  width: min(460px, 92vw);
+  padding: 22px 24px;
+  border-radius: 6px;
+  border-top: 4px solid var(--stamp);
+}
+
+.dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.dialog p {
+  margin: 0 0 10px;
+}
+
+.dialog dl {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 4px 10px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.dialog dt {
+  color: var(--muted);
+}
+
+.dialog dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.dialog .buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .info-list {
   display: grid;
   grid-template-columns: 120px 1fr;

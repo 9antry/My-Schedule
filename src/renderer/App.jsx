@@ -1,4 +1,5 @@
 // 최상위 화면: 사이드바 + 본문 + 상세 패널 + 알림.
+import { useEffect } from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import TaskDetail from './components/TaskDetail.jsx';
 import Toast from './components/Toast.jsx';
@@ -55,6 +56,25 @@ function Main() {
 }
 
 /**
+ * 앱을 켤 때 자동 백업이 실패했으면 알림을 띄운다(앱 사용은 막지 않는다).
+ * @returns {null}
+ */
+function AutoBackupNotice() {
+  const { notify } = useAppState();
+  useEffect(() => {
+    window.api.backup.autoStatus().then(
+      (status) => {
+        if (status.lastError) {
+          notify('자동 백업을 만들지 못했습니다. 설정 화면에서 확인해 주세요.');
+        }
+      },
+      () => {},
+    );
+  }, [notify]);
+  return null;
+}
+
+/**
  * 앱 최상위 컴포넌트.
  * @returns {import('react').JSX.Element}
  */
@@ -66,6 +86,7 @@ export default function App() {
         <Main />
       </div>
       <Toast />
+      <AutoBackupNotice />
     </AppStateProvider>
   );
 }

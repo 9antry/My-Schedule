@@ -20,6 +20,12 @@ export const IPC = Object.freeze({
   TAGS_CREATE: 'tags:create',
   TAGS_UPDATE: 'tags:update',
   TAGS_REMOVE: 'tags:remove',
+  BACKUP_EXPORT: 'backup:export',
+  BACKUP_PICK_RESTORE: 'backup:pickRestore',
+  BACKUP_INSPECT_AUTO: 'backup:inspectAuto',
+  BACKUP_RESTORE: 'backup:restore',
+  BACKUP_AUTO_STATUS: 'backup:autoStatus',
+  BACKUP_SET_AUTO: 'backup:setAuto',
 });
 
 /** 업무 상태 값과 화면 이름(확정: 대기/진행/완료). */
@@ -57,3 +63,16 @@ export const PROJECT_COLORS = Object.freeze([
   '#c3352b',
   '#2a7f8f',
 ]);
+
+/** 백업 파일 확장자(확정 9절 7번). 내용은 SQLite 파일이다. */
+export const BACKUP_EXT = 'msbackup';
+
+/** 자동 백업 보관 개수(확정 9절 9번: 기본 7, 범위 1~30) */
+export const AUTO_BACKUP_KEEP = Object.freeze({ min: 1, max: 30, default: 7 });
+
+/** 백업 파일을 되살릴 수 없을 때의 오류 코드 */
+export const BACKUP_ERRORS = Object.freeze({
+  BROKEN: 'BACKUP_BROKEN',
+  FOREIGN: 'BACKUP_FOREIGN',
+  TOO_NEW: 'BACKUP_TOO_NEW',
+});
