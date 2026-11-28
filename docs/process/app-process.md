@@ -132,3 +132,43 @@
 - 커밋: (이 항목과 같은 커밋)
 - 검증: 문서만 바뀌어 검사 대상 없음
 - 남은 일·한계: 사용자가 바꾸기로 하면 별도 지시와 프로토타입 검수로 진행한다
+
+### 2026-11-28 · build · 9antry
+- 작업: v0.1 계획 단계 8(Windows 설치 파일). 관리자 지시로 진행(등급 1)
+  - `build/electron-builder.yml`: NSIS 설치 마법사. 사용자별 설치라 관리자 권한이 필요 없고, 설치 위치를 바꿀 수 있다. 바탕화면·시작 메뉴 바로 가기를 만든다. 제거해도 사용자 데이터(`%APPDATA%\My-Schedule`)는 남긴다(`deleteAppDataOnUninstall: false`)
+  - 크기 줄이기: 화면 언어 파일은 한국어·영어만 넣는다. better-sqlite3의 C 소스와 다른 OS용 실행 파일을 뺀다. 131MB에서 115MB로 줄었다. 대부분은 Electron 실행 파일이다
+  - 아이콘: `build/icon.svg`(원본: 줄 친 장부 종이와 완료 도장)에서 `build/make-icon.js`(`npx electron build/make-icon.js`)로 `icon.ico`(16~256px)와 `icon.png`(256px)를 만든다
+  - `package.json`: `dist:win` 명령 추가(`electron-vite build && electron-builder --win --config build/electron-builder.yml`). 버전 번호(0.0.0)는 등급 3이라 바꾸지 않았다. 설치 파일 이름은 `My-Schedule-Setup-<버전>.exe`
+  - Mac(`dist:mac`)은 D6에 따라 만들지 않았다
+  - `npm audit` 보통 등급 6건 검토
+    - 원인은 모두 `minimatch` 하나(GHSA-g3hv-75wg-m249, 패턴을 부풀린 glob으로 처리 시간을 늘리는 서비스 거부)다. 나머지 5건(`@electron/universal`, `app-builder-lib`, `dmg-builder`, `electron-builder`, `electron-builder-squirrel-windows`)은 이것에 기대는 연쇄다
+    - 모두 빌드 도구(electron-builder, 개발 의존성)라 설치 파일과 앱 실행에는 들어가지 않는다. 우리 빌드 설정의 glob 패턴만 처리하므로 외부 입력이 없다
+    - npm이 제안하는 고치기는 electron-builder 24.13.3으로 내리는 것(호환이 깨지는 변경)이라 받지 않았다. 조치 안: 지금은 그대로 두고, electron-builder가 고친 판을 내면 올린다. 의존성은 바꾸지 않았다
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 135건 통과·실패 0 / `npm run test:e2e` 29건 통과·실패 0 / `npm run dist:win` 성공 → `dist/My-Schedule-Setup-0.0.0.exe` 114,614,836바이트(약 115MB)
+- 설치본 대상 검사 (이 PC, Windows 11 Pro 26200)
+  - 방법: 설치 파일을 조용히 설치(`/S`)하고, 설치된 `My-Schedule.exe`를 Playwright로 띄워 화면을 조작했다. 검사용 환경 변수 없이 실제 기본 데이터 위치를 썼다
+  - 1. 설치 → 실행 → 업무 추가 → 종료 → 재실행: 통과
+    - `app.isPackaged` = true, 데이터 위치 `%APPDATA%\My-Schedule`
+    - 다시 켜도 추가한 업무가 남았다. 배포용 CSP가 적용되어 있었다
+    - 사용자별 설치 위치 `%LOCALAPPDATA%\Programs\My-Schedule`, 바탕화면·시작 메뉴 바로 가기가 생겼다
+  - 2. 덮어 설치: 통과
+    - 버전만 0.0.1로 바꾼 설치 파일을 명령 인자(`-c.extraMetadata.version=0.0.1`)로 따로 만들었다. `package.json`은 바꾸지 않았다
+    - 덮어 설치하자 앱 버전이 0.0.1로 바뀌었고, 업무가 남았다
+    - 마이그레이션 전 백업은 두 번째 마이그레이션이 생길 때 확인한다(계획대로)
+  - 3. 처음 실행 때 자동 백업: 통과. 첫 실행에서 `backups\auto-<시각>.msbackup`이 생겼고, 24시간 안에 다시 켰을 때는 새로 만들지 않았다
+  - 4. 네트워크 없이 동작: 대체 확인만 했다
+    - 실행 세 번 동안 `file:`·`data:`가 아닌 요청이 0건이었다(업무 추가, 설정, 자동 백업 목록 포함)
+    - 네트워크를 실제로 끊고 켜 보는 확인은 하지 않았다. 남은 확인으로 둔다
+  - 5. SmartScreen 문구: 확인하지 못함
+    - 이 PC에서 만든 파일에는 인터넷에서 받은 파일 표시(Zone.Identifier)가 없어 SmartScreen 창이 뜨지 않는다
+    - README 안내("Windows의 PC 보호" 창 → 추가 정보 → 실행)는 서명하지 않은 설치 파일에 Windows가 띄우는 기본 창 문구와 같은 내용이다. 실제 창과 맞는지는 사람이 받은 파일로 확인해야 한다
+  - 제거: 조용히 제거(`/S`)하자 프로그램 폴더와 제거 목록 항목이 사라지고, `%APPDATA%\My-Schedule\data\my-schedule.db`와 `backups\`는 남았다
+- 남은 일·한계
+  - 사람이 확인할 것 두 가지
+    - 설치 파일을 메신저·메일 등으로 받아(인터넷 표시가 붙은 상태로) 실행해, SmartScreen 문구가 README와 맞는지 본다
+    - 네트워크를 끊고 설치본을 실행해 업무 추가·백업이 되는지 본다
+  - 이 PC의 `%APPDATA%\My-Schedule`에 확인용 데이터(업무 "설치본 확인 업무" 1건, 자동 백업 1개)가 남아 있다. 지우지 않았다. 지울지는 사용자가 정한다
+  - 서명하지 않은 설치 파일이라 백신 오탐 가능성이 있다(계획 R9)
+- 다음에 이어서 진행할 작업 (Next TODOs):
+  - [ ] 단계 9 전체 회귀 검사와 푸시 준비 보고(별도 지시)

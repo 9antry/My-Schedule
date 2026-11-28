@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- My-Schedule 앱 아이콘 원본. 장부(줄 친 종이)와 완료 도장. build/make-icon.js로 icon.ico를 만든다. -->
+  <rect x="8" y="8" width="240" height="240" rx="48" fill="#1e2a3a"/>
+  <rect x="52" y="40" width="152" height="176" rx="12" fill="#f6f7f5"/>
+  <rect x="76" y="78" width="104" height="14" rx="7" fill="#5b6b7f"/>
+  <rect x="76" y="114" width="104" height="14" rx="7" fill="#5b6b7f"/>
+  <rect x="76" y="150" width="60" height="14" rx="7" fill="#5b6b7f"/>
+  <circle cx="186" cy="186" r="50" fill="#c3352b" stroke="#1e2a3a" stroke-width="10"/>
+  <path d="M164 187 l15 15 l29 -31" fill="none" stroke="#ffffff" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

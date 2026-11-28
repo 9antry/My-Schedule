@@ -1,0 +1,43 @@
+# Windows 설치 파일 설정(계획 단계 8). 실행: npm run dist:win → dist/
+# Mac(dist:mac)은 Mac 빌드 환경이 생긴 뒤 별도 작업으로 더한다(D6).
+appId: com.my-schedule.desktop
+productName: My-Schedule
+copyright: My-Schedule
+directories:
+  output: dist
+  buildResources: build
+# 앱에는 빌드 결과(out/)와 package.json만 넣는다. node_modules의 실행 의존성은 electron-builder가 넣는다.
+files:
+  - out/**
+  - package.json
+  - '!**/*.map'
+  # better-sqlite3의 C 소스와 다른 OS용 실행 파일은 앱에 넣지 않는다(설치 파일 크기 줄이기).
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*.node'
+  - '!node_modules/better-sqlite3/prebuilds/win32-arm64.node'
+# 화면 언어 파일은 한국어·영어만 넣는다.
+electronLanguages:
+  - ko
+  - en-US
+# better-sqlite3 네이티브 모듈은 asar 밖에 둬야 불러올 수 있다.
+asarUnpack:
+  - '**/*.node'
+artifactName: ${productName}-Setup-${version}.${ext}
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  # 설치 위치를 고를 수 있는 설치 마법사. 사용자별 설치라 관리자 권한이 필요 없다.
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: My-Schedule
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  # 제거해도 사용자 데이터(%APPDATA%\My-Schedule)는 남긴다.
+  deleteAppDataOnUninstall: false
