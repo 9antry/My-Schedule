@@ -20,7 +20,7 @@ import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
-import ConfirmDialog from './ConfirmDialog.jsx';
+import ConfirmDialog from './ui/ConfirmDialog.jsx';
 import NameForm from './NameForm.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 

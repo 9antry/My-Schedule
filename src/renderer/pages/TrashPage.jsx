@@ -2,7 +2,7 @@
 // 검토 수정 6: 줄마다 체크·전체 선택 후, 확인 창을 거쳐 선택한 업무를 영구 삭제한다.
 import { useState } from 'react';
 import { formatMonthDay, localDateString } from '../../shared/dates.js';
-import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import { useLoadedData } from '../hooks/useLoadedData.js';

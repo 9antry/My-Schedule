@@ -408,3 +408,24 @@
   - 화면(`tests/e2e/date-picker.spec.js`, 3건): 달력 열기·고른 날 포커스·날 고르기·다음 달로 넘겨 고르기·바깥 클릭 닫기 / 키보드 이동과 Enter, Escape는 팝업만 닫고 양식은 남김, 입력 칸 아래 화살표로 펼침 / 다 적지 못한 값 되돌림·오늘·지우기·직접 입력 후 저장하면 값 유지
   - 메인 캘린더 검사(2건)와 기존 화면 검사는 그대로 통과
 - 남은 일·한계: 화면 낭독기(NVDA·내레이터)로 읽는 동작은 확인하지 않았다. 팝업 틀 공용화는 두 번째 쓰는 곳이 생길 때 한다
+
+### 2026-11-28 · ui · 9antry
+- 작업: 화면 부품 공용화 1단계(관리자 지시, 사용자가 B·C 추가 검토 뒤 "권장안대로 진행", 등급 1). 원칙과 단계 1~4는 계획 `docs/plans/9antry/2026-11-28-review-fixes.md` 6.5
+  - 프로토타입 `prototypes/v01-review-ui-kit/`: 확인 창·입력 오류를 라이트·다크로 나란히 보이고, 실제 모달(뒤 화면 막힘·처음 포커스·오류 문구 연결)을 Electron 창에서 확인했다
+  - `src/renderer/components/ui/` 폴더를 만들었다. 스타일은 `ui/ui.css`(클래스 `ui-` 접두사, `:root` 색 변수만)로 모으고 `main.jsx`에서 `styles.css` 다음에 읽는다
+    - `Dialog.jsx`(새로): 네이티브 `<dialog>`의 `showModal()`. 뒤 화면 inert·창 안 Tab·덮개는 브라우저가 맡고, 부품은 이름·설명 연결(`aria-labelledby`·`aria-describedby`), 처음 포커스, Escape(안쪽에서 처리한 Escape는 두고, 처리하면 업무 상세 패널까지 닫히지 않게 막음), 닫으면 연 곳으로 포커스 돌려주기를 맡는다. `onCancel`이 없으면 Escape로 닫지 않는다
+    - `ConfirmDialog.jsx`(옮겨서 다시 만듦): Dialog 위에 취소(기본 포커스)·위험 동작 버튼. 직접 만든 Tab 가두기·document keydown 처리를 없앴다
+    - `TextField.jsx`(새로): label·입력(또는 textarea)·오류 문구를 묶고, 오류가 있으면 `aria-invalid`와 `aria-describedby`(오류 문구 id)를 건다
+    - `DatePicker.jsx`·`MonthGrid.jsx`를 옮기고 클래스에 `ui-` 접두사를 붙였다(날짜 고르기 CSS도 `styles.css`에서 `ui.css`로 옮김). 동작·모양은 같다
+  - 확인 창 합치기: 사이드바 섹션 지우기, 프로젝트 영구 삭제, 휴지통 영구 삭제는 공용 ConfirmDialog를 그대로 쓰고, 설정의 되살리기 확인(따로 복사돼 있던 RestoreDialog 로직)과 되살리는 중 안내를 Dialog·ConfirmDialog로 바꿨다. 태그 지우기는 머리말 줄 안 확인에서 같은 확인 창(모달)으로 바꿨다(묻는 말·버튼은 같음). 옛 `.backdrop`·`.dialog`·`.confirm` CSS를 지웠다
+  - 입력 칸: 이름 양식(`NameForm`, 이름은 화면에서 숨기고 낭독기만 읽음)과 업무 상세 제목·설명을 TextField로 바꿨다. 이름 양식의 오류 문구는 버튼 줄 아래에서 칸 바로 아래로 옮겨졌다. 업무 상세의 날짜 순서 오류는 시작일·마감일 칸에, 프로젝트·태그 오류는 그 칸에 `aria-describedby`로 이었다(`DatePicker`에 `describedBy` 추가)
+  - ESLint `no-restricted-imports`: 화면 부품 라이브러리(`UI_LIBS`)는 `ui/` 안에서만, 날짜 라이브러리(`DATE_LIBS`)는 `src/shared/dates.js` 안에서만 부를 수 있다. 지금 설치된 것은 없고, 들일 때 목록에 이름을 더한다. 화면 파일에서 dayjs·@radix-ui를 부르면 오류, dates.js의 dayjs와 ui/의 sonner는 통과하는 것을 확인했다
+  - 새 의존성 없음. 컴포넌트 DOM 단위 검사 도구는 넣지 않았다(결정)
+  - 설치 파일 다시 만듦: `dist/My-Schedule-Setup-0.0.0.exe` 115,554,939바이트(버전 번호는 등급 3이라 그대로)
+  - 실제 앱 캡처는 커밋하지 않는 임시 위치에 두었다: 라이트·다크 각각 확인 창 열림(휴지통 영구 삭제), 입력 오류(업무 상세 제목)
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 165건 통과·실패 0 / `npm run test:e2e` 48건 통과·실패 0 (Windows 11)
+  - 화면(`tests/e2e/ui-kit.spec.js`, 2건): 확인 창이 네이티브 모달(`:modal`)이고 이름·설명이 이어짐, 기본 포커스 취소, Tab·Shift+Tab이 두 버튼 사이에서만 돎, 뒤 화면을 눌러도 반응 없음, Escape는 창만 닫고 업무 상세는 남기며 연 버튼으로 포커스를 돌려줌, 지우기 / 이름 양식의 빈 이름·같은 이름 오류, 업무 상세 제목 오류, 날짜 순서 오류가 두 날짜 칸에 `aria-invalid`와 설명으로 이어짐
+  - 기존 확인 창 검사(되살리기·프로젝트 영구 삭제·휴지통·섹션 지우기·태그 지우기)는 고치지 않고 그대로 통과
+  - 첫 실행에서 새 검사 1건이 실패했다: 검사가 "만들기" 버튼에 포커스가 있을 때 Escape를 눌렀는데, 이름 양식은 입력 칸의 Escape만 받는다(전과 같은 동작). 검사를 "취소" 버튼으로 고쳐 통과
+- 남은 일·한계: 화면 낭독기(NVDA·내레이터)로 네이티브 dialog·오류 설명을 읽는 동작은 확인하지 않았다. 되살리는 중 창이 Escape로 닫히지 않는 것은 화면 검사로 재지 않았다(시간이 짧아 잡기 어려움). 2단계(팝업 틀·토스트·Select·Checkbox·사이드바 끌기 키보드 대안)는 따로 지시를 받는다

@@ -1,0 +1,265 @@
+/* 공용 화면 부품(src/renderer/components/ui/) 스타일.
+   - 클래스는 ui- 접두사만 쓰고, 색·그림자는 styles.css :root 변수만 쓴다.
+   - main.jsx에서 styles.css 다음에 읽는다. 같은 무게의 선택자면 여기 규칙이 이긴다.
+   프로토타입: prototypes/v01-review-ui-kit/(Dialog·TextField), prototypes/v01-review-datepicker/(DatePicker). */
+
+/* ── 확인 창(Dialog·ConfirmDialog) ──────────────────────
+   네이티브 <dialog>의 showModal(). 덮개는 ::backdrop, 뒤 화면은 브라우저가 inert로 만든다. */
+.ui-dialog {
+  width: min(460px, 92vw);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.ui-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+/* 되돌릴 수 없는 일(영구 삭제·되살리기)은 위쪽을 도장색으로 */
+.ui-dialog.danger {
+  border-top: 4px solid var(--stamp);
+}
+
+.ui-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.ui-dialog p {
+  margin: 0 0 12px;
+}
+
+.ui-dialog .warn {
+  color: var(--stamp);
+  font-weight: 500;
+}
+
+.ui-dialog dl {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  gap: 4px 12px;
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+
+.ui-dialog dt {
+  color: var(--ink-2);
+}
+
+.ui-dialog dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.ui-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── 입력 칸(TextField) ─────────────────────────────────
+   칸 모양은 쓰는 곳(.field, .name-form)의 규칙을 따르고, 여기는 오류 표시만 맡는다. */
+.ui-field-error {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--stamp);
+}
+
+.ui-field [aria-invalid='true'] {
+  border-color: var(--stamp);
+}
+
+/* 한 달 격자(MonthGrid) 줄·칸 감싸개는 배치에 끼지 않는다. 쓰는 쪽이 7칸 grid 하나로 놓는다 */
+.ui-mg-row,
+.ui-mg-cell {
+  display: contents;
+}
+
+/* ── 날짜 고르기(DatePicker) ──────────────────────────
+   프로토타입: prototypes/v01-review-datepicker/(라이트·다크, 그때 클래스는 ui- 접두사 없이 그렸다). 직접 입력 칸 + 달력 버튼, 펼친 달력은 선택 상자 목록과 같은 톤.
+   고른 날은 파란 바탕, 오늘은 1px 테두리, 앞뒤 달 날짜는 흐리게, 일요일은 도장색. */
+.ui-date-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding-left: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+  transition:
+    background-color var(--speed) var(--ease),
+    border-color var(--speed) var(--ease);
+}
+
+.ui-date-field:hover {
+  border-color: var(--hover-border);
+  background-color: var(--input-hover-bg);
+}
+
+.ui-date-field:focus-within,
+.ui-date-field.open {
+  border-color: var(--action);
+  background-color: var(--sheet);
+}
+
+.ui-date-field:has(input[aria-invalid='true']) {
+  border-color: var(--stamp);
+}
+
+/* 칸 안 입력은 틀(.ui-date-field)이 테두리를 그린다 */
+.field .ui-date-field input,
+.ui-date-field input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+}
+
+.ui-date-field-btn {
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 1px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--ink-3);
+}
+
+.ui-date-field-btn:hover:not(:disabled),
+.ui-date-field.open .ui-date-field-btn {
+  color: var(--ink);
+}
+
+.ui-dp-pop {
+  inset: auto;
+  width: 280px;
+  margin: 4px 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--picker-bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.ui-dp-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.ui-dp-title {
+  flex: 1;
+  padding-left: 4px;
+  font-weight: 500;
+}
+
+.ui-dp-head .ghost {
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ink-2);
+}
+
+.ui-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.ui-dp-dow {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.ui-dp-dow.sun,
+.ui-dp-day.sun {
+  color: var(--stamp);
+}
+
+.ui-dp-day {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.ui-dp-day:hover {
+  background: var(--hover-bg);
+}
+
+.ui-dp-day:active {
+  background: var(--pressed-bg);
+}
+
+.ui-dp-day.out {
+  color: var(--ink-3);
+}
+
+.ui-dp-day.today {
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+  font-weight: 500;
+}
+
+.ui-dp-day.selected {
+  background: var(--primary-bg);
+  color: var(--on-action);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.ui-dp-day.selected:hover {
+  background: var(--primary-hover);
+}
+
+.ui-dp-day:focus-visible {
+  outline-offset: 1px;
+}
+
+.ui-dp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.ui-dp-foot .ghost {
+  border: 0;
+  background: transparent;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--action);
+}

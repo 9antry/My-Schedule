@@ -1,6 +1,6 @@
 // 날짜 고르기 팝업의 키보드 이동 검사.
 import { describe, expect, it } from 'vitest';
-import { nextFocusDate } from '../../../src/renderer/components/DatePicker.jsx';
+import { nextFocusDate } from '../../../src/renderer/components/ui/DatePicker.jsx';
 
 describe('nextFocusDate', () => {
   const from = '2026-11-28'; // 토요일

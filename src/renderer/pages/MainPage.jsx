@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { formatLongDate, formatYearMonth, monthGrid, shiftMonth } from '../../shared/dates.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
-import MonthGrid from '../components/MonthGrid.jsx';
+import MonthGrid from '../components/ui/MonthGrid.jsx';
 import { Skeleton, SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
 import { useCategories } from '../hooks/useCategories.js';

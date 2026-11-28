@@ -6,7 +6,8 @@ import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useAppState } from '../state/AppState.jsx';
-import DatePicker from './DatePicker.jsx';
+import DatePicker from './ui/DatePicker.jsx';
+import TextField from './ui/TextField.jsx';
 import ErrorNotice from './ErrorNotice.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 
@@ -104,17 +105,15 @@ function TaskForm({ initial, isNew, task, onSaved }) {
   const dateError = errors.startDate || errors.dueDate;
   return (
     <form onSubmit={submit} noValidate aria-label={isNew ? '새 업무' : '업무 상세'}>
-      <div className="field">
-        <label htmlFor="d-title">제목</label>
-        <input
-          id="d-title"
-          value={draft.title}
-          onChange={set('title')}
-          aria-invalid={errors.title ? true : undefined}
-          autoFocus
-        />
-        {errors.title && <div className="field-error">{errors.title}</div>}
-      </div>
+      <TextField
+        id="d-title"
+        label="제목"
+        className="field"
+        value={draft.title}
+        onChange={set('title')}
+        error={errors.title}
+        autoFocus
+      />
       <div className="field">
         <div className="row2">
           <div>
@@ -149,6 +148,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
               value={draft.startDate}
               onChange={setValue('startDate')}
               invalid={Boolean(dateError)}
+              describedBy={dateError ? 'd-date-error' : undefined}
             />
           </div>
           <div>
@@ -159,14 +159,25 @@ function TaskForm({ initial, isNew, task, onSaved }) {
               value={draft.dueDate}
               onChange={setValue('dueDate')}
               invalid={Boolean(dateError)}
+              describedBy={dateError ? 'd-date-error' : undefined}
             />
           </div>
         </div>
-        {dateError && <div className="field-error">{dateError}</div>}
+        {dateError && (
+          <div id="d-date-error" className="field-error">
+            {dateError}
+          </div>
+        )}
       </div>
       <div className="field">
         <label htmlFor="d-project">프로젝트</label>
-        <select id="d-project" value={draft.projectId} onChange={set('projectId')}>
+        <select
+          id="d-project"
+          value={draft.projectId}
+          onChange={set('projectId')}
+          aria-invalid={errors.projectId ? true : undefined}
+          aria-describedby={errors.projectId ? 'd-project-error' : undefined}
+        >
           <option value="">프로젝트 없음</option>
           {projects.map((p) => (
             <option key={p.id} value={p.id}>
@@ -174,9 +185,13 @@ function TaskForm({ initial, isNew, task, onSaved }) {
             </option>
           ))}
         </select>
-        {errors.projectId && <div className="field-error">{errors.projectId}</div>}
+        {errors.projectId && (
+          <div id="d-project-error" className="field-error">
+            {errors.projectId}
+          </div>
+        )}
       </div>
-      <fieldset className="field">
+      <fieldset className="field" aria-describedby={errors.tagIds ? 'd-tags-error' : undefined}>
         <legend className="label">태그</legend>
         {tags.length ? (
           <div className="tag-picks">
@@ -194,18 +209,22 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         ) : (
           <p className="meta">태그가 없습니다. 왼쪽 메뉴의 태그 +로 만들 수 있습니다.</p>
         )}
-        {errors.tagIds && <div className="field-error">{errors.tagIds}</div>}
+        {errors.tagIds && (
+          <div id="d-tags-error" className="field-error">
+            {errors.tagIds}
+          </div>
+        )}
       </fieldset>
-      <div className="field">
-        <label htmlFor="d-desc">설명</label>
-        <textarea
-          id="d-desc"
-          value={draft.description}
-          onChange={set('description')}
-          placeholder="메모를 자유롭게 적습니다."
-        />
-        {errors.description && <div className="field-error">{errors.description}</div>}
-      </div>
+      <TextField
+        id="d-desc"
+        label="설명"
+        className="field"
+        multiline
+        value={draft.description}
+        onChange={set('description')}
+        placeholder="메모를 자유롭게 적습니다."
+        error={errors.description}
+      />
       {errors._ && (
         <div className="field-error" role="alert">
           {errors._}

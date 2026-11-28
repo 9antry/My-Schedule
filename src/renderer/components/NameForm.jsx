@@ -1,5 +1,7 @@
 // 이름 하나를 받는 작은 입력 양식(프로젝트·태그 만들기와 이름 바꾸기).
+// 입력 칸은 공용 TextField(이름은 낭독기만 읽고, 오류 문구는 칸과 aria-describedby로 잇는다).
 import { useState } from 'react';
+import TextField from './ui/TextField.jsx';
 
 /**
  * @param {{ label: string, initial?: string, submitLabel: string, onSubmit: (name: string) => Promise<void>, onCancel: () => void }} props
@@ -27,8 +29,10 @@ export default function NameForm({ label, initial = '', submitLabel, onSubmit, o
 
   return (
     <form className="name-form" onSubmit={submit} aria-label={label}>
-      <input
-        aria-label={label}
+      <TextField
+        label={label}
+        hideLabel
+        error={error}
         value={name}
         maxLength={50}
         autoFocus
@@ -42,7 +46,6 @@ export default function NameForm({ label, initial = '', submitLabel, onSubmit, o
             onCancel();
           }
         }}
-        aria-invalid={error ? true : undefined}
       />
       <div className="name-form-actions">
         <button type="submit" className="primary small" disabled={busy}>
@@ -52,7 +55,6 @@ export default function NameForm({ label, initial = '', submitLabel, onSubmit, o
           취소
         </button>
       </div>
-      {error && <div className="field-error">{error}</div>}
     </form>
   );
 }

@@ -12,8 +12,8 @@ import {
   isValidDateString,
   shiftMonth,
   weekdayOf,
-} from '../../shared/dates.js';
-import { useToday } from '../hooks/useToday.js';
+} from '../../../shared/dates.js';
+import { useToday } from '../../hooks/useToday.js';
 import MonthGrid from './MonthGrid.jsx';
 
 const ICON = { size: 16, strokeWidth: 1.5, 'aria-hidden': true };
@@ -54,12 +54,14 @@ export function nextFocusDate(date, { key, shiftKey }) {
  *   value: string,
  *   onChange: (value: string) => void,
  *   invalid?: boolean,
+ *   describedBy?: string,
  * }} props
  * - id: 입력 칸 id(바깥 <label htmlFor>와 잇는다)
  * - label: 화면 낭독기용 이름(팝업 이름 "<label> 고르기")
  * - value: 'YYYY-MM-DD' 또는 빈 값. onChange는 맞는 날짜나 빈 값일 때만 부른다
+ * - describedBy: 입력 칸에 이을 설명·오류 문구 id(aria-describedby)
  */
-export default function DatePicker({ id, label, value, onChange, invalid }) {
+export default function DatePicker({ id, label, value, onChange, invalid, describedBy }) {
   const today = useToday();
   const uid = useId();
   const anchor = `--date-${uid.replace(/[^a-zA-Z0-9]/g, '')}`;
@@ -162,7 +164,7 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
     <>
       <div
         ref={fieldRef}
-        className={`date-field${open ? ' open' : ''}`}
+        className={`ui-date-field${open ? ' open' : ''}`}
         style={/** @type {any} */ ({ anchorName: anchor })}
       >
         <input
@@ -177,11 +179,12 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
           autoComplete="off"
           maxLength={10}
           aria-invalid={invalid ? true : undefined}
+          aria-describedby={describedBy}
         />
         <button
           ref={buttonRef}
           type="button"
-          className="ghost date-field-btn"
+          className="ghost ui-date-field-btn"
           aria-label="달력 열기"
           aria-haspopup="dialog"
           aria-expanded={open}
@@ -201,12 +204,12 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
           popover="manual"
           role="dialog"
           aria-label={`${label} 고르기`}
-          className="dp-pop"
+          className="ui-dp-pop"
           style={/** @type {any} */ ({ positionAnchor: anchor })}
           onKeyDown={onPopKey}
         >
-          <div className="dp-head">
-            <span className="dp-title" aria-live="polite">
+          <div className="ui-dp-head">
+            <span className="ui-dp-title" aria-live="polite">
               {formatYearMonth(month)}
             </span>
             <button
@@ -230,8 +233,8 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
             month={month}
             today={today}
             label={formatYearMonth(month)}
-            className="dp-grid"
-            headClassName="dp-dow"
+            className="ui-dp-grid"
+            headClassName="ui-dp-dow"
             cellProps={(date) => ({ 'aria-selected': date === value })}
             renderDay={(date, { outside, isToday, weekday }) => {
               // 포커스 받을 칸은 하나(키보드로 옮긴 날, 보이는 달 밖이면 그달 1일)
@@ -239,7 +242,7 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
               return (
                 <button
                   type="button"
-                  className={`dp-day${outside ? ' out' : ''}${isToday ? ' today' : ''}${date === value ? ' selected' : ''}${weekday === 0 ? ' sun' : ''}`}
+                  className={`ui-dp-day${outside ? ' out' : ''}${isToday ? ' today' : ''}${date === value ? ' selected' : ''}${weekday === 0 ? ' sun' : ''}`}
                   data-date={date}
                   tabIndex={date === tabTarget ? 0 : -1}
                   aria-label={`${formatFullDate(date)}${isToday ? '(오늘)' : ''}`}
@@ -251,7 +254,7 @@ export default function DatePicker({ id, label, value, onChange, invalid }) {
               );
             }}
           />
-          <div className="dp-foot">
+          <div className="ui-dp-foot">
             <button type="button" className="ghost" onClick={() => choose(today)}>
               오늘
             </button>

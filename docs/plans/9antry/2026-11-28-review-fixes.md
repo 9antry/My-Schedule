@@ -149,3 +149,24 @@
 - 모양: 펼친 선택 상자 목록과 같은 톤(바탕·테두리·둥글기 12·그림자). 고른 날은 파란 바탕, 오늘은 1px 테두리, 앞뒤 달 날짜는 흐리게, 일요일은 도장색. 라이트·다크 모두.
 - 접근성: 팝업 role dialog("시작일 고르기"), 격자 role grid, 칸 gridcell과 `aria-selected`, 날 버튼 이름은 전체 날짜("2026년 11월 28일 토요일", 오늘은 "(오늘)"과 `aria-current="date"`), 포커스 받는 칸은 하나(roving tabindex).
 - 커밋은 공용화 리팩터링(refactor)과 날짜 고르기(feat) 둘로 나눈다. 프로토타입 `prototypes/v01-review-datepicker/`.
+
+### 6.5 화면 부품 공용화 원칙과 1단계 (`app : ui`, 2026-11-28)
+
+- 화면 부품을 "자체 개발(B)"과 "React 라이브러리(C)" 중 어떻게 갈지 추가 검토한 뒤, 사용자가 권장안대로 정했다(기준 커밋 5d87b31).
+- 원칙
+  - 네이티브 요소 + 자체 공용 컴포넌트(B)가 기본이다. headless 키트(Radix·Base UI·React Aria)로 통일하지 않는다.
+  - 외부 화면 부품 라이브러리는 `src/renderer/components/ui/` 안에서만, 날짜 라이브러리는 `src/shared/dates.js` 안에서만 import한다. ESLint `no-restricted-imports`로 막는다(`eslint.config.js`의 `UI_LIBS`·`DATE_LIBS`, 새 라이브러리를 들이면 이름을 더한다). 지금은 둘 다 설치된 것이 없다.
+  - 날짜 라이브러리는 dayjs로 하고 v0.2에서 들인다. v0.2 캘린더 방식(직접 vs FullCalendar)과 rrule은 v0.2 프로토타입에서 정한다.
+  - 컴포넌트 DOM 단위 검사 도구(jsdom + Testing Library)는 넣지 않는다. 순수 함수 단위 검사 + Playwright 화면 검사로 한다.
+- `ui/` 규칙: 업무 지식이 없는 범용 부품만 둔다. 파일 하나에 컴포넌트 하나(PascalCase, 파일 이름 = 컴포넌트 이름). 스타일은 `ui/ui.css`에 `ui-` 접두사 클래스와 `:root` 색 변수만 쓰고, `main.jsx`에서 `styles.css` 다음에 읽는다. 업무 화면 부품(TaskRow·TaskDetail·Sidebar 등)은 지금 자리에 둔다.
+- 단계
+  1. (이번) `ui/` 폴더. `DatePicker`·`MonthGrid` 옮기기(클래스 `ui-` 접두사). 네이티브 `<dialog>` `showModal()`로 `Dialog`·`ConfirmDialog`를 만들고 확인 창을 모두 합친다(사이드바 섹션 지우기, 프로젝트 영구 삭제, 휴지통 영구 삭제, 설정 되살리기, 태그 지우기). `TextField`(label·입력·오류 문구, `aria-invalid`·`aria-describedby`)를 이름 양식과 업무 상세 제목·설명에 쓴다. 새 의존성 없음.
+  2. 팝업 틀(`ui/Popover`)을 DatePicker에서 뽑기, 토스트 개선(대기열·마우스·포커스가 있으면 멈춤·실패는 alert), Select·Checkbox 얇게 감싸기, 사이드바 끌기의 키보드 대안. 새 의존성 없음. 1단계 보고 뒤 따로 지시를 받는다.
+  3. (v0.2 프로토타입) dayjs 도입, 반복 규칙 계산(rrule 여부), 캘린더 직접 vs FullCalendar 비교, 캘린더 끌기, 시간 고르기. 라이브러리마다 이유·크기·라이선스·유지보수·감싸는 파일·검사 영향을 계획 문서에 적는다(P9).
+  4. (v0.3) 알림 설정 화면(Select·Dialog), 지난 알림 목록.
+- 1단계 세부
+  - `Dialog`: 브라우저가 top layer·덮개(`::backdrop`)·뒤 화면 inert·창 안 Tab을 맡는다. 부품은 이름·설명 연결, 처음 포커스, Escape(안쪽에서 먼저 처리한 Escape는 두고, 처리하면 `preventDefault`로 업무 상세 패널까지 닫히지 않게), 닫으면 연 곳으로 포커스 돌려주기를 맡는다. `onCancel`이 없으면 Escape로 닫지 않는다(되살리는 중).
+  - 직접 만든 Tab 가두기·document keydown 처리 두 벌(옛 ConfirmDialog·설정 RestoreDialog)을 없앤다.
+  - 태그 지우기 확인은 머리말 줄 안 확인(`role=alertdialog` div)에서 같은 확인 창(모달)으로 바꾼다. 묻는 말과 버튼(지우기·취소)은 같다.
+  - 업무 상세의 날짜 순서 오류는 시작일·마감일 칸에, 프로젝트·태그 오류는 그 칸에 `aria-describedby`로 잇는다.
+  - 프로토타입 `prototypes/v01-review-ui-kit/`(라이트·다크).

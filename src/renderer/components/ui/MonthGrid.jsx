@@ -1,7 +1,7 @@
 // 한 달 격자(요일 머리 + 6주 × 7칸). 메인 업무 캘린더와 날짜 고르기 팝업이 같이 쓴다.
 // 칸 안의 모양은 쓰는 쪽이 renderDay로 그리고, 이 부품은 날짜 계산과 표 구조(role grid/row/gridcell)만 맡는다.
 // 줄·칸 감싸개는 display: contents라서, 쓰는 쪽 CSS는 7칸 grid 하나로 배치한다.
-import { localDateString, monthGrid, WEEKDAYS } from '../../shared/dates.js';
+import { localDateString, monthGrid, WEEKDAYS } from '../../../shared/dates.js';
 
 /**
  * @typedef {object} DayInfo
@@ -48,7 +48,7 @@ export default function MonthGrid({
       className={className}
       onKeyDown={onKeyDown}
     >
-      <div role="row" className="mg-row">
+      <div role="row" className="ui-mg-row">
         {WEEKDAYS.map((w, i) => (
           <div
             key={w}
@@ -61,7 +61,7 @@ export default function MonthGrid({
         ))}
       </div>
       {weeks.map((week) => (
-        <div key={week[0]} role="row" className="mg-row">
+        <div key={week[0]} role="row" className="ui-mg-row">
           {week.map((date, weekday) => {
             const info = {
               outside: date.slice(0, 7) !== month,
@@ -70,7 +70,7 @@ export default function MonthGrid({
               index: days.indexOf(date),
             };
             return (
-              <div key={date} role="gridcell" className="mg-cell" {...cellProps?.(date, info)}>
+              <div key={date} role="gridcell" className="ui-mg-cell" {...cellProps?.(date, info)}>
                 {renderDay(date, info)}
               </div>
             );

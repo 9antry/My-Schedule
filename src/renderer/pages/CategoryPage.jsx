@@ -1,7 +1,7 @@
 // 프로젝트·태그 화면: 그 분류의 업무 목록 + 이름 바꾸기·지우기.
-// 프로젝트 지우기는 영구 삭제이며 확인 창을 거친다(검토 수정 5). 태그 지우기는 지금처럼 머리말에서 확인한다.
+// 프로젝트 지우기는 영구 삭제이며 확인 창을 거친다(검토 수정 5). 태그 지우기도 같은 공용 확인 창으로 묻는다.
 import { useState } from 'react';
-import ConfirmDialog from '../components/ConfirmDialog.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import NameForm from '../components/NameForm.jsx';
 import { useCategories } from '../hooks/useCategories.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -56,18 +56,6 @@ export default function CategoryPage({ kind, id }) {
           notify('이름을 바꿨습니다.');
         }}
       />
-    );
-  } else if (mode === 'confirm' && kind === 'tag') {
-    headActions = (
-      <div className="confirm" role="alertdialog" aria-label={`${label} 지우기 확인`}>
-        <span>지우면 모든 업무에서 이 태그가 떨어집니다.</span>
-        <button type="button" className="danger-button small" onClick={remove}>
-          지우기
-        </button>
-        <button type="button" className="ghost small" onClick={() => setMode('view')}>
-          취소
-        </button>
-      </div>
     );
   } else {
     headActions = (
@@ -143,6 +131,19 @@ export default function CategoryPage({ kind, id }) {
           <p>
             안의 업무 {usage.taskCount}건은 지우지 않고 남기며, &quot;프로젝트 없음&quot;이 됩니다.
           </p>
+        </ConfirmDialog>
+      )}
+      {mode === 'confirm' && kind === 'tag' && item && (
+        <ConfirmDialog
+          title={`"${item.name}" 태그를 지울까요?`}
+          confirmLabel="지우기"
+          onCancel={() => setMode('view')}
+          onConfirm={async () => {
+            setMode('view');
+            await remove();
+          }}
+        >
+          <p>지우면 모든 업무에서 이 태그가 떨어집니다.</p>
         </ConfirmDialog>
       )}
     </>

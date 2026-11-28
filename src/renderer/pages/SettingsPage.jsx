@@ -1,8 +1,10 @@
 // 설정 화면: 백업 파일로 내보내기·되살리기, 자동 백업, 앱 정보(승인된 프로토타입 B).
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AUTO_BACKUP_KEEP, BACKUP_ERRORS, BACKUP_EXT } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
+import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
+import Dialog from '../components/ui/Dialog.jsx';
 import { Skeleton } from '../components/skeleton/Skeleton.jsx';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -75,62 +77,32 @@ function ResultNotice({ result }) {
 }
 
 /**
- * 되살리기 확인 창. 기본 포커스는 "취소", Esc로 닫는다. 되살리는 중에는 닫지 않는다.
+ * 되살리기 확인 창(공용 ConfirmDialog). 기본 포커스는 "취소", Escape로 닫는다.
+ * 되살리는 중에는 진행 안내 창으로 바뀌고 Escape로도 닫지 않는다.
  * @param {{ info: any, running: boolean, onCancel: () => void, onConfirm: () => void }} props
  */
 function RestoreDialog({ info, running, onCancel, onConfirm }) {
-  const cancelRef = useRef(null);
-  const confirmRef = useRef(null);
-
-  useEffect(() => {
-    if (!running) cancelRef.current?.focus();
-  }, [running]);
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !running) onCancel();
-      // 두 버튼 사이에서만 Tab이 돈다.
-      if (e.key === 'Tab' && !running) {
-        const [first, last] = [cancelRef.current, confirmRef.current];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [running, onCancel]);
-
   if (running) {
     return (
-      <div className="backdrop">
-        <div className="dialog" role="alertdialog" aria-modal="true" aria-label="되살리는 중">
-          <h3>되살리는 중…</h3>
+      <Dialog
+        role="alertdialog"
+        tone="danger"
+        title="되살리는 중…"
+        description={
           <p className="progress">
             지금 데이터를 백업하고 파일을 바꾸고 있습니다. 앱을 끄지 마세요.
           </p>
-        </div>
-      </div>
+        }
+      />
     );
   }
   return (
-    <div className="backdrop">
-      <div
-        className="dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="restore-dialog-title"
-        aria-describedby="restore-dialog-desc"
-      >
-        <h3 id="restore-dialog-title">지금 데이터를 이 백업으로 바꿀까요?</h3>
-        <p id="restore-dialog-desc">
-          지금 있는 업무·프로젝트·태그가 백업 시점의 내용으로 바뀝니다. 바꾸기 전에 지금 데이터를
-          자동으로 백업해 둡니다.
-        </p>
+    <ConfirmDialog
+      title="지금 데이터를 이 백업으로 바꿀까요?"
+      confirmLabel="되살리기"
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      details={
         <dl>
           <dt>고른 파일</dt>
           <dd>{info.name}</dd>
@@ -145,16 +117,13 @@ function RestoreDialog({ info, running, onCancel, onConfirm }) {
             </>
           )}
         </dl>
-        <div className="buttons">
-          <button type="button" className="ghost" ref={cancelRef} onClick={onCancel}>
-            취소
-          </button>
-          <button type="button" className="danger-button" ref={confirmRef} onClick={onConfirm}>
-            되살리기
-          </button>
-        </div>
-      </div>
-    </div>
+      }
+    >
+      <p>
+        지금 있는 업무·프로젝트·태그가 백업 시점의 내용으로 바뀝니다. 바꾸기 전에 지금 데이터를
+        자동으로 백업해 둡니다.
+      </p>
+    </ConfirmDialog>
   );
 }
 
