@@ -159,3 +159,29 @@ describe('migrate', () => {
     expect(getSchemaVersion(reopened)).toBe(LATEST_SCHEMA_VERSION);
   });
 });
+
+describe('실제 마이그레이션 0001 → 0002(검토 수정 2)', () => {
+  it('v1 데이터가 남고, 적용 전 백업이 생기며, 프로젝트는 섹션 없음이 된다', async () => {
+    const { db, backupDir } = setup();
+    await migrate(db, { migrations: MIGRATIONS.slice(0, 1), backupDir, now: FIXED_NOW });
+    db.prepare(
+      "INSERT INTO projects (id, name, color, sort_order, created_at, updated_at) VALUES ('p1', '연말 결산', '#2f5fd0', 0, 'T', 'T')",
+    ).run();
+    db.prepare(
+      "INSERT INTO tasks (id, title, project_id, created_at, updated_at) VALUES ('t1', '보고서', 'p1', 'T', 'T')",
+    ).run();
+
+    const result = await migrate(db, { migrations: MIGRATIONS, backupDir, now: FIXED_NOW });
+    expect(result).toMatchObject({ from: 1, to: MIGRATIONS.length });
+    expect(path.basename(result.backupFile)).toMatch(/^pre-migration-v1-to-v\d+-/);
+    expect(db.prepare('SELECT name, section_id FROM projects').get()).toEqual({
+      name: '연말 결산',
+      section_id: null,
+    });
+    expect(db.prepare('SELECT title, project_id FROM tasks').get()).toEqual({
+      title: '보고서',
+      project_id: 'p1',
+    });
+    expect(db.prepare('SELECT count(*) AS n FROM project_sections').get().n).toBe(0);
+  });
+});
