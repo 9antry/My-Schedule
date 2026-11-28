@@ -29,3 +29,20 @@
   - 검수 서버(`.claude/launch.json`)는 Python `http.server`로 저장소 루트를 띄운다. 프로토타입 주소는 `http://127.0.0.1:18080/prototypes/<후보>/preview-sample.html`이 된다
 - 다음에 이어서 진행할 작업 (Next TODOs):
   - [ ] 단계 1 DB 기반(`app : db`): 경로, 연결, 마이그레이션과 적용 전 백업, `0001_init.sql`, 작업 이력 `docs/process/app-process.md` 생성
+
+### 2026-11-28 · workflow · 9antry
+- 작업: v0.1 계획 단계 9(전체 회귀 검사와 푸시 준비). 관리자 지시로 진행(등급 1)
+  - 최신 변경 받기(GIT.md 4.5): `git fetch origin` 뒤 `origin/integration`(a002a43)을 보니 이미 이 브랜치에 들어 있어 받을 변경이 없었다. 병합 커밋은 만들지 않았다
+  - 검사 시작 때 브랜치 끝은 e636d73, `origin/user/9antry`보다 4커밋 앞서 있었다(49b9dfc, 980957f, 54fd639, e636d73)
+  - 지시는 작업 영역을 "app : regression"으로 적었지만 P5 표에 없는 값이라, 절차 단계로 보고 `common : workflow`로 기록했다
+- 커밋: (이 항목과 같은 커밋)
+- 검증 (Windows 11)
+  - `npm run lint`: 통과(ESLint 오류 0, Prettier 형식 맞음)
+  - `npm test`: 파일 11개, 135건 통과·실패 0
+  - `npm run test:e2e`: 29건 통과·실패 0
+- 남은 일·한계
+  - 사람이 확인할 것: 받은 설치 파일로 SmartScreen 문구가 README와 맞는지, 네트워크를 끊고 설치본이 동작하는지
+  - 사용자가 정할 것: 확인용 데이터(%APPDATA%\My-Schedule) 삭제 여부, 980957f 커밋 타입 "build" 처리 방법. 이번 작업에서는 손대지 않았다
+  - 푸시는 사용자가 직접 한다
+- 다음에 이어서 진행할 작업 (Next TODOs):
+  - [ ] 패치노트·버전 번호(v0.1.0)는 등급 3이라 별도 지시를 기다린다
