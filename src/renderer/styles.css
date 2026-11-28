@@ -762,7 +762,35 @@ fieldset.field legend {
   white-space: normal;
 }
 
-/* 되살리기 확인 창 */
+/* 영구 삭제처럼 되돌릴 수 없는 일의 버튼 */
+.danger-ghost {
+  background: var(--sheet);
+  color: var(--stamp);
+  border: 1px solid var(--stamp);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-weight: 600;
+}
+
+.danger-ghost:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.select-bar {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 4px;
+}
+
+.dialog .warn {
+  color: var(--stamp);
+  font-weight: 600;
+}
+
+/* 확인 창(되살리기·영구 삭제) */
 .backdrop {
   position: fixed;
   inset: 0;

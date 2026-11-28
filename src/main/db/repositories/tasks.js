@@ -274,6 +274,32 @@ export function createTaskRepository(
       return repo.get(id);
     },
 
+    /**
+     * 휴지통에 있는 업무를 영구 삭제한다(검토 수정 6). 태그 연결도 함께 지운다.
+     * 휴지통에 없는 업무(살아 있거나 없는 id)가 하나라도 섞이면 아무것도 지우지 않는다.
+     * @param {unknown} ids
+     */
+    purge(ids) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 1000) {
+        throw new ValidationError({ ids: '영구 삭제할 업무를 골라 주세요.' });
+      }
+      const unique = [...new Set(ids.map(assertId))];
+      const marks = unique.map(() => '?').join(',');
+      const inTrash = db
+        .prepare(
+          `SELECT count(*) AS n FROM tasks WHERE deleted_at IS NOT NULL AND id IN (${marks})`,
+        )
+        .get(...unique).n;
+      if (inTrash !== unique.length) {
+        throw new ValidationError({ ids: '휴지통에 있는 업무만 영구 삭제할 수 있습니다.' });
+      }
+      db.transaction(() => {
+        db.prepare(`DELETE FROM task_tags WHERE task_id IN (${marks})`).run(...unique);
+        db.prepare(`DELETE FROM tasks WHERE id IN (${marks})`).run(...unique);
+      })();
+      return { purged: unique.length };
+    },
+
     /** 휴지통 목록(지운 시각 최신순) */
     listDeleted() {
       const rows = db

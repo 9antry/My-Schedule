@@ -35,6 +35,8 @@ const api = Object.freeze({
     counts: (today) => call(IPC.TASKS_COUNTS, today),
     /** "오늘" 화면 칸 목록. today는 'YYYY-MM-DD' */
     today: (today) => call(IPC.TASKS_TODAY, today),
+    /** 휴지통 업무 영구 삭제(되돌릴 수 없음) */
+    purge: (ids) => call(IPC.TASKS_PURGE, ids),
   }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */
@@ -43,8 +45,10 @@ const api = Object.freeze({
     create: (input) => call(IPC.PROJECTS_CREATE, input),
     /** 프로젝트 이름 바꾸기 { name } */
     update: (id, patch) => call(IPC.PROJECTS_UPDATE, id, patch),
-    /** 프로젝트 지우기(업무는 남고 "프로젝트 없음"이 된다) */
+    /** 프로젝트 영구 삭제(업무는 남고 "프로젝트 없음"이 된다) */
     remove: (id) => call(IPC.PROJECTS_REMOVE, id),
+    /** 프로젝트 안 업무 수 { taskCount } */
+    usage: (id) => call(IPC.PROJECTS_USAGE, id),
   }),
   tags: Object.freeze({
     /** 살아 있는 태그 목록 */

@@ -87,7 +87,7 @@ test('프로젝트·태그를 만들고 업무에 붙여 걸러 본다', async (
   }
 });
 
-test('프로젝트 이름을 바꾸고, 지우면 업무는 "프로젝트 없음"으로 남는다', async () => {
+test('프로젝트 이름을 바꾸고, 영구 삭제하면 업무는 "프로젝트 없음"으로 남는다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
     await addCategory(page, '프로젝트', '사내 교육');
@@ -99,8 +99,21 @@ test('프로젝트 이름을 바꾸고, 지우면 업무는 "프로젝트 없음
     await rename.getByRole('button', { name: '저장' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '신입 교육' })).toBeVisible();
 
-    await page.getByRole('button', { name: '프로젝트 지우기' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: '지우기' }).click();
+    // 영구 삭제 확인 창(검토 수정 5): 안내 문구, 기본 포커스 취소, Esc·취소로 닫기
+    await page.getByRole('button', { name: '프로젝트 영구 삭제' }).click();
+    const dialog = page.getByRole('alertdialog', {
+      name: '"신입 교육" 프로젝트를 영구 삭제할까요?',
+    });
+    await expect(dialog).toContainText('프로젝트는 보존되지 않고 영구 삭제됩니다.');
+    await expect(dialog).toContainText('안의 업무 1건은 지우지 않고 남기며');
+    await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.getByRole('button', { name: '프로젝트 영구 삭제' }).click();
+    await dialog.getByRole('button', { name: '취소' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '신입 교육' })).toBeVisible();
+    await page.getByRole('button', { name: '프로젝트 영구 삭제' }).click();
+    await dialog.getByRole('button', { name: '영구 삭제' }).click();
     await expect(page.getByRole('heading', { level: 1, name: '전체 업무' })).toBeVisible();
     await expect(nav(page).getByText('신입 교육')).toHaveCount(0);
 

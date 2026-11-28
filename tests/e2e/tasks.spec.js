@@ -171,3 +171,42 @@ test('응답이 늦으면 목록·휴지통에 스켈레톤이 보였다가 바�
     await app.close();
   }
 });
+
+test('휴지통에서 골라 영구 삭제한다(전체 선택·확인 창)', async () => {
+  const { app, page } = await openApp(dataDir);
+  try {
+    await goTo(page, '전체 업무');
+    for (const title of ['지울 업무 1', '지울 업무 2', '남길 업무']) {
+      await createTask(page, { title });
+      await list(page).getByRole('button', { name: title }).click();
+      await page
+        .getByRole('form', { name: '업무 상세' })
+        .getByRole('button', { name: '휴지통으로 옮기기' })
+        .click();
+    }
+    await goTo(page, /휴지통/);
+    const trash = page.getByRole('list', { name: '휴지통 목록' });
+    await expect(trash.getByRole('listitem')).toHaveCount(3);
+    const purgeButton = page.getByRole('button', { name: /영구 삭제/ });
+    await expect(purgeButton).toBeDisabled();
+
+    // 전체 선택 후 하나 빼기
+    await page.getByLabel('전체 선택').check();
+    await expect(purgeButton).toHaveText('선택한 3건 영구 삭제');
+    await page.getByLabel('남길 업무 고르기').uncheck();
+    await expect(purgeButton).toHaveText('선택한 2건 영구 삭제');
+
+    await purgeButton.click();
+    const dialog = page.getByRole('alertdialog', { name: '선택한 업무 2건을 영구 삭제할까요?' });
+    await expect(dialog).toContainText('되돌릴 수 없습니다');
+    await expect(dialog.getByRole('button', { name: '취소' })).toBeFocused();
+    await dialog.getByRole('button', { name: '2건 영구 삭제' }).click();
+
+    await expect(page.getByRole('status')).toContainText('업무 2건을 영구 삭제했습니다.');
+    await expect(trash.getByRole('listitem')).toHaveCount(1);
+    await expect(trash.getByText('남길 업무')).toBeVisible();
+    await expect(page.getByRole('button', { name: /휴지통 1/ })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});

@@ -1,6 +1,9 @@
 // 단계 3 검사: 업무 저장·수정·삭제(지운 표시)·되살리기·검색·걸러 보기·정렬.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { createProjectRepository } from '../../../src/main/db/repositories/categories.js';
+import {
+  createProjectRepository,
+  createTagRepository,
+} from '../../../src/main/db/repositories/categories.js';
 import { createTaskRepository } from '../../../src/main/db/repositories/tasks.js';
 import { makeClock, makeIds, makeTestDb } from '../helpers/db.js';
 
@@ -294,5 +297,37 @@ describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이
     const byTitle = Object.fromEntries(repo.list({}).map((t) => [t.title, t]));
     expect(byTitle['분류된 일']).toMatchObject({ projectName: '연말 결산', projectColor: p.color });
     expect(byTitle['분류 없는 일']).toMatchObject({ projectName: null, projectColor: null });
+  });
+});
+
+describe('검토 수정 6: 휴지통 영구 삭제', () => {
+  it('고른 휴지통 업무와 태그 연결만 지운다', async () => {
+    const { db: d } = await makeTestDb();
+    const r = createTaskRepository(d);
+    const tags = createTagRepository(d);
+    const g = tags.create({ name: '긴급' });
+    const a = r.create({ title: '지울 1', tagIds: [g.id] });
+    const b = r.create({ title: '지울 2' });
+    const c = r.create({ title: '휴지통에 남길 것' });
+    const live = r.create({ title: '살아 있는 업무', tagIds: [g.id] });
+    for (const t of [a, b, c]) r.remove(t.id);
+
+    expect(r.purge([a.id, b.id, a.id])).toEqual({ purged: 2 });
+    expect(r.listDeleted().map((t) => t.title)).toEqual(['휴지통에 남길 것']);
+    expect(d.prepare('SELECT count(*) AS n FROM task_tags WHERE task_id = ?').get(a.id).n).toBe(0);
+    expect(r.get(live.id).tagIds).toEqual([g.id]);
+  });
+
+  it('살아 있는 업무나 없는 id가 섞이면 아무것도 지우지 않는다', async () => {
+    const { db: d } = await makeTestDb();
+    const r = createTaskRepository(d);
+    const a = r.create({ title: '휴지통 업무' });
+    r.remove(a.id);
+    const live = r.create({ title: '살아 있는 업무' });
+    for (const bad of [[a.id, live.id], [a.id, 'missing'], [], 'x', null]) {
+      expect(() => r.purge(bad)).toThrow();
+    }
+    expect(r.listDeleted()).toHaveLength(1);
+    expect(r.get(live.id).title).toBe('살아 있는 업무');
   });
 });

@@ -1,5 +1,7 @@
 // 프로젝트·태그 화면: 그 분류의 업무 목록 + 이름 바꾸기·지우기.
+// 프로젝트 지우기는 영구 삭제이며 확인 창을 거친다(검토 수정 5). 태그 지우기는 지금처럼 머리말에서 확인한다.
 import { useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import NameForm from '../components/NameForm.jsx';
 import { useCategories } from '../hooks/useCategories.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -13,6 +15,8 @@ export default function CategoryPage({ kind, id }) {
   const { navigate, dataChanged, notify } = useAppState();
   const { projects, tags, loaded } = useCategories();
   const [mode, setMode] = useState(/** @type {'view' | 'rename' | 'confirm'} */ ('view'));
+  // 프로젝트 영구 삭제 확인 창에 보일 업무 수. null이면 창을 닫은 상태
+  const [usage, setUsage] = useState(/** @type {{ taskCount: number } | null} */ (null));
   const label = kind === 'project' ? '프로젝트' : '태그';
   const api = kind === 'project' ? window.api.projects : window.api.tags;
   const item = (kind === 'project' ? projects : tags).find((x) => x.id === id);
@@ -28,7 +32,7 @@ export default function CategoryPage({ kind, id }) {
       dataChanged();
       notify(
         kind === 'project'
-          ? `프로젝트 "${item.name}"을(를) 지웠습니다. 업무는 "프로젝트 없음"으로 남습니다.`
+          ? `프로젝트 "${item.name}"를 영구 삭제했습니다. 업무는 "프로젝트 없음"으로 남았습니다.`
           : `태그 "${item.name}"을(를) 지웠습니다. 업무에서도 떨어졌습니다.`,
       );
       navigate({ kind: 'all' });
@@ -53,14 +57,10 @@ export default function CategoryPage({ kind, id }) {
         }}
       />
     );
-  } else if (mode === 'confirm') {
+  } else if (mode === 'confirm' && kind === 'tag') {
     headActions = (
       <div className="confirm" role="alertdialog" aria-label={`${label} 지우기 확인`}>
-        <span>
-          {kind === 'project'
-            ? '지워도 업무는 남고 "프로젝트 없음"이 됩니다.'
-            : '지우면 모든 업무에서 이 태그가 떨어집니다.'}
-        </span>
+        <span>지우면 모든 업무에서 이 태그가 떨어집니다.</span>
         <button type="button" className="danger-button small" onClick={remove}>
           지우기
         </button>
@@ -75,18 +75,52 @@ export default function CategoryPage({ kind, id }) {
         <button type="button" className="ghost" onClick={() => setMode('rename')}>
           이름 바꾸기
         </button>
-        <button type="button" className="ghost" onClick={() => setMode('confirm')}>
-          {label} 지우기
-        </button>
+        {kind === 'project' ? (
+          <button
+            type="button"
+            className="danger-ghost"
+            onClick={async () => {
+              try {
+                setUsage(await window.api.projects.usage(id));
+              } catch (err) {
+                notify(`지우지 못했습니다. ${err.message}`);
+              }
+            }}
+          >
+            프로젝트 영구 삭제
+          </button>
+        ) : (
+          <button type="button" className="ghost" onClick={() => setMode('confirm')}>
+            {label} 지우기
+          </button>
+        )}
       </>
     );
   }
 
   return (
-    <TaskListPage
-      title={title}
-      scope={kind === 'project' ? { projectId: id } : { tagId: id }}
-      headActions={headActions}
-    />
+    <>
+      <TaskListPage
+        title={title}
+        scope={kind === 'project' ? { projectId: id } : { tagId: id }}
+        headActions={headActions}
+      />
+      {usage && item && (
+        <ConfirmDialog
+          title={`"${item.name}" 프로젝트를 영구 삭제할까요?`}
+          warning="프로젝트는 보존되지 않고 영구 삭제됩니다. 되돌릴 수 없습니다."
+          confirmLabel="영구 삭제"
+          onCancel={() => setUsage(null)}
+          onConfirm={async () => {
+            setUsage(null);
+            await remove();
+          }}
+        >
+          <p>
+            안의 업무 {usage.taskCount}건은 지우지 않고 남기며, &quot;프로젝트 없음&quot;이 됩니다.
+          </p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }

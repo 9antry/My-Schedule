@@ -1,5 +1,7 @@
-// 프로젝트·태그 저장소. 삭제는 지운 표시만 한다(P9).
-// - 프로젝트를 지워도 업무의 project_id는 그대로 두고, 화면에는 "프로젝트 없음"으로 보인다(확정 9절 4번).
+// 프로젝트·태그 저장소.
+// - 프로젝트 지우기는 영구 삭제다(검토 수정 5, 사용자 승인으로 P9 "지운 표시만"의 예외).
+//   안의 업무(휴지통 업무 포함)는 남기고 project_id를 비워 "프로젝트 없음"이 된다.
+// - 태그 지우기는 지운 표시만 한다.
 // - 태그를 지우면 그 태그의 업무 연결도 같은 트랜잭션에서 지운 표시한다.
 import { randomUUID } from 'node:crypto';
 import { PROJECT_COLORS } from '../../../shared/constants.js';
@@ -91,7 +93,7 @@ export function createProjectRepository(
   db,
   { now = () => new Date().toISOString(), newId = randomUUID } = {},
 ) {
-  return createNamedRepository(db, {
+  const base = createNamedRepository(db, {
     table: 'projects',
     label: '프로젝트',
     orderBy: 'sort_order ASC, created_at ASC',
@@ -103,6 +105,47 @@ export function createProjectRepository(
       return { color: PROJECT_COLORS[n % PROJECT_COLORS.length], sort_order: n };
     },
   });
+
+  const assertLive = (id) => {
+    const row = db
+      .prepare('SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL')
+      .get(assertId(id));
+    if (!row) throw new NotFoundError('프로젝트를 찾을 수 없습니다. 이미 지웠을 수 있습니다.');
+  };
+
+  return {
+    ...base,
+
+    /**
+     * 프로젝트 안 업무 수(휴지통 업무 제외). 지우기 확인 창에 쓴다.
+     * @param {string} id
+     */
+    usage(id) {
+      assertLive(id);
+      return {
+        taskCount: db
+          .prepare('SELECT count(*) AS n FROM tasks WHERE project_id = ? AND deleted_at IS NULL')
+          .get(id).n,
+      };
+    },
+
+    /**
+     * 프로젝트를 영구 삭제한다. 안의 업무는 남기고 project_id를 비운다(한 트랜잭션).
+     * @param {string} id
+     */
+    remove(id) {
+      assertLive(id);
+      const ts = now();
+      let detached = 0;
+      db.transaction(() => {
+        detached = db
+          .prepare('UPDATE tasks SET project_id = NULL, updated_at = ? WHERE project_id = ?')
+          .run(ts, id).changes;
+        db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+      })();
+      return { id, purged: true, detachedTasks: detached };
+    },
+  };
 }
 
 /**

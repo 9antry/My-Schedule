@@ -119,17 +119,36 @@ describe('업무 연결', () => {
     expect(db.prepare('SELECT count(*) AS n FROM task_tags').get().n).toBe(1);
   });
 
-  it('프로젝트를 지워도 업무는 남고 "프로젝트 없음"(이름 없음)으로 보인다', () => {
+  it('프로젝트를 영구 삭제하면 행이 사라지고, 업무(휴지통 포함)는 남아 "프로젝트 없음"이 된다(검토 수정 5)', () => {
     const p = projects.create({ name: '사내 교육' });
     const t = tasks.create({ title: '자료 검토', projectId: p.id });
-    projects.remove(p.id);
-    const after = tasks.get(t.id);
-    expect(after.projectId).toBe(p.id);
-    expect(after.projectName).toBeNull();
-    expect(tasks.list({}).map((x) => x.id)).toEqual([t.id]);
-    // 지운 프로젝트가 그대로 붙어 있는 업무도 다른 칸을 고칠 수 있다
+    const gone = tasks.create({ title: '휴지통 업무', projectId: p.id });
+    tasks.remove(gone.id);
+    const other = projects.create({ name: '다른 프로젝트' });
+    const keep = tasks.create({ title: '다른 업무', projectId: other.id });
+
+    expect(projects.usage(p.id)).toEqual({ taskCount: 1 });
+    expect(projects.remove(p.id)).toMatchObject({ id: p.id, purged: true, detachedTasks: 2 });
+    expect(db.prepare('SELECT count(*) AS n FROM projects WHERE id = ?').get(p.id).n).toBe(0);
+    expect(tasks.get(t.id)).toMatchObject({ projectId: null, projectName: null });
+    expect(
+      db.prepare('SELECT project_id FROM tasks WHERE id = ?').get(gone.id).project_id,
+    ).toBeNull();
+    expect(tasks.get(keep.id).projectId).toBe(other.id);
+    expect(catchErr(() => projects.remove(p.id)).code).toBe('NOT_FOUND');
+    expect(catchErr(() => projects.usage(p.id)).code).toBe('NOT_FOUND');
+    // 같은 이름으로 다시 만들 수 있다
+    expect(projects.create({ name: '사내 교육' }).name).toBe('사내 교육');
+  });
+
+  it('예전 방식으로 지운 표시만 된 프로젝트가 붙은 업무도 고칠 수 있다', () => {
+    const p = projects.create({ name: '옛 프로젝트' });
+    const t = tasks.create({ title: '자료 검토', projectId: p.id });
+    db.prepare("UPDATE projects SET deleted_at = '2026-11-01T00:00:00.000Z' WHERE id = ?").run(
+      p.id,
+    );
+    expect(tasks.get(t.id).projectName).toBeNull();
     expect(tasks.update(t.id, { title: '자료 검토 완료' }).title).toBe('자료 검토 완료');
-    // "프로젝트 없음"으로 저장하면 연결이 풀린다
     expect(tasks.update(t.id, { projectId: null }).projectId).toBeNull();
   });
 
