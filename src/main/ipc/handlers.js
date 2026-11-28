@@ -11,6 +11,7 @@ import {
 import { createSettingsRepository } from '../db/repositories/settings.js';
 import { createTaskRepository } from '../db/repositories/tasks.js';
 import { fileTimestamp } from '../db/snapshot.js';
+import { normalizeTheme, THEME_SETTING_KEY, THEMES } from '../theme.js';
 
 /**
  * 화면이 보낸 '오늘' 날짜를 검사한다.
@@ -27,11 +28,12 @@ function assertToday(today) {
  * @param {object} deps
  * @param {{ db: import('better-sqlite3').Database }} deps.store
  * @param {() => object} deps.appInfo
+ * @param {(theme: string) => void} [deps.onThemeChange] 화면 모드를 바꿨을 때 메인이 적용한다
  * @param {ReturnType<typeof import('../backup/service.js').createBackupService>} deps.backup
  * @param {{ chooseSavePath: (defaultName: string, lastDir: string | null) => Promise<string | null>, chooseOpenPath: (lastDir: string | null) => Promise<string | null> }} deps.dialogs
  * @returns {Record<string, (...args: unknown[]) => unknown>}
  */
-export function createHandlers({ store, appInfo, backup, dialogs }) {
+export function createHandlers({ store, appInfo, backup, dialogs, onThemeChange }) {
   let cache = { db: null, repos: null };
   const repos = () => {
     if (cache.db !== store.db) {
@@ -54,9 +56,10 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
   const sections = () => repos().sections;
 
   /** 화면 설정(검토 수정 2). 정해 둔 키만 받는다. */
-  const UI_PREFS = { sidebarCollapsed: 'ui.sidebarCollapsed' };
+  const UI_PREFS = { sidebarCollapsed: 'ui.sidebarCollapsed', theme: THEME_SETTING_KEY };
   const getUiPrefs = () => ({
     sidebarCollapsed: repos().settings.get(UI_PREFS.sidebarCollapsed) === '1',
+    theme: normalizeTheme(repos().settings.get(UI_PREFS.theme)),
   });
 
   // 되살릴 파일은 메인이 고른 경로만 쓴다. 화면에는 표(token)만 준다.
@@ -100,10 +103,15 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
     [IPC.SECTIONS_REMOVE]: (id) => sections().remove(id),
     [IPC.UI_GET_PREFS]: () => getUiPrefs(),
     [IPC.UI_SET_PREF]: (key, value) => {
-      if (key !== 'sidebarCollapsed' || typeof value !== 'boolean') {
+      if (key === 'sidebarCollapsed' && typeof value === 'boolean') {
+        repos().settings.set(UI_PREFS.sidebarCollapsed, value ? '1' : '0');
+      } else if (key === 'theme' && THEMES.includes(value)) {
+        // 화면 모드(라이트·다크·시스템 따르기). 메인이 바로 적용한다.
+        repos().settings.set(UI_PREFS.theme, value);
+        onThemeChange?.(value);
+      } else {
         throw new ValidationError({ [String(key)]: '화면 설정 값이 올바르지 않습니다.' });
       }
-      repos().settings.set(UI_PREFS[key], value ? '1' : '0');
       return getUiPrefs();
     },
     [IPC.TAGS_LIST]: () => tags().list(),

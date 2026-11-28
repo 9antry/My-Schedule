@@ -2,7 +2,7 @@
 .sk {
   display: inline-block;
   background: var(--skeleton);
-  border-radius: 3px;
+  border-radius: 4px;
   position: relative;
   overflow: hidden;
 }
@@ -46,10 +46,10 @@
 
 .sk-row {
   display: grid;
-  grid-template-columns: 22px 1fr 60px 70px;
+  grid-template-columns: 16px 1fr 60px 72px;
   gap: 12px;
   align-items: center;
-  padding: 9px 4px;
+  padding: 4px 8px;
   border-bottom: 1px solid var(--rule);
-  min-height: 42px;
+  min-height: 44px;
 }

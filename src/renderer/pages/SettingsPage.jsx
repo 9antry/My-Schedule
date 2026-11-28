@@ -1,4 +1,5 @@
 // 설정 화면: 백업 파일로 내보내기·되살리기, 자동 백업, 앱 정보(승인된 프로토타입 B).
+import { Monitor, Moon, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { AUTO_BACKUP_KEEP, BACKUP_ERRORS, BACKUP_EXT } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
@@ -154,6 +155,53 @@ function RestoreDialog({ info, running, onCancel, onConfirm }) {
         </div>
       </div>
     </div>
+  );
+}
+
+const THEME_OPTIONS = [
+  { value: 'light', label: '라이트', Icon: Sun },
+  { value: 'dark', label: '다크', Icon: Moon },
+  { value: 'system', label: '시스템 따르기', Icon: Monitor },
+];
+
+/** 화면 모드(라이트·다크·시스템 따르기). 고르면 바로 바뀌고 다시 켜도 유지된다. */
+function ThemeBlock() {
+  const { notify } = useAppState();
+  const { data } = useLoadedData(() => window.api.ui.getPrefs(), []);
+  const [picked, setPicked] = useState(/** @type {string | null} */ (null));
+  const theme = picked ?? data?.theme ?? 'system';
+
+  const choose = async (value) => {
+    setPicked(value);
+    try {
+      await window.api.ui.setPref('theme', value);
+    } catch (err) {
+      setPicked(null);
+      notify(`화면 모드를 바꾸지 못했습니다. ${err.message}`);
+    }
+  };
+
+  return (
+    <section className="block" aria-labelledby="h-theme">
+      <h2 id="h-theme">화면 모드</h2>
+      <p>라이트·다크를 고르거나 Windows 설정을 따릅니다.</p>
+      <div className="segmented" role="radiogroup" aria-labelledby="h-theme">
+        {THEME_OPTIONS.map(({ value, label, Icon }) => (
+          <label key={value} className="segment">
+            <input
+              type="radio"
+              name="theme"
+              value={value}
+              checked={theme === value}
+              disabled={!data}
+              onChange={() => choose(value)}
+            />
+            <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+            {label}
+          </label>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -487,6 +535,7 @@ export default function SettingsPage() {
       <div className="page-head">
         <h1>설정</h1>
       </div>
+      <ThemeBlock />
       <ExportBlock lastDir={lastDir} onFolderUsed={onFolderUsed} />
       <section className="block" aria-labelledby="h-restore" ref={restoreRef}>
         <h2 id="h-restore">백업 파일로 되살리기</h2>

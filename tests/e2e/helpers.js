@@ -22,6 +22,8 @@ export function launchApp(dataDir, extraEnv = {}) {
   return electron.launch({
     args: ['.'],
     env: { ...process.env, MY_SCHEDULE_DATA_DIR: dataDir, ...extraEnv },
+    // 화면 모드는 앱(nativeTheme)이 정한다. Playwright의 라이트 모드 흉내는 끈다.
+    colorScheme: 'no-override',
   });
 }
 

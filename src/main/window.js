@@ -17,10 +17,10 @@ export const SECURE_WEB_PREFERENCES = Object.freeze({
 
 /**
  * 메인 창을 만든다. 다른 페이지로 이동하거나 새 창을 여는 것은 막는다.
- * @param {{ devServerUrl?: string }} [options]
+ * @param {{ devServerUrl?: string, backgroundColor?: string }} [options]
  * @returns {BrowserWindow}
  */
-export function createMainWindow({ devServerUrl } = {}) {
+export function createMainWindow({ devServerUrl, backgroundColor = '#ffffff' } = {}) {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
@@ -29,6 +29,8 @@ export function createMainWindow({ devServerUrl } = {}) {
     minHeight: 480,
     title: 'My-Schedule',
     show: false,
+    // 화면 모드에 맞춘 배경색. 화면이 그려지기 전에도 흰색이 번쩍이지 않는다.
+    backgroundColor,
     webPreferences: {
       ...SECURE_WEB_PREFERENCES,
       preload: path.join(currentDir, '../preload/index.cjs'),

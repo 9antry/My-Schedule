@@ -1,5 +1,20 @@
 // 왼쪽 메뉴. 건수와 프로젝트·섹션·태그 목록은 데이터가 바뀔 때마다 다시 불러온다.
 // 검토 수정 2: 접기(다시 켜도 유지), 프로젝트 섹션(폴더), 프로젝트를 끌어서 순서 바꾸기·섹션에 넣기.
+import {
+  CalendarCheck,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  FolderPlus,
+  ListTodo,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil,
+  Plus,
+  Settings,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
@@ -9,12 +24,15 @@ import ConfirmDialog from './ConfirmDialog.jsx';
 import NameForm from './NameForm.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 
+/** 사이드바 아이콘 공통 크기·선 굵기(글자색을 따른다) */
+const ICON = { size: 16, strokeWidth: 1.5, 'aria-hidden': true };
+
 /**
- * 메뉴 한 줄. 접힌 사이드바에서는 표시(mark)나 색 점만 보이고, 이름은 aria-label·title로 남는다.
- * @param {{ kind: string, id?: string, label: string, count?: string | number | null, color?: string, mark?: string, dragProps?: object, className?: string }} props
+ * 메뉴 한 줄. 접힌 사이드바에서는 아이콘이나 색 점만 보이고, 이름은 aria-label·title로 남는다.
+ * @param {{ kind: string, id?: string, label: string, count?: string | number | null, color?: string, icon?: import('react').ComponentType<any>, dragProps?: object, className?: string }} props
  * @returns {import('react').JSX.Element}
  */
-export function NavItem({ kind, id, label, count, color, mark, dragProps, className = '' }) {
+export function NavItem({ kind, id, label, count, color, icon: Icon, dragProps, className = '' }) {
   const { view, navigate, sidebarCollapsed } = useAppState();
   const current = view.kind === kind && (view.id || '') === (id || '');
   return (
@@ -28,9 +46,9 @@ export function NavItem({ kind, id, label, count, color, mark, dragProps, classN
       {...dragProps}
     >
       <span className="label">
-        {mark && (
-          <span className="mark" aria-hidden="true">
-            {mark}
+        {Icon && (
+          <span className="nav-icon">
+            <Icon {...ICON} />
           </span>
         )}
         {color && <span className="dot" style={{ background: color }} />}
@@ -57,9 +75,10 @@ function TagGroup({ items, counts, loading }) {
           type="button"
           className="icon-button"
           aria-label="태그 추가"
+          title="태그 추가"
           onClick={() => setAdding(true)}
         >
-          +
+          <Plus {...ICON} />
         </button>
       </h2>
       {adding && (
@@ -185,7 +204,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
           title="섹션 추가"
           onClick={() => setAdding('section')}
         >
-          ▤
+          <FolderPlus {...ICON} />
         </button>
         <button
           type="button"
@@ -194,7 +213,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
           title="프로젝트 추가"
           onClick={() => setAdding('project')}
         >
-          +
+          <Plus {...ICON} />
         </button>
       </h2>
       {adding === 'project' && (
@@ -268,7 +287,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
                       })
                     }
                   >
-                    {isFolded ? '▸' : '▾'}
+                    {isFolded ? <ChevronRight {...ICON} /> : <ChevronDown {...ICON} />}
                   </button>
                   <span className="section-name">{s.name}</span>
                   <span className="section-tools">
@@ -279,7 +298,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
                       title="이름 바꾸기"
                       onClick={() => setRenaming(s.id)}
                     >
-                      ✎
+                      <Pencil {...ICON} />
                     </button>
                     <button
                       type="button"
@@ -288,7 +307,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
                       title="섹션 지우기"
                       onClick={() => setRemoving(s)}
                     >
-                      ×
+                      <X {...ICON} />
                     </button>
                   </span>
                 </div>
@@ -364,18 +383,18 @@ export default function Sidebar() {
           aria-expanded={!sidebarCollapsed}
           onClick={toggleSidebar}
         >
-          {sidebarCollapsed ? '»' : '«'}
+          {sidebarCollapsed ? <PanelLeftOpen {...ICON} /> : <PanelLeftClose {...ICON} />}
         </button>
       </div>
       <div className="nav-group">
-        <NavItem kind="main" label="메인" mark="메" />
+        <NavItem kind="main" label="메인" icon={CalendarDays} />
         <NavItem
           kind="today"
           label="오늘"
-          mark="오"
+          icon={CalendarCheck}
           count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
         />
-        <NavItem kind="all" label="전체 업무" mark="전" count={counts?.open} />
+        <NavItem kind="all" label="전체 업무" icon={ListTodo} count={counts?.open} />
       </div>
       <ProjectGroup
         projects={projects}
@@ -385,8 +404,8 @@ export default function Sidebar() {
       />
       <TagGroup items={tags} counts={counts?.byTag || {}} loading={showSkeleton} />
       <div className="nav-group">
-        <NavItem kind="trash" label="휴지통" mark="휴" count={counts?.trash} />
-        <NavItem kind="settings" label="설정" mark="설" />
+        <NavItem kind="trash" label="휴지통" icon={Trash2} count={counts?.trash} />
+        <NavItem kind="settings" label="설정" icon={Settings} />
       </div>
     </nav>
   );

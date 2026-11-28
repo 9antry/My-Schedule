@@ -145,13 +145,15 @@ describe('내보내기·되살리기 왕복', () => {
     });
   });
 
-  it('되살려도 이 PC의 자동 백업 설정은 그대로다', async () => {
-    const { service, dir } = await setup();
+  it('되살려도 이 PC의 자동 백업·화면 설정은 그대로다', async () => {
+    const { service, store, dir } = await setup();
     const file = path.join(dir, 'a.msbackup');
     await service.exportTo(file);
     service.setAutoSettings({ enabled: false, keep: 3 });
+    createSettingsRepository(store.db).set('ui.theme', 'dark');
     await service.restore(file);
     expect(service.getAutoSettings()).toMatchObject({ enabled: false, keep: 3 });
+    expect(createSettingsRepository(store.db).get('ui.theme')).toBe('dark');
   });
 });
 

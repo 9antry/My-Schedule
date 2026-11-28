@@ -67,7 +67,7 @@ const api = Object.freeze({
     remove: (id) => call(IPC.SECTIONS_REMOVE, id),
   }),
   ui: Object.freeze({
-    /** 화면 설정 { sidebarCollapsed } */
+    /** 화면 설정 { sidebarCollapsed, theme: 'system' | 'light' | 'dark' } */
     getPrefs: () => call(IPC.UI_GET_PREFS),
     /** 화면 설정 하나 바꾸기 */
     setPref: (key, value) => call(IPC.UI_SET_PREF, key, value),

@@ -30,7 +30,7 @@ test('창이 좁아지면 사이드바가 자동으로 접히고, 펴면 본문 
   const { app, page } = await openApp(dataDir);
   try {
     await resize(app, page, 1200);
-    expect(await navWidth(page)).toBe(216);
+    expect(await navWidth(page)).toBe(232);
 
     await resize(app, page, 820);
     await expect(page.locator('.app')).toHaveClass(/sidebar-collapsed/);
@@ -49,7 +49,7 @@ test('창이 좁아지면 사이드바가 자동으로 접히고, 펴면 본문 
     // 자동 접힘은 저장된 접기 상태를 바꾸지 않는다: 넓히면 다시 펼쳐진다
     await resize(app, page, 1200);
     await expect(page.locator('.app')).not.toHaveClass(/sidebar-collapsed/);
-    expect(await navWidth(page)).toBe(216);
+    expect(await navWidth(page)).toBe(232);
   } finally {
     await app.close();
   }

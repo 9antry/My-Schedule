@@ -77,6 +77,8 @@ test('불러오기에 실패하면 스켈레톤 대신 오류 안내를 보인�
 test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 색이 바뀐다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
+    // 색 값은 라이트 모드 기준이다(검사 PC가 다크 모드여도 같게).
+    await page.evaluate(() => window.api.ui.setPref('theme', 'light'));
     const bg = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
     const nav = page.getByRole('navigation', { name: '메뉴' });
     expect(
@@ -88,8 +90,8 @@ test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 �
     const all = nav.getByRole('button', { name: /전체 업무/ });
     const before = await bg(all);
     await all.hover();
-    await expect.poll(() => bg(all)).toBe('rgb(240, 243, 248)');
-    expect(before).not.toBe('rgb(240, 243, 248)');
+    await expect.poll(() => bg(all)).toBe('rgb(241, 244, 248)');
+    expect(before).not.toBe('rgb(241, 244, 248)');
     await page.mouse.move(600, 500);
     expect(await bg(nav.getByRole('button', { name: '오늘' }))).toBe('rgb(232, 238, 251)');
 
@@ -97,7 +99,7 @@ test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 �
     await all.click();
     const newTask = page.getByRole('button', { name: '새 업무' });
     await newTask.hover();
-    await expect.poll(() => bg(newTask)).toBe('rgb(37, 82, 184)');
+    await expect.poll(() => bg(newTask)).toBe('rgb(40, 83, 185)');
   } finally {
     await app.close();
   }

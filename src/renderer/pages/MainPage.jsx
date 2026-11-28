@@ -1,6 +1,7 @@
 // "메인" 화면: 업무 캘린더(월 보기). 검토 수정 3.
 // 날짜 칸에 예정(그날 마감, 미완료)·종료(그날 완료) 건수를 보이고, 고른 날의 업무를 아래에 나눠 보인다.
 // 일정·반복은 v0.2(D12)에서 같은 칸에 더한다.
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { addDays } from '../../shared/dates.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
@@ -116,7 +117,7 @@ export default function MainPage() {
           aria-label="이전 달"
           onClick={() => setMonth(shiftMonth(month, -1))}
         >
-          ‹
+          <ChevronLeft size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <button
           type="button"
@@ -124,7 +125,7 @@ export default function MainPage() {
           aria-label="다음 달"
           onClick={() => setMonth(shiftMonth(month, 1))}
         >
-          ›
+          <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
         </button>
         <button
           type="button"

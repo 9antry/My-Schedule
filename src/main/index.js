@@ -1,14 +1,16 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron';
 import path from 'node:path';
 import { createBackupService } from './backup/service.js';
 import { initDatabase } from './db/index.js';
+import { createSettingsRepository } from './db/repositories/settings.js';
 import { DbTooNewError } from './db/migrate.js';
 import { createHandlers } from './ipc/handlers.js';
 import { readTestOptions, registerHandlers } from './ipc/register.js';
 import { getDataPaths, resolveBaseDir } from './paths.js';
 import { blockExternalRequests } from './security.js';
 import { createDialogs } from './dialogs.js';
+import { normalizeTheme, THEME_SETTING_KEY, windowBackground } from './theme.js';
 import { createMainWindow } from './window.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -54,6 +56,23 @@ async function prepareDatabase() {
   }
 }
 
+/**
+ * 화면 모드를 적용한다. 열린 창의 배경색도 맞춘다.
+ * @param {string} theme
+ */
+function applyTheme(theme) {
+  nativeTheme.themeSource = normalizeTheme(theme);
+  const color = windowBackground(nativeTheme.shouldUseDarkColors);
+  for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(color);
+}
+
+/** 창 만들기(화면 모드에 맞춘 배경색으로) */
+const openWindow = () =>
+  createMainWindow({
+    devServerUrl,
+    backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
+  });
+
 /** IPC 처리기를 등록한다. */
 function registerIpcHandlers() {
   registerHandlers(
@@ -62,6 +81,7 @@ function registerIpcHandlers() {
       store,
       backup,
       dialogs: createDialogs(dialog, process.env, app.isPackaged, app.getPath('documents')),
+      onThemeChange: applyTheme,
       appInfo: () => ({
         name: app.getName(),
         version: app.getVersion(),
@@ -88,13 +108,19 @@ if (!app.requestSingleInstanceLock()) {
     blockExternalRequests(session.defaultSession, devServerUrl);
     if (!(await prepareDatabase())) return;
     registerIpcHandlers();
+    // 저장된 화면 모드를 창을 만들기 전에 적용한다. 시스템 모드가 바뀌면 창 배경색도 맞춘다.
+    applyTheme(createSettingsRepository(store.db).get(THEME_SETTING_KEY));
+    nativeTheme.on('updated', () => {
+      const color = windowBackground(nativeTheme.shouldUseDarkColors);
+      for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(color);
+    });
     // 자동 백업은 실패해도 앱을 막지 않는다(결과는 설정 화면·알림으로 보여 준다).
     await backup.runAutoBackup();
     autoTimer = setInterval(() => backup.runAutoBackup(), AUTO_CHECK_MS);
-    createMainWindow({ devServerUrl });
+    openWindow();
 
     app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createMainWindow({ devServerUrl });
+      if (BrowserWindow.getAllWindows().length === 0) openWindow();
     });
   });
 

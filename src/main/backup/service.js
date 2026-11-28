@@ -24,6 +24,9 @@ export const SETTING_KEYS = Object.freeze({
   lastDir: 'backup.lastDir',
 });
 
+/** 되살려도 바꾸지 않는 이 PC의 설정(화면 모드·사이드바 접기·최근 폴더) */
+const LOCAL_SETTING_KEYS = ['ui.theme', 'ui.sidebarCollapsed', 'backup.lastDir'];
+
 /**
  * 저장·열기 창을 처음 열 폴더. 마지막으로 쓴 폴더가 남아 있으면 그곳, 아니면 문서 폴더.
  * @param {string | null} lastDir
@@ -326,6 +329,10 @@ export function createBackupService({
 
       // 자동 백업 설정은 이 PC의 설정이라 되살린 뒤에도 그대로 둔다.
       const keepSettings = getAutoSettings();
+      // 화면 설정과 최근 폴더도 이 PC의 설정이라 그대로 둔다.
+      const keepLocal = Object.fromEntries(
+        LOCAL_SETTING_KEYS.map((k) => [k, settings().get(k)]).filter(([, v]) => v != null),
+      );
       let preRestoreFile;
       try {
         const name = `pre-restore-${fileTimestamp(now())}`;
@@ -345,6 +352,7 @@ export function createBackupService({
         s.set(SETTING_KEYS.enabled, keepSettings.enabled ? '1' : '0');
         s.set(SETTING_KEYS.keep, String(keepSettings.keep));
         if (keepSettings.lastAt) s.set(SETTING_KEYS.lastAt, keepSettings.lastAt);
+        for (const [k, v] of Object.entries(keepLocal)) s.set(k, v);
         return { restored: true, preRestoreFile };
       } catch (err) {
         await rollback(preRestoreFile);
