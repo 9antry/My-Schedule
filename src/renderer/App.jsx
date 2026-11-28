@@ -83,9 +83,11 @@ function AutoBackupNotice() {
  * @returns {import('react').JSX.Element}
  */
 function Shell() {
-  const { sidebarCollapsed } = useAppState();
+  const { sidebarCollapsed, sidebarOverlay } = useAppState();
   return (
-    <div className={`app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+    <div
+      className={`app${sidebarCollapsed ? ' sidebar-collapsed' : ''}${sidebarOverlay ? ' sidebar-overlay' : ''}`}
+    >
       <Sidebar />
       <Main />
     </div>

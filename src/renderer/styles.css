@@ -1114,17 +1114,105 @@ fieldset.field legend {
   word-break: break-all;
 }
 
-/* 창 최소 너비(800px)까지 사이드바는 유지하고, 본문 여백과 상세 패널만 줄인다. */
-@media (max-width: 1000px) {
-  .app {
-    grid-template-columns: 184px 1fr;
+/* 반응형(검토 수정 1-2). 최소 창 640 × 480.
+   1100 이상: 사이드바 + 본문 + 상세 패널 나란히
+   900~1099: 상세 패널을 본문 위 오른쪽에 겹쳐 띄운다
+   900 미만: 사이드바 자동 접힘(펴면 본문 위에 겹침, AppState), 목록 줄의 태그·우선순위 숨김, 캘린더 칸은 숫자만
+   700 미만: 목록 줄의 프로젝트 칸도 숨김 */
+.app {
+  position: relative;
+}
+
+.main {
+  position: relative;
+}
+
+.app.sidebar-overlay {
+  grid-template-columns: 52px 1fr;
+}
+
+/* 좁은 창에서 편 사이드바는 본문 위에 겹친다(펼친 모양은 그대로) */
+.sidebar-overlay .sidebar {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 216px;
+  box-shadow: 4px 0 18px rgba(30, 42, 58, 0.18);
+}
+
+@media (max-width: 1099px) {
+  .main.with-detail {
+    grid-template-columns: 1fr;
   }
 
-  .main.with-detail {
-    grid-template-columns: 1fr 320px;
+  .main.with-detail .detail {
+    position: absolute;
+    z-index: 5;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(380px, 92%);
+    box-shadow: -4px 0 18px rgba(30, 42, 58, 0.18);
   }
 
   .content {
-    padding: 20px;
+    padding: 22px 24px 40px;
+  }
+}
+
+@media (max-width: 899px) {
+  .content {
+    padding: 18px 16px 36px;
+  }
+
+  .row {
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 96px) auto auto;
+  }
+
+  .row .prio,
+  .row .tagchip {
+    display: none;
+  }
+
+  .cal-chip-word,
+  .cal-legend {
+    display: none;
+  }
+
+  .cal-day {
+    min-height: 56px;
+    padding: 3px 4px;
+  }
+
+  .backup-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .backup-row > .meta {
+    display: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .row {
+    grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  }
+
+  .row .proj {
+    display: none;
+  }
+
+  .trash-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+  }
+
+  .trash-row > .meta {
+    display: none;
+  }
+
+  .page-head {
+    flex-wrap: wrap;
   }
 }

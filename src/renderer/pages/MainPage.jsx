@@ -176,8 +176,18 @@ export default function MainPage() {
                   <Skeleton width="46px" />
                 ) : (
                   <span className="cal-counts">
-                    {c.planned > 0 && <span className="cal-chip plan">예정 {c.planned}</span>}
-                    {c.done > 0 && <span className="cal-chip done">종료 {c.done}</span>}
+                    {c.planned > 0 && (
+                      <span className="cal-chip plan">
+                        <span className="cal-chip-word">예정 </span>
+                        {c.planned}
+                      </span>
+                    )}
+                    {c.done > 0 && (
+                      <span className="cal-chip done">
+                        <span className="cal-chip-word">종료 </span>
+                        {c.done}
+                      </span>
+                    )}
                   </span>
                 )}
               </button>

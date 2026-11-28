@@ -24,8 +24,9 @@ export function createMainWindow({ devServerUrl } = {}) {
   const win = new BrowserWindow({
     width: 1200,
     height: 800,
-    minWidth: 800,
-    minHeight: 560,
+    // 최소 창 크기(검토 수정 1-2). 좁으면 화면이 반응형으로 바뀐다.
+    minWidth: 640,
+    minHeight: 480,
     title: 'My-Schedule',
     show: false,
     webPreferences: {
