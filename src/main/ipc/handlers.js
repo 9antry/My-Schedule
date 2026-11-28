@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import { IPC } from '../../shared/constants.js';
 import { isValidDateString } from '../../shared/dates.js';
 import { NotFoundError, ValidationError } from '../../shared/ipc-result.js';
-import { createProjectRepository, createTagRepository } from '../db/repositories/categories.js';
+import {
+  createProjectRepository,
+  createSectionRepository,
+  createTagRepository,
+} from '../db/repositories/categories.js';
+import { createSettingsRepository } from '../db/repositories/settings.js';
 import { createTaskRepository } from '../db/repositories/tasks.js';
 import { fileTimestamp } from '../db/snapshot.js';
 
@@ -36,6 +41,8 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
           tasks: createTaskRepository(store.db),
           projects: createProjectRepository(store.db),
           tags: createTagRepository(store.db),
+          sections: createSectionRepository(store.db),
+          settings: createSettingsRepository(store.db),
         },
       };
     }
@@ -44,6 +51,13 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
   const tasks = () => repos().tasks;
   const projects = () => repos().projects;
   const tags = () => repos().tags;
+  const sections = () => repos().sections;
+
+  /** 화면 설정(검토 수정 2). 정해 둔 키만 받는다. */
+  const UI_PREFS = { sidebarCollapsed: 'ui.sidebarCollapsed' };
+  const getUiPrefs = () => ({
+    sidebarCollapsed: repos().settings.get(UI_PREFS.sidebarCollapsed) === '1',
+  });
 
   // 되살릴 파일은 메인이 고른 경로만 쓴다. 화면에는 표(token)만 준다.
   /** @type {Map<string, string>} */
@@ -72,6 +86,19 @@ export function createHandlers({ store, appInfo, backup, dialogs }) {
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),
     [IPC.PROJECTS_REMOVE]: (id) => projects().remove(id),
     [IPC.PROJECTS_USAGE]: (id) => projects().usage(id),
+    [IPC.PROJECTS_MOVE]: (id, target) => projects().move(id, target),
+    [IPC.SECTIONS_LIST]: () => sections().list(),
+    [IPC.SECTIONS_CREATE]: (input) => sections().create(input),
+    [IPC.SECTIONS_UPDATE]: (id, patch) => sections().update(id, patch),
+    [IPC.SECTIONS_REMOVE]: (id) => sections().remove(id),
+    [IPC.UI_GET_PREFS]: () => getUiPrefs(),
+    [IPC.UI_SET_PREF]: (key, value) => {
+      if (key !== 'sidebarCollapsed' || typeof value !== 'boolean') {
+        throw new ValidationError({ [String(key)]: '화면 설정 값이 올바르지 않습니다.' });
+      }
+      repos().settings.set(UI_PREFS[key], value ? '1' : '0');
+      return getUiPrefs();
+    },
     [IPC.TAGS_LIST]: () => tags().list(),
     [IPC.TAGS_CREATE]: (input) => tags().create(input),
     [IPC.TAGS_UPDATE]: (id, patch) => tags().update(id, patch),

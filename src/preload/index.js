@@ -49,6 +49,24 @@ const api = Object.freeze({
     remove: (id) => call(IPC.PROJECTS_REMOVE, id),
     /** 프로젝트 안 업무 수 { taskCount } */
     usage: (id) => call(IPC.PROJECTS_USAGE, id),
+    /** 프로젝트 옮기기 { sectionId: 섹션 id 또는 null, beforeId: 이 프로젝트 앞(없으면 끝) } */
+    move: (id, target) => call(IPC.PROJECTS_MOVE, id, target),
+  }),
+  sections: Object.freeze({
+    /** 프로젝트 섹션 목록 */
+    list: () => call(IPC.SECTIONS_LIST),
+    /** 섹션 만들기 { name } */
+    create: (input) => call(IPC.SECTIONS_CREATE, input),
+    /** 섹션 이름 바꾸기 { name } */
+    update: (id, patch) => call(IPC.SECTIONS_UPDATE, id, patch),
+    /** 섹션 지우기(안의 프로젝트는 섹션 없음으로) */
+    remove: (id) => call(IPC.SECTIONS_REMOVE, id),
+  }),
+  ui: Object.freeze({
+    /** 화면 설정 { sidebarCollapsed } */
+    getPrefs: () => call(IPC.UI_GET_PREFS),
+    /** 화면 설정 하나 바꾸기 */
+    setPref: (key, value) => call(IPC.UI_SET_PREF, key, value),
   }),
   tags: Object.freeze({
     /** 살아 있는 태그 목록 */

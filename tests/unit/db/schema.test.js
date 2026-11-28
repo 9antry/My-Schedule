@@ -51,7 +51,7 @@ const insertTask = (fields) => {
 describe('스키마 규칙 (P9)', () => {
   it('v0.1 테이블이 모두 있다', () => {
     expect(userTables().sort()).toEqual(
-      ['app_settings', 'projects', 'tags', 'task_tags', 'tasks'].sort(),
+      ['app_settings', 'project_sections', 'projects', 'tags', 'task_tags', 'tasks'].sort(),
     );
   });
 

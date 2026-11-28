@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 검토 수정 2 — 사이드바 접기·프로젝트 섹션·끌어서 옮기기 프로토타입</title>
+<style>
+  /* 검토 수정 2: 사이드바를 왼쪽으로 접기(다시 켜도 유지), 프로젝트 섹션(폴더), 프로젝트를 끌어서 순서 바꾸기·섹션에 넣기. */
+  :root {
+    --paper: #f6f7f5; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb; --stamp: #c3352b;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .review-bar { padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .app { display: grid; grid-template-columns: 216px 1fr; min-height: calc(100vh - 30px); transition: grid-template-columns .15s; }
+  .app.collapsed { grid-template-columns: 52px 1fr; }
+  @media (prefers-reduced-motion: reduce) { .app { transition: none; } }
+  .sidebar { border-right: 1px solid var(--rule); padding: 14px 8px; overflow: hidden; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 12px 8px; }
+  .brand { font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .collapsed .brand { display: none; }
+  .icon-button { border: 0; background: none; color: var(--muted); width: 26px; height: 26px; border-radius: 4px; display: inline-grid; place-items: center; }
+  .icon-button:hover { background: var(--rule-soft); color: var(--ink); }
+  .nav-item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: 4px; text-align: left; color: var(--muted); white-space: nowrap; }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .nav-item .count { margin-left: auto; font-size: 12px; }
+  .mark { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 1px solid var(--rule); display: grid; place-items: center; font-size: 11px; color: var(--ink); background: var(--sheet); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin: 0 6px 0 6px; }
+  .collapsed .label, .collapsed .count, .collapsed .group, .collapsed .hint { display: none; }
+  .collapsed .nav-item { justify-content: center; padding: 6px 0; }
+  .group { margin-top: 14px; }
+  .group-head { display: flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); font-weight: 600; padding: 0 4px 2px 8px; }
+  .group-head .grow { flex: 1; }
+  .section-head { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 2px; font-size: 12.5px; font-weight: 600; color: var(--ink); border-radius: 4px; }
+  .section-head .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .section-head .tools { opacity: 0; display: flex; }
+  .section-head:hover .tools, .section-head:focus-within .tools { opacity: 1; }
+  .section-body { padding-left: 10px; }
+  .proj[draggable=true] { cursor: grab; }
+  .drop-before { box-shadow: inset 0 2px 0 var(--action); }
+  .drop-into { background: var(--action-soft); outline: 1px dashed var(--action); }
+  .hint { font-size: 11px; color: var(--muted); padding: 2px 8px; }
+  .loose { min-height: 10px; border-radius: 4px; }
+  .content { padding: 28px 36px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  .head-row { display: flex; gap: 10px; align-items: center; }
+  select { font: inherit; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); }
+  .name-form { display: flex; gap: 4px; padding: 2px 4px; }
+  .name-form input { min-width: 0; flex: 1; padding: 2px 6px; border: 1px solid var(--rule); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="review-bar">검수용 · 왼쪽 위 «로 접고 펴 보세요. 프로젝트를 끌어 다른 프로젝트 위(그 앞으로)나 섹션 이름(그 섹션 끝으로), "섹션 없음" 줄에 놓아 보세요.</div>
+<div class="app" id="app">
+  <nav class="sidebar" aria-label="메뉴" id="nav"></nav>
+  <main class="content" id="main"></main>
+</div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let collapsed = localStorage.getItem('proto-collapsed') === '1';
+let sections = [{ id: 's1', name: '총무팀' }, { id: 's2', name: '개인' }];
+let projects = [
+  { id: 'p1', name: '연말 결산', color: '#2f5fd0', section: 's1', n: 3 },
+  { id: 'p2', name: '사무실 이전', color: '#9a6512', section: 's1', n: 1 },
+  { id: 'p3', name: '자격증 공부', color: '#7a4cc2', section: 's2', n: 2 },
+  { id: 'p4', name: '신입 교육 준비', color: '#2e7d5b', section: null, n: 4 },
+];
+const folded = new Set();
+let current = 'p1';
+let editing = null;
+
+function navItem(id, mark, label, count) {
+  return `<button class="nav-item" data-go="${id}" ${current === id ? 'aria-current="page"' : ''} title="${esc(label)}" aria-label="${esc(label)}">${mark}<span class="label">${esc(label)}</span>${count != null ? `<span class="count">${count}</span>` : ''}</button>`;
+}
+function projItem(p) {
+  return `<button class="nav-item proj" draggable="true" data-proj="${p.id}" data-go="${p.id}" ${current === p.id ? 'aria-current="page"' : ''} title="${esc(p.name)}" aria-label="${esc(p.name)}"><span class="dot" style="background:${p.color}"></span><span class="label">${esc(p.name)}</span><span class="count">${p.n}</span></button>`;
+}
+function render() {
+  $('#app').classList.toggle('collapsed', collapsed);
+  const loose = projects.filter((p) => !p.section);
+  $('#nav').innerHTML = `
+    <div class="brand-row"><span class="brand">My-Schedule</span>
+      <button class="icon-button" id="toggle" aria-label="${collapsed ? '메뉴 펴기' : '메뉴 접기'}" aria-expanded="${!collapsed}" title="${collapsed ? '메뉴 펴기' : '메뉴 접기'}">${collapsed ? '»' : '«'}</button></div>
+    ${navItem('main', '<span class="mark">메</span>', '메인')}
+    ${navItem('today', '<span class="mark">오</span>', '오늘', '밀림 1')}
+    ${navItem('all', '<span class="mark">전</span>', '전체 업무', 10)}
+    <div class="group">
+      <div class="group-head"><span class="grow">프로젝트</span>
+        <button class="icon-button" id="add-section" aria-label="프로젝트 섹션 추가" title="섹션 추가">▤</button>
+        <button class="icon-button" aria-label="프로젝트 추가" title="프로젝트 추가">+</button></div>
+      ${editing === 'new' ? `<form class="name-form" data-new><input aria-label="새 섹션 이름" value="" /><button>만들기</button></form>` : ''}
+      ${sections.map((s) => `
+        <div class="section" data-section="${s.id}">
+          ${editing === s.id ? `<form class="name-form" data-rename="${s.id}"><input aria-label="섹션 이름" value="${esc(s.name)}" /><button>저장</button></form>` : `
+          <div class="section-head" data-drop-section="${s.id}">
+            <button class="icon-button" data-fold="${s.id}" aria-expanded="${!folded.has(s.id)}" aria-label="${esc(s.name)} 섹션 ${folded.has(s.id) ? '펴기' : '접기'}">${folded.has(s.id) ? '▸' : '▾'}</button>
+            <span class="name">${esc(s.name)}</span>
+            <span class="tools"><button class="icon-button" data-edit="${s.id}" aria-label="${esc(s.name)} 섹션 이름 바꾸기">✎</button><button class="icon-button" data-del="${s.id}" aria-label="${esc(s.name)} 섹션 지우기">×</button></span>
+          </div>`}
+          <div class="section-body" ${folded.has(s.id) ? 'hidden' : ''}>${projects.filter((p) => p.section === s.id).map(projItem).join('') || '<div class="hint">여기로 프로젝트를 끌어 넣으세요.</div>'}</div>
+        </div>`).join('')}
+      <div class="hint">섹션 없음</div>
+      <div class="loose" data-drop-loose>${loose.map(projItem).join('')}</div>
+    </div>
+    <div class="group">${navItem('trash', '<span class="mark">휴</span>', '휴지통', 2)}${navItem('settings', '<span class="mark">설</span>', '설정')}</div>`;
+  const p = projects.find((x) => x.id === current);
+  $('#main').innerHTML = p
+    ? `<div class="head-row"><h1>${esc(p.name)}</h1></div>
+       <label class="muted">섹션 <select id="move">${['<option value="">섹션 없음</option>', ...sections.map((s) => `<option value="${s.id}" ${p.section === s.id ? 'selected' : ''}>${esc(s.name)}</option>`)].join('')}</select></label>
+       <p class="muted">끌기를 쓰기 어려우면 여기서 섹션을 바꿀 수 있습니다.</p>`
+    : `<h1>${esc(current)}</h1><p class="muted">사이드바 흐름만 확인하는 화면입니다.</p>`;
+  const move = $('#move');
+  if (move) move.onchange = () => { moveProject(p.id, move.value || null, null); };
+}
+/** 프로젝트를 섹션(null=섹션 없음)으로 옮기고, beforeId 앞에 끼운다(없으면 끝). */
+function moveProject(id, section, beforeId) {
+  const item = projects.find((x) => x.id === id);
+  projects = projects.filter((x) => x.id !== id);
+  item.section = section;
+  const idx = beforeId ? projects.findIndex((x) => x.id === beforeId) : -1;
+  if (idx >= 0) projects.splice(idx, 0, item); else projects.push(item);
+  render();
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.id === 'toggle') { collapsed = !collapsed; localStorage.setItem('proto-collapsed', collapsed ? '1' : '0'); render(); return; }
+  if (t.id === 'add-section') { editing = 'new'; render(); $('[data-new] input').focus(); return; }
+  if (t.dataset.fold) { folded.has(t.dataset.fold) ? folded.delete(t.dataset.fold) : folded.add(t.dataset.fold); render(); return; }
+  if (t.dataset.edit) { editing = t.dataset.edit; render(); $('[data-rename] input').select(); return; }
+  if (t.dataset.del) {
+    const s = sections.find((x) => x.id === t.dataset.del);
+    if (confirm(`"${s.name}" 섹션을 지울까요? 안의 프로젝트는 남고 "섹션 없음"으로 옮깁니다.`)) {
+      sections = sections.filter((x) => x.id !== s.id);
+      projects.forEach((p) => { if (p.section === s.id) p.section = null; });
+      render();
+    }
+    return;
+  }
+  if (t.dataset.go) { current = t.dataset.go; render(); }
+});
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = e.target.querySelector('input').value.trim();
+  if (!name) return;
+  if (e.target.dataset.new != null) sections.push({ id: `s${Date.now()}`, name });
+  else sections.find((s) => s.id === e.target.dataset.rename).name = name;
+  editing = null; render();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && editing) { editing = null; render(); } });
+// 끌어서 옮기기
+let dragId = null;
+const clearMarks = () => document.querySelectorAll('.drop-before, .drop-into').forEach((el) => el.classList.remove('drop-before', 'drop-into'));
+document.addEventListener('dragstart', (e) => { const el = e.target.closest('[data-proj]'); if (!el) return; dragId = el.dataset.proj; e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; });
+document.addEventListener('dragover', (e) => {
+  if (!dragId) return;
+  const target = e.target.closest('[data-proj], [data-drop-section], [data-drop-loose]');
+  if (!target) return;
+  e.preventDefault(); clearMarks();
+  target.classList.add(target.dataset.proj ? 'drop-before' : 'drop-into');
+});
+document.addEventListener('drop', (e) => {
+  const target = e.target.closest('[data-proj], [data-drop-section], [data-drop-loose]');
+  if (!target || !dragId) return;
+  e.preventDefault(); clearMarks();
+  if (target.dataset.proj) { if (target.dataset.proj !== dragId) moveProject(dragId, projects.find((p) => p.id === target.dataset.proj).section, target.dataset.proj); }
+  else if (target.dataset.dropSection) moveProject(dragId, target.dataset.dropSection, null);
+  else moveProject(dragId, null, null);
+  dragId = null;
+});
+document.addEventListener('dragend', () => { dragId = null; clearMarks(); });
+render();
+</script>
+</body>
+</html>

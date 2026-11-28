@@ -75,16 +75,27 @@ function AutoBackupNotice() {
 }
 
 /**
+ * 사이드바(접힘 상태)와 본문 배치.
+ * @returns {import('react').JSX.Element}
+ */
+function Shell() {
+  const { sidebarCollapsed } = useAppState();
+  return (
+    <div className={`app${sidebarCollapsed ? ' sidebar-collapsed' : ''}`}>
+      <Sidebar />
+      <Main />
+    </div>
+  );
+}
+
+/**
  * 앱 최상위 컴포넌트.
  * @returns {import('react').JSX.Element}
  */
 export default function App() {
   return (
     <AppStateProvider>
-      <div className="app">
-        <Sidebar />
-        <Main />
-      </div>
+      <Shell />
       <Toast />
       <AutoBackupNotice />
     </AppStateProvider>

@@ -13,7 +13,7 @@ import TaskListPage from './TaskListPage.jsx';
  */
 export default function CategoryPage({ kind, id }) {
   const { navigate, dataChanged, notify } = useAppState();
-  const { projects, tags, loaded } = useCategories();
+  const { projects, tags, sections, loaded } = useCategories();
   const [mode, setMode] = useState(/** @type {'view' | 'rename' | 'confirm'} */ ('view'));
   // 프로젝트 영구 삭제 확인 창에 보일 업무 수. null이면 창을 닫은 상태
   const [usage, setUsage] = useState(/** @type {{ taskCount: number } | null} */ (null));
@@ -72,6 +72,30 @@ export default function CategoryPage({ kind, id }) {
   } else {
     headActions = (
       <>
+        {kind === 'project' && item && (
+          <label className="inline section-pick">
+            섹션
+            <select
+              aria-label="섹션"
+              value={item.sectionId || ''}
+              onChange={async (e) => {
+                try {
+                  await window.api.projects.move(id, { sectionId: e.target.value || null });
+                  dataChanged();
+                } catch (err) {
+                  notify(`프로젝트를 옮기지 못했습니다. ${err.message}`);
+                }
+              }}
+            >
+              <option value="">섹션 없음</option>
+              {sections.map((sec) => (
+                <option key={sec.id} value={sec.id}>
+                  {sec.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <button type="button" className="ghost" onClick={() => setMode('rename')}>
           이름 바꾸기
         </button>

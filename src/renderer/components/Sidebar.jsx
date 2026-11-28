@@ -1,28 +1,38 @@
-// 왼쪽 메뉴. 건수와 프로젝트·태그 목록은 데이터가 바뀔 때마다 다시 불러온다.
+// 왼쪽 메뉴. 건수와 프로젝트·섹션·태그 목록은 데이터가 바뀔 때마다 다시 불러온다.
+// 검토 수정 2: 접기(다시 켜도 유지), 프로젝트 섹션(폴더), 프로젝트를 끌어서 순서 바꾸기·섹션에 넣기.
 import { useState } from 'react';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
+import ConfirmDialog from './ConfirmDialog.jsx';
 import NameForm from './NameForm.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 
 /**
- * 메뉴 한 줄.
- * @param {{ kind: string, id?: string, label: string, count?: string | number | null, color?: string }} props
+ * 메뉴 한 줄. 접힌 사이드바에서는 표시(mark)나 색 점만 보이고, 이름은 aria-label·title로 남는다.
+ * @param {{ kind: string, id?: string, label: string, count?: string | number | null, color?: string, mark?: string, dragProps?: object, className?: string }} props
  * @returns {import('react').JSX.Element}
  */
-export function NavItem({ kind, id, label, count, color }) {
-  const { view, navigate } = useAppState();
+export function NavItem({ kind, id, label, count, color, mark, dragProps, className = '' }) {
+  const { view, navigate, sidebarCollapsed } = useAppState();
   const current = view.kind === kind && (view.id || '') === (id || '');
   return (
     <button
       type="button"
-      className="nav-item"
+      className={`nav-item ${className}`}
       aria-current={current ? 'page' : undefined}
+      aria-label={sidebarCollapsed ? label : undefined}
+      title={sidebarCollapsed ? label : undefined}
       onClick={() => navigate(id ? { kind, id } : { kind })}
+      {...dragProps}
     >
       <span className="label">
+        {mark && (
+          <span className="mark" aria-hidden="true">
+            {mark}
+          </span>
+        )}
         {color && <span className="dot" style={{ background: color }} />}
         <span className="label-text">{label}</span>
       </span>
@@ -32,21 +42,21 @@ export function NavItem({ kind, id, label, count, color }) {
 }
 
 /**
- * 프로젝트·태그 묶음. "+"로 새로 만든다.
- * @param {{ title: string, kind: 'project' | 'tag', items: any[], counts: Record<string, number>, loading: boolean, create: (name: string) => Promise<any> }} props
+ * 태그 묶음. "+"로 새로 만든다.
+ * @param {{ items: any[], counts: Record<string, number>, loading: boolean }} props
  * @returns {import('react').JSX.Element}
  */
-function CategoryGroup({ title, kind, items, counts, loading, create }) {
+function TagGroup({ items, counts, loading }) {
   const { navigate, dataChanged, notify } = useAppState();
   const [adding, setAdding] = useState(false);
   return (
-    <div className="nav-group" aria-busy={loading}>
+    <div className="nav-group tag-group" aria-busy={loading}>
       <h2>
-        {title}
+        태그
         <button
           type="button"
           className="icon-button"
-          aria-label={`${title} 추가`}
+          aria-label="태그 추가"
           onClick={() => setAdding(true)}
         >
           +
@@ -54,15 +64,15 @@ function CategoryGroup({ title, kind, items, counts, loading, create }) {
       </h2>
       {adding && (
         <NameForm
-          label={`새 ${title} 이름`}
+          label="새 태그 이름"
           submitLabel="만들기"
           onCancel={() => setAdding(false)}
           onSubmit={async (name) => {
-            const item = await create(name);
+            const item = await window.api.tags.create({ name });
             setAdding(false);
             dataChanged();
-            notify(`${title} "${item.name}"을(를) 만들었습니다.`);
-            navigate({ kind, id: item.id });
+            notify(`태그 "${item.name}"을(를) 만들었습니다.`);
+            navigate({ kind: 'tag', id: item.id });
           }}
         />
       )}
@@ -76,10 +86,9 @@ function CategoryGroup({ title, kind, items, counts, loading, create }) {
         items.map((item) => (
           <NavItem
             key={item.id}
-            kind={kind}
+            kind="tag"
             id={item.id}
-            label={kind === 'tag' ? `#${item.name}` : item.name}
-            color={item.color || undefined}
+            label={`#${item.name}`}
             count={counts[item.id] ?? 0}
           />
         ))}
@@ -89,47 +98,294 @@ function CategoryGroup({ title, kind, items, counts, loading, create }) {
 }
 
 /**
+ * 프로젝트 묶음: 섹션(폴더)과 섹션 없는 프로젝트. 프로젝트를 끌어 옮긴다.
+ * @param {{ projects: any[], sections: any[], counts: Record<string, number>, loading: boolean }} props
+ * @returns {import('react').JSX.Element}
+ */
+function ProjectGroup({ projects, sections, counts, loading }) {
+  const { navigate, dataChanged, notify } = useAppState();
+  const [adding, setAdding] = useState(/** @type {'project' | 'section' | null} */ (null));
+  const [renaming, setRenaming] = useState(/** @type {string | null} */ (null));
+  const [removing, setRemoving] = useState(/** @type {any} */ (null));
+  const [folded, setFolded] = useState(() => new Set());
+  // 끌고 있는 프로젝트 id와, 지금 놓으려는 곳(프로젝트 앞 또는 섹션 안)
+  const [dragId, setDragId] = useState(/** @type {string | null} */ (null));
+  const [dropAt, setDropAt] = useState(/** @type {string | null} */ (null));
+
+  const move = async (id, target) => {
+    try {
+      await window.api.projects.move(id, target);
+      dataChanged();
+    } catch (err) {
+      notify(`프로젝트를 옮기지 못했습니다. ${err.message}`);
+    }
+  };
+
+  /**
+   * 놓을 곳 하나의 끌기 이벤트.
+   * @param {string} key 표시용 키
+   * @param {{ sectionId: string | null, beforeId?: string }} target
+   */
+  const dropProps = (key, target) => ({
+    onDragOver: (e) => {
+      if (!dragId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      if (dropAt !== key) setDropAt(key);
+    },
+    onDragLeave: () => setDropAt((k) => (k === key ? null : k)),
+    onDrop: (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const id = dragId;
+      setDragId(null);
+      setDropAt(null);
+      if (id && id !== target.beforeId) move(id, { beforeId: null, ...target });
+    },
+  });
+
+  /** 프로젝트 한 줄(끌 수 있고, 다른 프로젝트를 그 앞에 놓을 수 있다) */
+  const projectItem = (p) => (
+    <NavItem
+      key={p.id}
+      kind="project"
+      id={p.id}
+      label={p.name}
+      color={p.color || undefined}
+      count={counts[p.id] ?? 0}
+      className={`project-item${dropAt === `before:${p.id}` ? ' drop-before' : ''}`}
+      dragProps={{
+        draggable: true,
+        'data-project-id': p.id,
+        onDragStart: (e) => {
+          setDragId(p.id);
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', p.id);
+        },
+        onDragEnd: () => {
+          setDragId(null);
+          setDropAt(null);
+        },
+        ...dropProps(`before:${p.id}`, { sectionId: p.sectionId ?? null, beforeId: p.id }),
+      }}
+    />
+  );
+
+  const loose = projects.filter((p) => !p.sectionId);
+
+  return (
+    <div className="nav-group" aria-busy={loading}>
+      <h2>
+        <span className="grow">프로젝트</span>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="프로젝트 섹션 추가"
+          title="섹션 추가"
+          onClick={() => setAdding('section')}
+        >
+          ▤
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="프로젝트 추가"
+          title="프로젝트 추가"
+          onClick={() => setAdding('project')}
+        >
+          +
+        </button>
+      </h2>
+      {adding === 'project' && (
+        <NameForm
+          label="새 프로젝트 이름"
+          submitLabel="만들기"
+          onCancel={() => setAdding(null)}
+          onSubmit={async (name) => {
+            const item = await window.api.projects.create({ name });
+            setAdding(null);
+            dataChanged();
+            notify(`프로젝트 "${item.name}"을(를) 만들었습니다.`);
+            navigate({ kind: 'project', id: item.id });
+          }}
+        />
+      )}
+      {adding === 'section' && (
+        <NameForm
+          label="새 섹션 이름"
+          submitLabel="만들기"
+          onCancel={() => setAdding(null)}
+          onSubmit={async (name) => {
+            const item = await window.api.sections.create({ name });
+            setAdding(null);
+            dataChanged();
+            notify(`섹션 "${item.name}"을(를) 만들었습니다. 프로젝트를 끌어 넣으세요.`);
+          }}
+        />
+      )}
+      {loading && (
+        <div data-testid="skeleton" aria-hidden="true" className="nav-skeleton">
+          <Skeleton width="70%" />
+          <Skeleton width="55%" />
+        </div>
+      )}
+      {!loading &&
+        sections.map((s) => {
+          const inside = projects.filter((p) => p.sectionId === s.id);
+          const isFolded = folded.has(s.id);
+          return (
+            <div key={s.id} className="nav-section" role="group" aria-label={`${s.name} 섹션`}>
+              {renaming === s.id ? (
+                <NameForm
+                  label="섹션 이름"
+                  initial={s.name}
+                  submitLabel="저장"
+                  onCancel={() => setRenaming(null)}
+                  onSubmit={async (name) => {
+                    await window.api.sections.update(s.id, { name });
+                    setRenaming(null);
+                    dataChanged();
+                  }}
+                />
+              ) : (
+                <div
+                  className={`section-head${dropAt === `into:${s.id}` ? ' drop-into' : ''}`}
+                  data-section-id={s.id}
+                  {...dropProps(`into:${s.id}`, { sectionId: s.id })}
+                >
+                  <button
+                    type="button"
+                    className="icon-button fold"
+                    aria-expanded={!isFolded}
+                    aria-label={`${s.name} 섹션 ${isFolded ? '펴기' : '접기'}`}
+                    onClick={() =>
+                      setFolded((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(s.id)) next.delete(s.id);
+                        else next.add(s.id);
+                        return next;
+                      })
+                    }
+                  >
+                    {isFolded ? '▸' : '▾'}
+                  </button>
+                  <span className="section-name">{s.name}</span>
+                  <span className="section-tools">
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`${s.name} 섹션 이름 바꾸기`}
+                      title="이름 바꾸기"
+                      onClick={() => setRenaming(s.id)}
+                    >
+                      ✎
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`${s.name} 섹션 지우기`}
+                      title="섹션 지우기"
+                      onClick={() => setRemoving(s)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                </div>
+              )}
+              {!isFolded && (
+                <div className="section-body">
+                  {inside.map(projectItem)}
+                  {!inside.length && <p className="nav-empty">프로젝트를 끌어 넣으세요.</p>}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      {!loading && (
+        <div
+          className={`loose-projects${dropAt === 'into:loose' ? ' drop-into' : ''}`}
+          data-testid="loose-projects"
+          {...dropProps('into:loose', { sectionId: null })}
+        >
+          {sections.length > 0 && <p className="nav-hint">섹션 없음</p>}
+          {loose.map(projectItem)}
+        </div>
+      )}
+      {!loading && !projects.length && !sections.length && !adding && (
+        <p className="nav-empty">아직 없습니다.</p>
+      )}
+      {removing && (
+        <ConfirmDialog
+          title={`"${removing.name}" 섹션을 지울까요?`}
+          confirmLabel="섹션 지우기"
+          onCancel={() => setRemoving(null)}
+          onConfirm={async () => {
+            try {
+              await window.api.sections.remove(removing.id);
+              notify(
+                `섹션 "${removing.name}"을(를) 지웠습니다. 프로젝트는 섹션 없음으로 옮겼습니다.`,
+              );
+              dataChanged();
+            } catch (err) {
+              notify(`섹션을 지우지 못했습니다. ${err.message}`);
+            }
+            setRemoving(null);
+          }}
+        >
+          <p>안의 프로젝트와 업무는 지우지 않고 &quot;섹션 없음&quot;으로 옮깁니다.</p>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
+}
+
+/**
  * @returns {import('react').JSX.Element}
  */
 export default function Sidebar() {
-  const { dataVersion } = useAppState();
+  const { dataVersion, sidebarCollapsed, toggleSidebar } = useAppState();
   const today = useToday();
   const { data: counts } = useLoadedData(
     () => window.api.tasks.counts(today),
     [today, dataVersion],
   );
-  const { projects, tags, showSkeleton } = useCategories();
+  const { projects, tags, sections, showSkeleton } = useCategories();
 
   return (
     <nav className="sidebar" aria-label="메뉴">
-      <div className="brand">My-Schedule</div>
+      <div className="brand-row">
+        <span className="brand">My-Schedule</span>
+        <button
+          type="button"
+          className="icon-button sidebar-toggle"
+          aria-label={sidebarCollapsed ? '메뉴 펴기' : '메뉴 접기'}
+          title={sidebarCollapsed ? '메뉴 펴기' : '메뉴 접기'}
+          aria-expanded={!sidebarCollapsed}
+          onClick={toggleSidebar}
+        >
+          {sidebarCollapsed ? '»' : '«'}
+        </button>
+      </div>
       <div className="nav-group">
         <NavItem
           kind="today"
           label="오늘"
+          mark="오"
           count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
         />
-        <NavItem kind="all" label="전체 업무" count={counts?.open} />
+        <NavItem kind="all" label="전체 업무" mark="전" count={counts?.open} />
       </div>
-      <CategoryGroup
-        title="프로젝트"
-        kind="project"
-        items={projects}
+      <ProjectGroup
+        projects={projects}
+        sections={sections}
         counts={counts?.byProject || {}}
         loading={showSkeleton}
-        create={(name) => window.api.projects.create({ name })}
       />
-      <CategoryGroup
-        title="태그"
-        kind="tag"
-        items={tags}
-        counts={counts?.byTag || {}}
-        loading={showSkeleton}
-        create={(name) => window.api.tags.create({ name })}
-      />
+      <TagGroup items={tags} counts={counts?.byTag || {}} loading={showSkeleton} />
       <div className="nav-group">
-        <NavItem kind="trash" label="휴지통" count={counts?.trash} />
-        <NavItem kind="settings" label="설정" />
+        <NavItem kind="trash" label="휴지통" mark="휴" count={counts?.trash} />
+        <NavItem kind="settings" label="설정" mark="설" />
       </div>
     </nav>
   );

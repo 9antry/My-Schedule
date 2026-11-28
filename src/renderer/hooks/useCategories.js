@@ -4,19 +4,21 @@ import { useAppState } from '../state/AppState.jsx';
 import { useLoadedData } from './useLoadedData.js';
 
 /**
- * @returns {{ projects: any[], tags: any[], tagNames: Record<string, string>, loaded: boolean, showSkeleton: boolean, error: Error | null }}
+ * @returns {{ projects: any[], tags: any[], sections: any[], tagNames: Record<string, string>, loaded: boolean, showSkeleton: boolean, error: Error | null }}
  */
 export function useCategories() {
   const { dataVersion } = useAppState();
   const { data, loaded, showSkeleton, error } = useLoadedData(
-    () => Promise.all([window.api.projects.list(), window.api.tags.list()]),
+    () =>
+      Promise.all([window.api.projects.list(), window.api.tags.list(), window.api.sections.list()]),
     [dataVersion],
   );
   return useMemo(() => {
-    const [projects = [], tags = []] = data || [];
+    const [projects = [], tags = [], sections = []] = data || [];
     return {
       projects,
       tags,
+      sections,
       tagNames: Object.fromEntries(tags.map((t) => [t.id, t.name])),
       loaded,
       showSkeleton,

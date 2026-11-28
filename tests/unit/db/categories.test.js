@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createProjectRepository,
+  createSectionRepository,
   createTagRepository,
 } from '../../../src/main/db/repositories/categories.js';
 import { createTaskRepository } from '../../../src/main/db/repositories/tasks.js';
@@ -201,5 +202,77 @@ describe('분류로 걸러 보기·건수', () => {
     const c = tasks.counts('2026-11-28');
     expect(c.byProject).toEqual({ [p.id]: 1 });
     expect(c.byTag).toEqual({ [g.id]: 1 });
+  });
+});
+
+describe('검토 수정 2: 프로젝트 섹션과 옮기기', () => {
+  let sections;
+  beforeEach(() => {
+    sections = createSectionRepository(db, { now: makeClock(), newId: makeIds('s') });
+  });
+  const layout = () => {
+    const bySection = {};
+    for (const p of projects.list()) (bySection[p.sectionId ?? '-'] ??= []).push(p.name);
+    return bySection;
+  };
+
+  it('섹션을 만들고 이름을 바꾸며, 같은 이름은 거부한다', () => {
+    const a = sections.create({ name: '총무팀' });
+    sections.create({ name: '개인' });
+    expect(sections.list().map((x) => x.name)).toEqual(['총무팀', '개인']);
+    expect(sections.update(a.id, { name: '총무' }).name).toBe('총무');
+    expect(catchErr(() => sections.create({ name: '개인' })).fields.name).toBe(
+      '같은 이름의 섹션이 이미 있습니다.',
+    );
+  });
+
+  it('프로젝트를 섹션에 넣고, 다른 프로젝트 앞에 끼우고, 섹션 밖으로 뺀다', () => {
+    const s = sections.create({ name: '총무팀' });
+    const a = projects.create({ name: 'A' });
+    const b = projects.create({ name: 'B' });
+    const c = projects.create({ name: 'C' });
+    expect(layout()).toEqual({ '-': ['A', 'B', 'C'] });
+
+    projects.move(a.id, { sectionId: s.id });
+    projects.move(c.id, { sectionId: s.id, beforeId: a.id });
+    expect(layout()).toEqual({ '-': ['B'], [s.id]: ['C', 'A'] });
+
+    projects.move(b.id, { sectionId: s.id, beforeId: a.id });
+    expect(layout()).toEqual({ [s.id]: ['C', 'B', 'A'] });
+
+    expect(projects.move(c.id, { sectionId: null }).sectionId).toBeNull();
+    expect(layout()).toEqual({ '-': ['C'], [s.id]: ['B', 'A'] });
+  });
+
+  it('없는 섹션·다른 섹션의 프로젝트 앞으로는 옮기지 않는다', () => {
+    const s = sections.create({ name: '총무팀' });
+    const a = projects.create({ name: 'A' });
+    const b = projects.create({ name: 'B' });
+    expect(catchErr(() => projects.move(a.id, { sectionId: 'missing' })).code).toBe('VALIDATION');
+    expect(catchErr(() => projects.move(a.id, { sectionId: s.id, beforeId: b.id })).code).toBe(
+      'VALIDATION',
+    );
+    expect(catchErr(() => projects.move(a.id, null)).code).toBe('VALIDATION');
+    expect(layout()).toEqual({ '-': ['A', 'B'] });
+  });
+
+  it('섹션을 지우면 지운 표시만 하고 안의 프로젝트는 섹션 없음으로 옮긴다', () => {
+    const s = sections.create({ name: '총무팀' });
+    const a = projects.create({ name: 'A' });
+    projects.move(a.id, { sectionId: s.id });
+    sections.remove(s.id);
+    expect(sections.list()).toEqual([]);
+    expect(
+      db.prepare('SELECT deleted_at FROM project_sections WHERE id = ?').get(s.id).deleted_at,
+    ).not.toBeNull();
+    expect(projects.list()[0].sectionId).toBeNull();
+  });
+
+  it('새 프로젝트는 맨 뒤에 붙는다(영구 삭제 뒤에도 순서가 겹치지 않음)', () => {
+    const a = projects.create({ name: 'A' });
+    projects.create({ name: 'B' });
+    projects.remove(a.id);
+    projects.create({ name: 'C' });
+    expect(projects.list().map((p) => p.name)).toEqual(['B', 'C']);
   });
 });

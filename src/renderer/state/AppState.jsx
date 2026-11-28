@@ -1,5 +1,5 @@
 // 앱 전체 상태: 지금 보는 화면, 데이터 변경 알림(다시 불러오기), 알림 메시지.
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 /**
  * @typedef {{ kind: 'today' | 'all' | 'project' | 'tag' | 'trash' | 'settings', id?: string }} View
@@ -26,6 +26,21 @@ export function AppStateProvider({ children }) {
     setSelectedTaskId(null);
   }, []);
   const selectTask = useCallback((id) => setSelectedTaskId(id), []);
+  // 사이드바 접기(검토 수정 2). 다시 켜도 유지되도록 메인의 앱 설정에 저장한다.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  useEffect(() => {
+    window.api.ui.getPrefs().then(
+      (prefs) => setSidebarCollapsed(prefs.sidebarCollapsed),
+      () => {},
+    );
+  }, []);
+  const toggleSidebar = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      window.api.ui.setPref('sidebarCollapsed', next).catch(() => {});
+      return next;
+    });
+  }, []);
   const dataChanged = useCallback(() => setDataVersion((v) => v + 1), []);
   const notify = useCallback((message, undo) => setToast({ id: Date.now(), message, undo }), []);
   const closeToast = useCallback(() => setToast(null), []);
@@ -41,6 +56,8 @@ export function AppStateProvider({ children }) {
       closeToast,
       selectedTaskId,
       selectTask,
+      sidebarCollapsed,
+      toggleSidebar,
     }),
     [
       view,
@@ -52,6 +69,8 @@ export function AppStateProvider({ children }) {
       closeToast,
       selectedTaskId,
       selectTask,
+      sidebarCollapsed,
+      toggleSidebar,
     ],
   );
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
@@ -59,7 +78,7 @@ export function AppStateProvider({ children }) {
 
 /**
  * 앱 상태를 쓴다.
- * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toast: Toast, notify: (message: string, undo?: () => void) => void, closeToast: () => void, selectedTaskId: string | null, selectTask: (id: string | null) => void }}
+ * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toast: Toast, notify: (message: string, undo?: () => void) => void, closeToast: () => void, selectedTaskId: string | null, selectTask: (id: string | null) => void, sidebarCollapsed: boolean, toggleSidebar: () => void }}
  */
 export function useAppState() {
   const ctx = useContext(AppStateContext);
