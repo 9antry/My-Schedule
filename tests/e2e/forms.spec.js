@@ -1,5 +1,5 @@
 // 폼 요소 모던 스타일 검사: 선택 상자(펼친 목록까지 앱 모양), 체크 상자(완료는 초록, 나머지는 파랑),
-// 날짜 칸의 빈 칸 표시, 늘어나는 글 상자. 라이트·다크 양쪽에서 색을 본다.
+// 늘어나는 글 상자(날짜 고르기는 date-picker.spec.js). 라이트·다크 양쪽에서 색을 본다.
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import { goTo, makeDataDir, openApp } from './helpers.js';
@@ -100,17 +100,12 @@ test('체크 상자는 업무 완료만 초록, 나머지는 파랑이다(라이
   }
 });
 
-test('날짜 칸은 비었을 때 흐리게 표시하고, 설명 칸은 내용만큼 늘어난다', async () => {
+test('설명 칸은 손잡이 없이 내용만큼 늘어난다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
     await goTo(page, '전체 업무');
     await page.getByRole('button', { name: '새 업무' }).click();
     const form = page.getByRole('form', { name: '새 업무' });
-
-    const due = form.getByLabel('마감일');
-    await expect(due).toHaveAttribute('data-empty', '');
-    await due.fill('2030-01-10');
-    await expect(due).not.toHaveAttribute('data-empty');
 
     const desc = form.getByLabel('설명');
     expect(await desc.evaluate((e) => getComputedStyle(e).resize)).toBe('none');

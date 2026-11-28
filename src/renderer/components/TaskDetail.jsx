@@ -6,6 +6,7 @@ import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useAppState } from '../state/AppState.jsx';
+import DatePicker from './DatePicker.jsx';
 import ErrorNotice from './ErrorNotice.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 
@@ -68,6 +69,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
+  const setValue = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));
   const toggleTag = (tagId, on) =>
     setDraft((d) => ({
       ...d,
@@ -141,24 +143,22 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         <div className="row2">
           <div>
             <label htmlFor="d-start">시작일</label>
-            <input
+            <DatePicker
               id="d-start"
-              type="date"
+              label="시작일"
               value={draft.startDate}
-              onChange={set('startDate')}
-              data-empty={draft.startDate ? undefined : ''}
-              aria-invalid={dateError ? true : undefined}
+              onChange={setValue('startDate')}
+              invalid={Boolean(dateError)}
             />
           </div>
           <div>
             <label htmlFor="d-due">마감일</label>
-            <input
+            <DatePicker
               id="d-due"
-              type="date"
+              label="마감일"
               value={draft.dueDate}
-              onChange={set('dueDate')}
-              data-empty={draft.dueDate ? undefined : ''}
-              aria-invalid={dateError ? true : undefined}
+              onChange={setValue('dueDate')}
+              invalid={Boolean(dateError)}
             />
           </div>
         </div>
@@ -247,7 +247,8 @@ export default function TaskDetail() {
 
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key !== 'Escape') return;
+      // 날짜 팝업 등 안쪽에서 Escape를 처리했으면(preventDefault) 상세는 두고 그것만 닫는다
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       // 펼친 선택 상자 목록을 Escape로 닫을 때는 목록만 닫고 상세는 둔다(base-select 목록은 화면 안에 그린다)
       if (e.target instanceof Element && e.target.closest('select')?.matches(':open')) return;
       selectTask(null);

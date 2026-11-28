@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 날짜 고르기 팝업 프로토타입</title>
+<style>
+  /* 날짜 고르기(폼 요소 2단계). 앱 고유 모양의 달력 팝업을 직접 그린다. 새 패키지 없음.
+     - 입력 칸: 직접 입력(YYYY-MM-DD) + 오른쪽 달력 버튼. 칸 모양은 다른 입력칸과 같다
+     - 팝업: 펼친 선택 상자 목록과 같은 톤(바탕 --picker-bg, 테두리 --rule, 둥글기 12, 그림자)
+     - 고른 날은 파란 바탕(--primary-bg), 오늘은 1px 테두리, 앞뒤 달 날짜는 흐리게, 일요일은 도장색
+     - 키보드: 화살표 날 이동, PageUp/Down 달 이동(Shift는 해), Home/End 주의 처음·끝, Enter 고르기, Escape 닫기
+     - 아래 "오늘"·"지우기" 바로가기
+     같은 화면을 라이트(왼쪽)·다크(오른쪽)로 나란히 보인다. 실제 앱은 :root와 prefers-color-scheme으로 바꾼다. */
+  .theme-light {
+    color-scheme: light;
+    --paper: #ffffff; --sheet: #ffffff; --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e; --rule: #e0e4e9;
+    --action: #2f5fd0; --on-action: #ffffff; --stamp: #b3342c;
+    --hover-bg: #f1f4f8; --hover-border: #b9c2ce; --pressed-bg: #e3e8ef; --primary-bg: #2f5fd0; --primary-hover: #2853b9;
+    --input-hover-bg: #fbfcfe; --picker-bg: #ffffff; --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+  }
+  .theme-dark {
+    color-scheme: dark;
+    --paper: #17191c; --sheet: #1e2125; --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3; --rule: #30353c;
+    --action: #7ea4f6; --on-action: #ffffff; --stamp: #ec7a72;
+    --hover-bg: #2f343c; --hover-border: #4c545e; --pressed-bg: #2b3038; --primary-bg: #3a68cc; --primary-hover: #3361c4;
+    --input-hover-bg: #1b1e22; --picker-bg: #24282d; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; background: #8a919a; }
+  .review-bar { padding: 8px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  #root { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  .frame { font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums;
+    border-radius: 14px; padding: 24px; min-height: 560px; }
+  .frame h2 { margin: 0 0 16px; font-size: 16px; font-weight: 500; }
+  button, input { font: inherit; color: inherit; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 384px; }
+  .field label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ink-2); }
+  .ghost { border: 0; background: transparent; cursor: pointer; border-radius: 8px; }
+  .ghost:hover { background: var(--hover-bg); }
+  .ghost:active { background: var(--pressed-bg); }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  svg { display: block; }
+
+  /* ══ 이번 변경(styles.css "날짜 고르기" 절로 옮긴다) ══ */
+  .date-field {
+    position: relative; display: flex; align-items: center;
+    min-height: 32px; padding-left: 12px;
+    border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet);
+    transition: border-color 120ms cubic-bezier(0.2,0,0,1), background-color 120ms cubic-bezier(0.2,0,0,1);
+  }
+  .date-field:hover { border-color: var(--hover-border); background: var(--input-hover-bg); }
+  .date-field:focus-within, .date-field.open { border-color: var(--action); }
+  .date-field input { flex: 1 1 auto; min-width: 0; padding: 4px 0; border: 0; outline: none; background: transparent; }
+  .date-field input::placeholder { color: var(--ink-3); }
+  .date-field-btn { display: grid; place-items: center; width: 28px; height: 28px; margin: 1px; border-radius: 6px; color: var(--ink-3); }
+  .date-field-btn:hover, .date-field.open .date-field-btn { color: var(--ink); }
+
+  .dp-pop {
+    width: 280px; padding: 12px;
+    border: 1px solid var(--rule); border-radius: 12px;
+    background: var(--picker-bg); color: var(--ink); box-shadow: var(--shadow);
+  }
+  .demo-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 2; }
+  .demo-pop.end { left: auto; right: 0; }
+  .dp-head { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+  .dp-title { flex: 1; padding-left: 4px; font-weight: 500; }
+  .dp-head .ghost { display: grid; place-items: center; width: 28px; height: 28px; color: var(--ink-2); }
+  .dp-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+  .mg-row, .mg-cell { display: contents; }
+  .dp-dow { display: grid; place-items: center; height: 28px; font-size: 12px; color: var(--ink-3); }
+  .dp-dow.sun, .dp-day.sun { color: var(--stamp); }
+  .dp-day {
+    height: 32px; border: 0; border-radius: 8px; background: transparent; font-size: 13px; cursor: pointer;
+    transition: background-color 120ms cubic-bezier(0.2,0,0,1), color 120ms cubic-bezier(0.2,0,0,1);
+  }
+  .dp-day:hover { background: var(--hover-bg); }
+  .dp-day.out { color: var(--ink-3); }
+  .dp-day.today { box-shadow: inset 0 0 0 1px var(--ink-2); font-weight: 500; }
+  .dp-day[aria-selected='true'], .dp-day.selected { background: var(--primary-bg); color: var(--on-action); font-weight: 500; box-shadow: none; }
+  .dp-day.selected:hover { background: var(--primary-hover); }
+  .dp-day:focus-visible { outline-offset: 1px; }
+  .dp-foot { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--rule); }
+  .dp-foot .ghost { min-height: 28px; padding: 0 8px; font-size: 13px; color: var(--action); }
+</style>
+</head>
+<body>
+<div class="review-bar">날짜 고르기 팝업 프로토타입 · 왼쪽 라이트, 오른쪽 다크 · 달력 버튼을 눌러 열고, 화살표·PageUp/Down·Enter·Escape로 움직여 본다</div>
+<div id="root"></div>
+<script>
+  const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+  const TODAY = '2026-11-28';
+  const pad = (n) => String(n).padStart(2, '0');
+  const addDays = (date, n) => { const [y, m, d] = date.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+  const monthGrid = (month) => { const [y, m] = month.split('-').map(Number); const first = new Date(y, m - 1, 1); return Array.from({ length: 42 }, (_, i) => addDays(`${month}-01`, i - first.getDay())); };
+  const shiftMonth = (month, n) => { const [y, m] = month.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  const longDate = (date) => { const [y, m, d] = date.split('-').map(Number); return `${y}년 ${m}월 ${d}일 ${WEEKDAYS[new Date(y, m - 1, d).getDay()]}요일`; };
+  const icon = (path) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  const CAL = icon('<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>');
+  const LEFT = icon('<path d="m15 18-6-6 6-6"/>');
+  const RIGHT = icon('<path d="m9 18 6-6-6-6"/>');
+
+  /** 날짜 칸 하나(입력 + 팝업). 실제 앱의 DatePicker와 같은 동작을 단순하게 흉내 낸다. */
+  function makeField(host, label, value, { openAtStart, alignEnd }) {
+    let open = false, month = (value || TODAY).slice(0, 7), focus = value || TODAY;
+    const wrap = document.createElement('div');
+    wrap.className = 'field';
+    wrap.innerHTML = `<label>${label}</label><div class="date-field"><input placeholder="연도-월-일" aria-label="${label}" /><button type="button" class="ghost date-field-btn" aria-label="${label} 달력 열기" aria-haspopup="dialog">${CAL}</button></div>`;
+    host.append(wrap);
+    const field = wrap.querySelector('.date-field'), input = wrap.querySelector('input'), btn = wrap.querySelector('button');
+    input.value = value;
+    const pop = document.createElement('div');
+    pop.className = `dp-pop demo-pop${alignEnd ? ' end' : ''}`;
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('aria-label', `${label} 고르기`);
+
+    const render = () => {
+      const [y, m] = month.split('-').map(Number);
+      const days = monthGrid(month);
+      let rows = `<div class="mg-row" role="row">${WEEKDAYS.map((w, i) => `<div role="columnheader" class="dp-dow${i === 0 ? ' sun' : ''}" aria-label="${w}요일">${w}</div>`).join('')}</div>`;
+      for (let r = 0; r < 6; r++) {
+        rows += `<div class="mg-row" role="row">${days.slice(r * 7, r * 7 + 7).map((d, i) => {
+          const cls = ['dp-day', d.slice(0, 7) !== month && 'out', d === TODAY && 'today', d === input.value && 'selected', i === 0 && 'sun'].filter(Boolean).join(' ');
+          return `<div class="mg-cell" role="gridcell" aria-selected="${d === input.value}"><button type="button" class="${cls}" data-date="${d}" tabindex="${d === focus ? 0 : -1}" aria-label="${longDate(d)}${d === TODAY ? '(오늘)' : ''}">${Number(d.slice(8))}</button></div>`;
+        }).join('')}</div>`;
+      }
+      pop.innerHTML = `<div class="dp-head"><span class="dp-title" aria-live="polite">${y}년 ${m}월</span><button type="button" class="ghost" data-nav="-1" aria-label="이전 달">${LEFT}</button><button type="button" class="ghost" data-nav="1" aria-label="다음 달">${RIGHT}</button></div><div class="dp-grid" role="grid" aria-label="${y}년 ${m}월">${rows}</div><div class="dp-foot"><button type="button" class="ghost" data-act="today">오늘</button><button type="button" class="ghost" data-act="clear">지우기</button></div>`;
+    };
+    const show = (on, focusDay) => {
+      open = on; field.classList.toggle('open', on);
+      btn.setAttribute('aria-expanded', String(on));
+      if (on) { focus = input.value || TODAY; month = focus.slice(0, 7); render(); field.append(pop); if (focusDay) pop.querySelector(`[data-date="${focus}"]`).focus(); }
+      else { pop.remove(); }
+    };
+    const choose = (d) => { input.value = d; show(false); input.focus(); };
+    const moveFocus = (d) => { focus = d; if (d.slice(0, 7) !== month) month = d.slice(0, 7); render(); pop.querySelector(`[data-date="${d}"]`).focus(); };
+    btn.addEventListener('click', () => show(!open, true));
+    pop.addEventListener('click', (e) => {
+      const t = e.target.closest('button'); if (!t) return;
+      if (t.dataset.date) choose(t.dataset.date);
+      else if (t.dataset.nav) { month = shiftMonth(month, Number(t.dataset.nav)); focus = `${month}-01`; render(); }
+      else if (t.dataset.act === 'today') choose(TODAY);
+      else if (t.dataset.act === 'clear') choose('');
+    });
+    pop.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); show(false); btn.focus(); return; }
+      const t = e.target.dataset.date; if (!t) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      const dow = new Date(...t.split('-').map((v, i) => (i === 1 ? v - 1 : +v))).getDay();
+      if (step) moveFocus(addDays(t, step));
+      else if (e.key === 'Home') moveFocus(addDays(t, -dow));
+      else if (e.key === 'End') moveFocus(addDays(t, 6 - dow));
+      else if (e.key === 'PageUp' || e.key === 'PageDown') {
+        const n = (e.key === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1);
+        const tm = shiftMonth(t.slice(0, 7), n);
+        const [ty, tmo] = tm.split('-').map(Number); const max = new Date(ty, tmo, 0).getDate();
+        moveFocus(`${tm}-${pad(Math.min(Number(t.slice(8)), max))}`);
+      } else return;
+      e.preventDefault();
+    });
+    document.addEventListener('pointerdown', (e) => { if (open && !field.contains(e.target)) show(false); });
+    if (openAtStart) show(true, false);
+  }
+
+  for (const theme of ['light', 'dark']) {
+    const frame = document.createElement('div');
+    frame.className = `frame theme-${theme}`;
+    frame.setAttribute('aria-label', theme === 'light' ? '라이트 모드 화면' : '다크 모드 화면');
+    frame.innerHTML = '<h2>업무 상세</h2><div class="row2"></div>';
+    document.getElementById('root').append(frame);
+    const row = frame.querySelector('.row2');
+    makeField(row, '시작일', '2026-11-24', { openAtStart: true });
+    makeField(row, '마감일', '', { alignEnd: true });
+  }
+</script>
+</body>
+</html>

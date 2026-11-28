@@ -1724,6 +1724,188 @@ input[type='checkbox']:focus-visible {
   display: none;
 }
 
+/* ── 날짜 고르기(DatePicker) ──────────────────────────
+   프로토타입: prototypes/v01-review-datepicker/(라이트·다크). 직접 입력 칸 + 달력 버튼, 펼친 달력은 선택 상자 목록과 같은 톤.
+   고른 날은 파란 바탕, 오늘은 1px 테두리, 앞뒤 달 날짜는 흐리게, 일요일은 도장색. */
+.date-field {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding-left: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+  transition:
+    background-color var(--speed) var(--ease),
+    border-color var(--speed) var(--ease);
+}
+
+.date-field:hover {
+  border-color: var(--hover-border);
+  background-color: var(--input-hover-bg);
+}
+
+.date-field:focus-within,
+.date-field.open {
+  border-color: var(--action);
+  background-color: var(--sheet);
+}
+
+.date-field:has(input[aria-invalid='true']) {
+  border-color: var(--stamp);
+}
+
+/* 칸 안 입력은 틀(.date-field)이 테두리를 그린다 */
+.field .date-field input,
+.date-field input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+}
+
+.date-field-btn {
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 1px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--ink-3);
+}
+
+.date-field-btn:hover:not(:disabled),
+.date-field.open .date-field-btn {
+  color: var(--ink);
+}
+
+.dp-pop {
+  inset: auto;
+  width: 280px;
+  margin: 4px 0;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--picker-bg);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  position-area: block-end span-inline-end;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+}
+
+.dp-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.dp-title {
+  flex: 1;
+  padding-left: 4px;
+  font-weight: 500;
+}
+
+.dp-head .ghost {
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--ink-2);
+}
+
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.dp-dow {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.dp-dow.sun,
+.dp-day.sun {
+  color: var(--stamp);
+}
+
+.dp-day {
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.dp-day:hover {
+  background: var(--hover-bg);
+}
+
+.dp-day:active {
+  background: var(--pressed-bg);
+}
+
+.dp-day.out {
+  color: var(--ink-3);
+}
+
+.dp-day.today {
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+  font-weight: 500;
+}
+
+.dp-day.selected {
+  background: var(--primary-bg);
+  color: var(--on-action);
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.dp-day.selected:hover {
+  background: var(--primary-hover);
+}
+
+.dp-day:focus-visible {
+  outline-offset: 1px;
+}
+
+.dp-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--rule);
+}
+
+.dp-foot .ghost {
+  border: 0;
+  background: transparent;
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+  color: var(--action);
+}
+
 /* ── 반응형(최소 창 640 × 480) ───────────────────────
    1100 이상: 사이드바 + 본문 + 상세 패널 나란히
    900~1099: 상세 패널을 본문 위 오른쪽에 겹쳐 띄운다
