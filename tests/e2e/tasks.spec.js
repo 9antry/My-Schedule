@@ -210,3 +210,34 @@ test('휴지통에서 골라 영구 삭제한다(전체 선택·확인 창)', as
     await app.close();
   }
 });
+
+test('업무 줄과 위험 버튼은 마우스를 올리면 색이 바뀌고, 사용 불가 버튼은 그대로다', async () => {
+  const { app, page } = await openApp(dataDir);
+  try {
+    const bg = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await goTo(page, '전체 업무');
+    await createTask(page, { title: '마우스 오버 확인' });
+    await page.getByRole('button', { name: '닫기' }).click();
+    const row = list(page).getByRole('listitem').first();
+    await row.hover();
+    await expect.poll(() => bg(row)).toBe('rgb(240, 243, 248)');
+
+    await row.getByRole('button', { name: '마우스 오버 확인' }).click();
+    await page
+      .getByRole('form', { name: '업무 상세' })
+      .getByRole('button', { name: '휴지통으로 옮기기' })
+      .click();
+    await goTo(page, /휴지통/);
+    const purge = page.getByRole('button', { name: /영구 삭제/ });
+    await expect(purge).toBeDisabled();
+    const disabledBg = await bg(purge);
+    await purge.hover({ force: true });
+    expect(await bg(purge)).toBe(disabledBg);
+
+    await page.getByLabel('전체 선택').check();
+    await purge.hover();
+    await expect.poll(() => bg(purge)).toBe('rgb(251, 236, 235)');
+  } finally {
+    await app.close();
+  }
+});

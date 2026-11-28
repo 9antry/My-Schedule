@@ -73,3 +73,32 @@ test('불러오기에 실패하면 스켈레톤 대신 오류 안내를 보인�
     await app.close();
   }
 });
+
+test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 색이 바뀐다', async () => {
+  const { app, page } = await openApp(dataDir);
+  try {
+    const bg = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+    const nav = page.getByRole('navigation', { name: '메뉴' });
+    expect(
+      await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor),
+    ).toBe('rgb(255, 255, 255)');
+    expect(await bg(nav)).toBe('rgb(255, 255, 255)');
+
+    // 메뉴 줄: 기본 → 마우스 오버, 선택된 줄은 다른 색
+    const all = nav.getByRole('button', { name: /전체 업무/ });
+    const before = await bg(all);
+    await all.hover();
+    await expect.poll(() => bg(all)).toBe('rgb(240, 243, 248)');
+    expect(before).not.toBe('rgb(240, 243, 248)');
+    await page.mouse.move(600, 500);
+    expect(await bg(nav.getByRole('button', { name: '오늘' }))).toBe('rgb(232, 238, 251)');
+
+    // 주 버튼
+    await all.click();
+    const newTask = page.getByRole('button', { name: '새 업무' });
+    await newTask.hover();
+    await expect.poll(() => bg(newTask)).toBe('rgb(37, 82, 184)');
+  } finally {
+    await app.close();
+  }
+});

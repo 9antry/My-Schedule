@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 흰 배경과 마우스 오버 색 프로토타입</title>
+<style>
+  /* 사용자 지시: 배경 #ffffff, 누를 수 있는 모든 요소에 마우스 오버 색.
+     상태 다섯 가지(기본·마우스 오버·선택됨·누름·사용 불가)를 공용 변수로 정하고 화면마다 같은 규칙을 쓴다.
+     위쪽 "상태 견본"은 마우스를 올리지 않아도 각 상태를 나란히 보이려고 상태 클래스를 붙였다. 아래 "앱 화면"에서 실제로 마우스를 올려 본다. */
+  :root {
+    --paper: #ffffff; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb;
+    --stamp: #c3352b; --stamp-soft: #fbeceb; --done: #2e7d5b;
+    --skeleton: #e3e7ec; --skeleton-shine: #f4f6f8;
+    /* 상호작용 상태 */
+    --hover-bg: #f0f3f8; --hover-border: #b7c2d1;
+    --selected-bg: #e8eefb; --selected-hover-bg: #dbe4f8;
+    --pressed-bg: #e1e7f0;
+    --primary-hover: #2552b8; --primary-pressed: #1d4497;
+    --danger-hover: #a8281f; --danger-hover-bg: #fbeceb; --danger-pressed-bg: #f6d9d7;
+    --check-hover-ring: #d3dcea;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .review-bar { padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .wrap { padding: 20px 28px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 15px; margin: 22px 0 8px; }
+  .muted { color: var(--muted); }
+  table { border-collapse: collapse; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 8px 12px; text-align: left; vertical-align: middle; font-size: 13px; }
+  th { color: var(--muted); font-weight: 600; }
+
+  /* 버튼 */
+  .primary { background: var(--action); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600; }
+  .ghost { background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; }
+  .icon-button { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 3px 6px; border-radius: 3px; }
+  .danger-button { background: var(--stamp); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600; }
+  .danger-ghost { background: var(--sheet); color: var(--stamp); border: 1px solid var(--stamp); border-radius: 4px; padding: 6px 12px; font-weight: 600; }
+  .primary:hover:not(:disabled), .primary.is-hover { background: var(--primary-hover); }
+  .primary:active:not(:disabled), .primary.is-pressed { background: var(--primary-pressed); }
+  .ghost:hover:not(:disabled), .ghost.is-hover { background: var(--hover-bg); border-color: var(--hover-border); }
+  .ghost:active:not(:disabled), .ghost.is-pressed { background: var(--pressed-bg); }
+  .icon-button:hover:not(:disabled), .icon-button.is-hover { background: var(--hover-bg); color: var(--ink); }
+  .icon-button:active:not(:disabled), .icon-button.is-pressed { background: var(--pressed-bg); }
+  .danger-button:hover:not(:disabled), .danger-button.is-hover { background: var(--danger-hover); }
+  .danger-button:active:not(:disabled), .danger-button.is-pressed { background: #8e2019; }
+  .danger-ghost:hover:not(:disabled), .danger-ghost.is-hover { background: var(--danger-hover-bg); color: var(--danger-hover); border-color: var(--danger-hover); }
+  .danger-ghost:active:not(:disabled), .danger-ghost.is-pressed { background: var(--danger-pressed-bg); }
+  button:disabled { cursor: default; opacity: .5; }
+
+  /* 메뉴 줄·업무 줄·캘린더 칸 */
+  .nav-item { display: flex; gap: 8px; align-items: center; width: 200px; border: 0; background: none; padding: 6px 10px; border-radius: 4px; text-align: left; }
+  .nav-item:hover, .nav-item.is-hover { background: var(--hover-bg); }
+  .nav-item:active, .nav-item.is-pressed { background: var(--pressed-bg); }
+  .nav-item[aria-current='page'] { background: var(--selected-bg); color: var(--action); font-weight: 600; }
+  .nav-item[aria-current='page']:hover, .nav-item[aria-current='page'].is-hover { background: var(--selected-hover-bg); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .row { display: grid; grid-template-columns: 22px 240px 90px; gap: 12px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--rule); border-radius: 3px; }
+  .row:hover, .row.is-hover { background: var(--hover-bg); }
+  .row.selected { background: var(--selected-bg); }
+  .row.selected:hover, .row.selected.is-hover { background: var(--selected-hover-bg); }
+  .row .title { border: 0; background: none; padding: 0; text-align: left; }
+  .row .title:hover, .row.is-hover .title { color: var(--action); }
+  .cal-day { width: 92px; min-height: 60px; border: 1px solid var(--rule); background: var(--sheet); padding: 4px 6px; text-align: left; display: flex; flex-direction: column; gap: 2px; }
+  .cal-day:hover, .cal-day.is-hover { background: var(--hover-bg); }
+  .cal-day:active, .cal-day.is-pressed { background: var(--pressed-bg); }
+  .cal-day[aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--action); background: var(--selected-bg); }
+  .cal-day[aria-pressed='true']:hover { background: var(--selected-hover-bg); }
+  .cal-day.out { color: var(--muted); }
+  .chip { font-size: 11px; border-radius: 9px; padding: 0 6px; background: var(--action-soft); color: var(--action); }
+
+  /* 입력칸·선택 상자·체크박스 */
+  input[type='text'], select { border: 1px solid var(--rule); border-radius: 4px; padding: 5px 8px; background: var(--sheet); }
+  input[type='text']:hover:not(:disabled), select:hover:not(:disabled), input.is-hover, select.is-hover { border-color: var(--hover-border); background: #fbfcfe; }
+  input[type='text']:focus, select:focus { border-color: var(--action); }
+  input:disabled, select:disabled { opacity: .5; cursor: default; }
+  input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--done); cursor: pointer; border-radius: 3px; }
+  input[type='checkbox']:hover:not(:disabled), input[type='checkbox'].is-hover { box-shadow: 0 0 0 3px var(--check-hover-ring); }
+  input[type='checkbox']:disabled { cursor: default; }
+
+  /* 끌기 손잡이 */
+  .drag { cursor: grab; }
+  .drag:active { cursor: grabbing; }
+
+  .skeleton { display: inline-block; height: 12px; width: 120px; border-radius: 3px; background: var(--skeleton); }
+
+  /* 앱 화면 */
+  .app { display: grid; grid-template-columns: 216px 1fr 300px; border: 1px solid var(--rule); margin-top: 8px; min-height: 360px; }
+  .sidebar { border-right: 1px solid var(--rule); padding: 14px 8px; }
+  .main { padding: 18px 22px; }
+  .detail { border-left: 1px solid var(--rule); padding: 18px; }
+  .detail label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .detail input, .detail select { display: block; width: 100%; margin-top: 2px; }
+  .group-head { font-size: 12px; color: var(--muted); font-weight: 600; padding: 10px 10px 2px; display: flex; justify-content: space-between; }
+  .section-head { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 4px; font-size: 12.5px; font-weight: 600; }
+  .section-head:hover { background: var(--hover-bg); }
+</style>
+</head>
+<body>
+<div class="review-bar">검수용 · 배경을 흰색으로 바꾸고, 누를 수 있는 것에 마우스를 올리면 색이 바뀝니다. 위 표는 상태별 견본, 아래는 실제로 마우스를 올려 보는 화면입니다.</div>
+<div class="wrap">
+  <h1>상태 견본</h1>
+  <p class="muted">기본 · 마우스 오버 · 선택됨 · 누름 · 사용 불가. 사용 불가는 마우스를 올려도 바뀌지 않습니다. 키보드로 옮기면 파란 테두리(포커스)가 따로 보입니다.</p>
+  <table>
+    <tr><th>종류</th><th>기본</th><th>마우스 오버</th><th>선택됨</th><th>누름</th><th>사용 불가</th></tr>
+    <tr><td>주 버튼</td><td><button class="primary">새 업무</button></td><td><button class="primary is-hover">새 업무</button></td><td class="muted">-</td><td><button class="primary is-pressed">새 업무</button></td><td><button class="primary" disabled>새 업무</button></td></tr>
+    <tr><td>보조 버튼</td><td><button class="ghost">이름 바꾸기</button></td><td><button class="ghost is-hover">이름 바꾸기</button></td><td class="muted">-</td><td><button class="ghost is-pressed">이름 바꾸기</button></td><td><button class="ghost" disabled>이름 바꾸기</button></td></tr>
+    <tr><td>아이콘 버튼</td><td><button class="icon-button">+</button></td><td><button class="icon-button is-hover">+</button></td><td class="muted">-</td><td><button class="icon-button is-pressed">+</button></td><td><button class="icon-button" disabled>+</button></td></tr>
+    <tr><td>위험 버튼</td><td><button class="danger-button">영구 삭제</button></td><td><button class="danger-button is-hover">영구 삭제</button></td><td class="muted">-</td><td><button class="danger-button is-pressed">영구 삭제</button></td><td><button class="danger-button" disabled>영구 삭제</button></td></tr>
+    <tr><td>위험 보조 버튼</td><td><button class="danger-ghost">프로젝트 영구 삭제</button></td><td><button class="danger-ghost is-hover">프로젝트 영구 삭제</button></td><td class="muted">-</td><td><button class="danger-ghost is-pressed">프로젝트 영구 삭제</button></td><td><button class="danger-ghost" disabled>선택한 0건 영구 삭제</button></td></tr>
+    <tr><td>메뉴 줄</td><td><button class="nav-item">전체 업무</button></td><td><button class="nav-item is-hover">전체 업무</button></td><td><button class="nav-item" aria-current="page">전체 업무</button></td><td><button class="nav-item is-pressed">전체 업무</button></td><td class="muted">-</td></tr>
+    <tr><td>업무 줄</td><td><div class="row"><input type="checkbox" aria-label="고르기"/><button class="title">거래처 계약서 검토</button><span class="muted">오늘 마감</span></div></td><td><div class="row is-hover"><input type="checkbox" class="is-hover" aria-label="고르기"/><button class="title">거래처 계약서 검토</button><span class="muted">오늘 마감</span></div></td><td><div class="row selected"><input type="checkbox" aria-label="고르기"/><button class="title">거래처 계약서 검토</button><span class="muted">오늘 마감</span></div></td><td class="muted">-</td><td class="muted">-</td></tr>
+    <tr><td>캘린더 칸</td><td><button class="cal-day"><b>27</b></button></td><td><button class="cal-day is-hover"><b>27</b></button></td><td><button class="cal-day" aria-pressed="true"><b>28</b><span class="chip">예정 2</span></button></td><td><button class="cal-day is-pressed"><b>27</b></button></td><td class="muted">-</td></tr>
+    <tr><td>입력칸·선택 상자</td><td><input type="text" value="제목"/> <select><option>보통</option></select></td><td><input type="text" class="is-hover" value="제목"/> <select class="is-hover"><option>보통</option></select></td><td class="muted">-</td><td class="muted">-</td><td><input type="text" value="제목" disabled/> <select disabled><option>보통</option></select></td></tr>
+    <tr><td>스켈레톤</td><td><span class="skeleton"></span></td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td><td class="muted">-</td></tr>
+  </table>
+
+  <h2>앱 화면 (마우스를 올려 보세요)</h2>
+  <div class="app">
+    <nav class="sidebar" aria-label="메뉴">
+      <button class="nav-item">메인</button>
+      <button class="nav-item">오늘</button>
+      <button class="nav-item" aria-current="page">전체 업무</button>
+      <div class="group-head">프로젝트 <span><button class="icon-button" aria-label="섹션 추가">▤</button><button class="icon-button" aria-label="프로젝트 추가">+</button></span></div>
+      <div class="section-head"><button class="icon-button" aria-label="접기">▾</button><span style="flex:1">총무팀</span><button class="icon-button" aria-label="이름 바꾸기">✎</button></div>
+      <button class="nav-item drag" draggable="true"><span class="dot" style="background:#2f5fd0"></span>연말 결산</button>
+      <button class="nav-item drag" draggable="true"><span class="dot" style="background:#2e7d5b"></span>신입 교육 준비</button>
+      <button class="nav-item">휴지통</button>
+    </nav>
+    <div class="main">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:20px">전체 업무</b><button class="primary">새 업무</button></div>
+      <div style="display:flex;gap:8px;margin-bottom:8px"><input type="text" placeholder="제목으로 찾기" /><select><option>모든 상태</option></select></div>
+      <div class="row"><input type="checkbox" aria-label="부서 예산 완료로 표시"/><button class="title">부서 예산 집행 내역 정리</button><span class="muted">2일 지남</span></div>
+      <div class="row selected"><input type="checkbox" aria-label="계약서 완료로 표시"/><button class="title">거래처 계약서 검토</button><span class="muted">오늘 마감</span></div>
+      <div class="row"><input type="checkbox" aria-label="교육 자료 완료로 표시"/><button class="title">교육 자료 초안 만들기</button><span class="muted">12월 2일</span></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="ghost">되살리기</button><button class="danger-ghost">선택한 2건 영구 삭제</button><button class="danger-ghost" disabled>선택한 0건 영구 삭제</button></div>
+    </div>
+    <aside class="detail" aria-label="업무 상세">
+      <label>제목<input type="text" value="거래처 계약서 검토" /></label>
+      <label>우선순위<select><option>보통</option></select></label>
+      <div style="display:flex;justify-content:space-between"><button class="ghost">닫기</button><button class="primary">저장</button></div>
+    </aside>
+  </div>
+</div>
+</body>
+</html>

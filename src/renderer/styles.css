@@ -1,6 +1,7 @@
 /* 화면 공통 스타일. 프로토타입 A(prototypes/v01-main/)에서 승인받은 모양을 옮겼다. */
 :root {
-  --paper: #f6f7f5;
+  /* 배경은 흰색이다. 영역은 배경색 대신 1px 경계선(--rule)으로 나눈다. */
+  --paper: #ffffff;
   --sheet: #ffffff;
   --ink: #1e2a3a;
   --muted: #5b6b7f;
@@ -13,8 +14,22 @@
   --soon: #9a6512;
   --soon-soft: #fbf3e4;
   --done: #2e7d5b;
-  --skeleton: #e6e9ed;
-  --skeleton-shine: #f2f4f6;
+  --skeleton: #e3e7ec;
+  --skeleton-shine: #f4f6f8;
+  /* 상호작용 상태(기본·마우스 오버·선택됨·누름·사용 불가). 아래 "상호작용 상태" 절에서 쓴다. */
+  --hover-bg: #f0f3f8;
+  --hover-border: #b7c2d1;
+  --selected-bg: #e8eefb;
+  --selected-hover-bg: #dbe4f8;
+  --pressed-bg: #e1e7f0;
+  --primary-hover: #2552b8;
+  --primary-pressed: #1d4497;
+  --danger-hover: #a8281f;
+  --danger-pressed: #8e2019;
+  --danger-hover-bg: #fbeceb;
+  --danger-pressed-bg: #f6d9d7;
+  --check-hover-ring: #d3dcea;
+  --disabled-opacity: 0.5;
   font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.5;
@@ -262,10 +277,6 @@ button {
   text-align: left;
 }
 
-.nav-item:hover {
-  background: var(--rule-soft);
-}
-
 .nav-item[aria-current='page'] {
   background: var(--action-soft);
   color: var(--action);
@@ -326,10 +337,6 @@ button {
   border: 1px solid var(--rule);
   border-radius: 4px;
   padding: 6px 12px;
-}
-
-.ghost:hover {
-  background: var(--rule-soft);
 }
 
 .danger {
@@ -442,10 +449,6 @@ button {
   padding: 9px 4px;
   border-bottom: 1px solid var(--rule);
   min-height: 42px;
-}
-
-.row:hover {
-  background: var(--sheet);
 }
 
 .row.selected {
@@ -679,11 +682,6 @@ button {
   border-radius: 3px;
 }
 
-.icon-button:hover {
-  background: var(--rule-soft);
-  color: var(--ink);
-}
-
 .nav-item .label-text {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -856,12 +854,7 @@ fieldset.field legend {
   text-align: left;
 }
 
-.cal-day:hover {
-  background: var(--rule-soft);
-}
-
 .cal-day.out {
-  background: var(--paper);
   color: var(--muted);
 }
 
@@ -930,11 +923,6 @@ fieldset.field legend {
 .block .ghost,
 .dialog .ghost {
   background: var(--sheet);
-}
-
-.block .ghost:hover,
-.dialog .ghost:hover {
-  background: var(--rule-soft);
 }
 
 .dialog .danger-button {
@@ -1028,11 +1016,6 @@ fieldset.field legend {
   border-radius: 4px;
   padding: 6px 12px;
   font-weight: 600;
-}
-
-.danger-ghost:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .select-bar {
@@ -1215,4 +1198,169 @@ fieldset.field legend {
   .page-head {
     flex-wrap: wrap;
   }
+}
+
+/* 상호작용 상태(사용자 지시: 누를 수 있는 모든 요소에 마우스 오버 색). 프로토타입 prototypes/v01-review-hover/.
+   기본 / 마우스 오버(--hover-bg) / 선택됨(--selected-bg) / 누름(--pressed-bg) / 사용 불가(흐리게, 효과 없음)를 구분한다.
+   위험 동작은 위험 색으로 바뀐다. 키보드 포커스(:focus-visible)는 맨 위 규칙 그대로다. */
+
+/* 사용 불가: 흐리게 하고 마우스 효과를 주지 않는다(아래 규칙은 모두 :not(:disabled)) */
+button:disabled,
+input:disabled,
+select:disabled,
+textarea:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+
+.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.primary:active:not(:disabled) {
+  background: var(--primary-pressed);
+}
+
+.ghost {
+  background: var(--sheet);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--hover-bg);
+  border-color: var(--hover-border);
+}
+
+.ghost:active:not(:disabled) {
+  background: var(--pressed-bg);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--hover-bg);
+  color: var(--ink);
+}
+
+.icon-button:active:not(:disabled) {
+  background: var(--pressed-bg);
+}
+
+.danger-button:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+.danger-button:active:not(:disabled) {
+  background: var(--danger-pressed);
+}
+
+.danger-ghost:hover:not(:disabled) {
+  background: var(--danger-hover-bg);
+  color: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+.danger-ghost:active:not(:disabled) {
+  background: var(--danger-pressed-bg);
+}
+
+/* 글자만 있는 위험 버튼(휴지통으로 옮기기) */
+.danger:hover:not(:disabled) {
+  color: var(--danger-hover);
+  text-decoration: underline;
+}
+
+.toast button:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* 사이드바 메뉴·프로젝트·태그 */
+.nav-item:hover {
+  background: var(--hover-bg);
+}
+
+.nav-item:active {
+  background: var(--pressed-bg);
+}
+
+.nav-item[aria-current='page'] {
+  background: var(--selected-bg);
+}
+
+.nav-item[aria-current='page']:hover {
+  background: var(--selected-hover-bg);
+}
+
+/* 섹션 머리 */
+.section-head:hover {
+  background: var(--hover-bg);
+}
+
+/* 끌기 손잡이: 프로젝트 줄 */
+.project-item[draggable='true']:active {
+  cursor: grabbing;
+}
+
+/* 업무 목록·휴지통 줄 */
+.row:hover {
+  background: var(--hover-bg);
+}
+
+.row.selected {
+  background: var(--selected-bg);
+}
+
+.row.selected:hover {
+  background: var(--selected-hover-bg);
+}
+
+.row .title:hover {
+  color: var(--action);
+}
+
+.row.is-done .title:hover {
+  color: var(--muted);
+}
+
+/* 캘린더 날짜 칸 */
+.cal-day:hover {
+  background: var(--hover-bg);
+}
+
+.cal-day:active {
+  background: var(--pressed-bg);
+}
+
+.cal-day[aria-pressed='true'] {
+  background: var(--selected-bg);
+}
+
+.cal-day[aria-pressed='true']:hover {
+  background: var(--selected-hover-bg);
+}
+
+/* 자동 백업 목록 줄 */
+.backup-row:hover {
+  background: var(--hover-bg);
+}
+
+/* 입력칸·선택 상자 */
+input:not([type='checkbox']):hover:not(:disabled):not(:focus),
+select:hover:not(:disabled):not(:focus),
+textarea:hover:not(:disabled):not(:focus) {
+  border-color: var(--hover-border);
+  background-color: #fbfcfe;
+}
+
+select:not(:disabled),
+input[type='checkbox']:not(:disabled),
+label.inline {
+  cursor: pointer;
+}
+
+/* 체크박스: 마우스를 올리면 둘레에 옅은 테두리 */
+input[type='checkbox'] {
+  border-radius: 3px;
+}
+
+input[type='checkbox']:hover:not(:disabled) {
+  box-shadow: 0 0 0 3px var(--check-hover-ring);
 }
