@@ -567,6 +567,85 @@ function ReminderBlock() {
   );
 }
 
+/**
+ * 창과 시작(v0.2 6단계): 창 닫기(X) 동작. PC를 켤 때 자동 실행은 9단계에서 더한다.
+ * 프로토타입: prototypes/v02-reminders/preview-sample.html "설정 · 알림 칸"의 "창과 시작"
+ */
+function WindowBlock() {
+  const { data, error, reload } = useLoadedData(() => window.api.appWindow.getPrefs(), []);
+  const [pending, setPending] = useState(/** @type {boolean | null} */ (null));
+  const [saved, setSaved] = useState(/** @type {boolean | null} */ (null));
+  const [notice, setNotice] = useState(null);
+  const closeToTray = pending ?? saved ?? data?.closeToTray ?? true;
+
+  const change = async (value) => {
+    setPending(value);
+    try {
+      const next = await window.api.appWindow.setPref('closeToTray', value);
+      setSaved(next.closeToTray);
+      setNotice(null);
+    } catch (err) {
+      setNotice({ kind: 'fail', title: '창 설정을 바꾸지 못했습니다.', body: err.message });
+    } finally {
+      setPending(null);
+    }
+  };
+
+  return (
+    <section className="block" aria-labelledby="h-window">
+      <h2 id="h-window">창과 시작</h2>
+      {error ? (
+        <ErrorNotice error={error} onRetry={reload} />
+      ) : (
+        <div className="setting-lines">
+          <div
+            className="ui-switch-row close-choice"
+            role="radiogroup"
+            aria-labelledby="w-close-label"
+            aria-describedby="w-close-desc"
+          >
+            <span className="ui-switch-text">
+              <span id="w-close-label" className="close-label">
+                창을 닫으면(X)
+              </span>
+              <span id="w-close-desc" className="ui-switch-desc">
+                {closeToTray
+                  ? '창만 숨기고 알림은 계속 받습니다. 끝내려면 트레이 아이콘의 "종료"를 누르세요.'
+                  : '앱을 끝냅니다. 앱이 꺼져 있는 동안에는 알림이 뜨지 않습니다(다음에 켤 때 지난 알림으로 보여 줍니다).'}
+              </span>
+            </span>
+            <span className="radios">
+              <label>
+                <input
+                  type="radio"
+                  name="close-action"
+                  checked={closeToTray}
+                  disabled={!data}
+                  onChange={() => change(true)}
+                />
+                트레이로 숨김
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="close-action"
+                  checked={!closeToTray}
+                  disabled={!data}
+                  onChange={() => change(false)}
+                />
+                앱 종료
+              </label>
+            </span>
+          </div>
+        </div>
+      )}
+      <div aria-live="polite">
+        <ResultNotice result={notice} />
+      </div>
+    </section>
+  );
+}
+
 /** 앱 정보 */
 function AppInfoBlock() {
   const { data, error, showSkeleton, reload } = useLoadedData(() => window.api.app.getInfo(), []);
@@ -694,6 +773,7 @@ export default function SettingsPage() {
       </div>
       <ThemeBlock />
       <ReminderBlock />
+      <WindowBlock />
       <ExportBlock lastDir={lastDir} onFolderUsed={onFolderUsed} />
       <section className="block" aria-labelledby="h-restore" ref={restoreRef}>
         <h2 id="h-restore">백업 파일로 되살리기</h2>

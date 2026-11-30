@@ -10,6 +10,7 @@ import {
   powerMonitor,
   session,
   shell,
+  Tray,
 } from 'electron';
 import electronUpdater from 'electron-updater';
 import path from 'node:path';
@@ -36,6 +37,16 @@ import { createReminderScheduler } from './reminders/scheduler.js';
 import { readReminderTestOptions } from './reminders/test-options.js';
 import { IPC, REMINDER_OPEN_EVENT, REMINDER_MISSED_EVENT } from '../shared/constants.js';
 import { createMainWindow } from './window.js';
+import {
+  CLOSE_TO_TRAY_KEY,
+  TRAY_HINT,
+  TRAY_HINT_KEY,
+  closeAction,
+  createTrayController,
+  readFlag,
+} from './tray.js';
+import { dateOf, localDateTimeString } from '../shared/time.js';
+import { ValidationError } from '../shared/ipc-result.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
@@ -73,6 +84,54 @@ const reminderRepo = () => {
   return reminderRepoCache.repo;
 };
 
+// ── 트레이와 창 닫기(v0.2 6단계, 계획 4.5) ──
+/** 앱을 끝내는 중(트레이 "종료", 업데이트 설치, OS 종료). 이때는 창 닫기를 숨기기로 바꾸지 않는다 */
+let quitting = false;
+const settingsRepo = () => (store.db ? createSettingsRepository(store.db) : null);
+const closeToTray = () => readFlag(settingsRepo()?.get(CLOSE_TO_TRAY_KEY) ?? null, true);
+// 트레이 아이콘: 설치본은 resources/icon.ico(extraResources), 개발·검사 실행은 build/icon.ico
+const trayIcon = app.isPackaged
+  ? path.join(process.resourcesPath, 'icon.ico')
+  : path.join(app.getAppPath(), 'build', 'icon.ico');
+const tray = createTrayController({
+  Tray,
+  Menu,
+  icon: trayIcon,
+  onOpen: () => revealWindow(),
+  onQuit: () => app.quit(),
+});
+
+/** 트레이 툴팁·메뉴를 다음 알림으로 고친다 */
+function updateTray() {
+  tray.update({
+    next: scheduler.next(),
+    today: dateOf(localDateTimeString(new Date(Date.now() + clockOffset))),
+    enabled: reminderRepo()?.getSettings().enabled ?? true,
+  });
+}
+
+/**
+ * 창 닫기(X): 트레이로 숨김이면 숨기고, 처음이면 한 번 안내한다(Q4·Q5).
+ * @param {BrowserWindow} win
+ */
+function handleWindowClose(win) {
+  win.on('close', (event) => {
+    const settings = settingsRepo();
+    const decision = closeAction({
+      quitting,
+      closeToTray: closeToTray(),
+      hintShown: readFlag(settings?.get(TRAY_HINT_KEY) ?? null, false),
+    });
+    if (decision.action === 'close') return;
+    event.preventDefault();
+    win.hide();
+    if (decision.hint) {
+      settings?.set(TRAY_HINT_KEY, '1');
+      notifier.notice(TRAY_HINT);
+    }
+  });
+}
+
 /**
  * 창을 보이고 앞으로 가져온다(없으면 만든다). 다 그린 뒤 화면에 이벤트를 보낸다.
  * @param {string} [channel]
@@ -97,6 +156,7 @@ const notifier = createNotifier({
   capture: capturedNotifications,
   onOpen: (payload) => revealWindow(REMINDER_OPEN_EVENT, payload),
   onOpenMissed: (count) => revealWindow(REMINDER_MISSED_EVENT, { count }),
+  onOpenApp: () => revealWindow(),
 });
 const scheduler = createReminderScheduler({
   repo: reminderRepo,
@@ -105,6 +165,7 @@ const scheduler = createReminderScheduler({
   showMissed: (list) =>
     notifier.showMissed(list, { sound: reminderRepo()?.getSettings().sound ?? true }),
   onError: (err) => console.error('알림 스케줄러 오류', err),
+  onArm: () => updateTray(),
 });
 
 /** 저장하면 알림을 다시 계산하는 IPC(일정·회차·설정·되살리기) */
@@ -178,6 +239,7 @@ function openWindow() {
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
   });
   if (!app.isPackaged) attachDevShortcuts(win.webContents, process.platform);
+  handleWindowClose(win);
   return win;
 }
 
@@ -224,7 +286,19 @@ function registerIpcHandlers() {
   // 다음 알림(설정 화면의 "다음 알림" 줄). 스케줄러가 걸어 둔 값을 그대로 준다
   registerHandlers(
     ipcMain,
-    { [IPC.REMINDERS_NEXT]: () => scheduler.next() },
+    {
+      [IPC.REMINDERS_NEXT]: () => scheduler.next(),
+      // 창과 시작 설정(v0.2 6단계): 창 닫기(X) 동작
+      [IPC.WINDOW_GET_PREFS]: () => ({ closeToTray: closeToTray() }),
+      [IPC.WINDOW_SET_PREF]: (key, value) => {
+        if (key === 'closeToTray' && typeof value === 'boolean') {
+          settingsRepo()?.set(CLOSE_TO_TRAY_KEY, value ? '1' : '0');
+        } else {
+          throw new ValidationError({ [String(key)]: '창 설정 값이 올바르지 않습니다.' });
+        }
+        return { closeToTray: closeToTray() };
+      },
+    },
     readTestOptions(process.env, app.isPackaged),
   );
 }
@@ -233,13 +307,13 @@ function registerIpcHandlers() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  // 두 번째 실행은 숨긴 창(트레이)도 보이게 한다. 창이 없으면 만든다
   app.on('second-instance', () => {
-    const [win] = BrowserWindow.getAllWindows();
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-    }
+    if (app.isReady() && store.db) revealWindow();
+  });
+  // 트레이 "종료"·업데이트 설치(quitAndInstall)·OS 종료: 창 닫기를 막지 않는다
+  app.on('before-quit', () => {
+    quitting = true;
   });
 
   // Windows 알림에 앱 이름·아이콘이 나오도록 앱 ID를 정한다(설치본 바로 가기와 같은 ID)
@@ -262,6 +336,8 @@ if (!app.requestSingleInstanceLock()) {
     await backup.runAutoBackup();
     autoTimer = setInterval(() => backup.runAutoBackup(), AUTO_CHECK_MS);
     openWindow();
+    // 트레이는 스케줄러보다 먼저 만든다(스케줄러가 다음 알림을 걸면 툴팁을 고친다)
+    tray.create();
 
     // 알림 스케줄러: 지난 알림을 찾고 다음 알림을 건다. 절전에서 깨거나 잠금을 풀면 다시 계산한다
     scheduler.start();
@@ -276,6 +352,7 @@ if (!app.requestSingleInstanceLock()) {
           scheduler.refresh();
         },
         nextAt: () => scheduler.nextAt(),
+        tray: { state: () => tray.state(), click: (id) => tray.click(id) },
       };
     }
 
@@ -292,6 +369,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => {
     if (autoTimer) clearInterval(autoTimer);
     scheduler.stop();
+    tray.destroy();
     if (store.db?.open) store.db.close();
     store.db = null;
   });

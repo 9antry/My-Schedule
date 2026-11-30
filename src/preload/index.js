@@ -132,6 +132,12 @@ const api = Object.freeze({
     /** 섹션 지우기(안의 프로젝트는 섹션 없음으로) */
     remove: (id) => call(IPC.SECTIONS_REMOVE, id),
   }),
+  appWindow: Object.freeze({
+    /** 창과 시작 설정 { closeToTray } */
+    getPrefs: () => call(IPC.WINDOW_GET_PREFS),
+    /** 창과 시작 설정 하나 바꾸기 */
+    setPref: (key, value) => call(IPC.WINDOW_SET_PREF, key, value),
+  }),
   ui: Object.freeze({
     /** 화면 설정 { sidebarCollapsed, theme: 'system' | 'light' | 'dark' } */
     getPrefs: () => call(IPC.UI_GET_PREFS),

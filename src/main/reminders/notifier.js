@@ -30,11 +30,18 @@ export function openPayload(r) {
  *   Notification: typeof import('electron').Notification,
  *   onOpen: (payload: ReturnType<typeof openPayload>) => void,
  *   onOpenMissed: (count: number) => void,
+ *   onOpenApp?: () => void,
  *   capture?: Array<object> | null,
  * }} deps
  * - capture: 검사 실행에서 알림을 모을 배열(있으면 실제로 띄우지 않는다)
  */
-export function createNotifier({ Notification, onOpen, onOpenMissed, capture = null }) {
+export function createNotifier({
+  Notification,
+  onOpen,
+  onOpenMissed,
+  onOpenApp = () => {},
+  capture = null,
+}) {
   // 띄운 알림을 잡아 둔다(가비지 컬렉션되면 누르기가 사라진다). 누르거나 닫으면 놓는다
   const alive = new Set();
 
@@ -95,6 +102,13 @@ export function createNotifier({ Notification, onOpen, onOpenMissed, capture = n
         { kind: 'missed', count: list.length },
         sound,
       );
+    },
+    /**
+     * 앱 안내(처음 닫을 때 트레이 안내 등). 누르면 앱을 연다. 소리는 내지 않는다
+     * @param {{ title: string, body: string }} content
+     */
+    notice(content) {
+      notify(content, onOpenApp, { kind: 'notice' }, false);
     },
   };
 }

@@ -136,3 +136,20 @@ describe('검사용 실행 옵션', () => {
     ).toBeNull();
   });
 });
+
+describe('앱 안내', () => {
+  it('소리 없이 띄우고, 누르면 앱을 연다', () => {
+    const { N, made } = fakeNotification();
+    let opened = 0;
+    const notifier = createNotifier({
+      Notification: N,
+      onOpen: () => {},
+      onOpenMissed: () => {},
+      onOpenApp: () => (opened += 1),
+    });
+    notifier.notice({ title: '안내', body: '본문' });
+    expect(made[0].options).toEqual({ title: '안내', body: '본문', silent: true });
+    made[0].handlers.click();
+    expect(opened).toBe(1);
+  });
+});

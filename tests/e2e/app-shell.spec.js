@@ -57,6 +57,7 @@ test('화면에는 Node API가 없고 window.api만 열려 있다', async () => 
       'reminders',
       'projects',
       'sections',
+      'appWindow',
       'ui',
       'tags',
       'backup',

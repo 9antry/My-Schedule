@@ -32,6 +32,7 @@ export const DRIFT_LIMIT_MS = 2 * 60 * 1000;
  *   show: (reminder: Reminder) => void,
  *   showMissed: (list: Reminder[]) => void,
  *   onError?: (err: unknown) => void,
+ *   onArm?: () => void,
  * }} SchedulerDeps
  */
 
@@ -48,6 +49,8 @@ export function createReminderScheduler({
   show,
   showMissed,
   onError = () => {},
+  // 다음 알림을 다시 건 뒤 부른다(트레이 툴팁·메뉴 갱신)
+  onArm = () => {},
 }) {
   let timer = null;
   let watch = null;
@@ -113,6 +116,7 @@ export function createReminderScheduler({
       }
     }
     timer = setTimer(tick, delay);
+    onArm();
   };
 
   /** 깨어나 처리하고 다시 건다 */

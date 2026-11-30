@@ -2333,3 +2333,24 @@ input[type='checkbox']:focus-visible {
   font-size: 13px;
   color: var(--ink-2);
 }
+
+/* v0.2 창과 시작: 창 닫기 선택 */
+.close-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.close-choice .radios {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.close-choice .radios label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
