@@ -3,10 +3,10 @@
 import { useId } from 'react';
 
 /**
- * @param {{ label: string, description?: string, checked: boolean, onChange: (checked: boolean) => void, id?: string }} props
+ * @param {{ label: string, description?: string, checked: boolean, onChange: (checked: boolean) => void, id?: string, disabled?: boolean }} props
  * @returns {import('react').JSX.Element}
  */
-export default function Switch({ label, description, checked, onChange, id }) {
+export default function Switch({ label, description, checked, onChange, id, disabled = false }) {
   const uid = useId();
   const switchId = id || `sw${uid.replace(/[^a-zA-Z0-9]/g, '')}`;
   const descId = `${switchId}-desc`;
@@ -27,6 +27,7 @@ export default function Switch({ label, description, checked, onChange, id }) {
         className="ui-switch"
         aria-checked={checked}
         aria-describedby={description ? descId : undefined}
+        disabled={disabled}
         onClick={() => onChange(!checked)}
       />
     </div>

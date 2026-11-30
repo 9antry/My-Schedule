@@ -3,6 +3,7 @@ import { LIMITS, PRIORITY, TASK_SORTS, TASK_STATUS } from './constants.js';
 import { isValidDateString } from './dates.js';
 import { ValidationError } from './ipc-result.js';
 import { ruleError } from './recurrence.js';
+import { REMINDER_MAX_MINUTES, REMINDER_OFF } from './reminders.js';
 import { isValidDateTime } from './time.js';
 
 /** 일정에 넣을 수 있는 칸 */
@@ -22,6 +23,8 @@ export const TASK_FIELDS = Object.freeze([
   'location',
   // 반복(원본 행에만)
   'rrule',
+  // 미리 알림(v0.2): null = 기본값, -1 = 알림 없음, 0 이상 = 기준 시각보다 몇 분 전
+  'reminderMinutes',
 ]);
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -109,6 +112,13 @@ export function normalizeTaskInput(input, { partial = false, fields = TASK_FIELD
     else if (v && v.trim().length > LIMITS.location)
       errors.location = `장소는 ${LIMITS.location}자까지 쓸 수 있습니다.`;
     else out.location = v && v.trim() ? v.trim() : null;
+  }
+  if (has('reminderMinutes')) {
+    const v = input.reminderMinutes;
+    if (v == null) out.reminderMinutes = null;
+    else if (!Number.isInteger(v) || v < REMINDER_OFF || v > REMINDER_MAX_MINUTES)
+      errors.reminderMinutes = '미리 알림 시간이 올바르지 않습니다.';
+    else out.reminderMinutes = v;
   }
   if (has('rrule')) {
     const v = input.rrule;

@@ -1,5 +1,6 @@
 // "메인" 화면: 일정 캘린더(월 보기). 검토 수정 3.
-// 날짜 칸에 예정(그날 마감, 미완료)·종료(그날 완료) 건수를 보이고, 고른 날의 일정을 아래에 나눠 보인다.
+// 날짜 칸에 예정(그날 시작)·마감(그날 마감)·완료(그날 완료) 건수를 보이고, 고른 날의 일정을 아래에 나눠 보인다.
+// v0.2: 완료한 일정도 예정·마감에 남긴다(목록 맨 아래, 체크·취소선). 프로토타입: prototypes/v02-calendar-labels/
 // D15 5단계: 날짜 칸에 시간 일정(반복 회차 포함)을 두 줄까지 보이고 나머지는 "+N"으로 줄인다.
 // 고른 날 목록 맨 위에 그날 시간 일정을 둔다. 프로토타입: prototypes/v01-calendar-events/(승인 5c40546)
 // D15 6단계: 월·주·일 보기를 바꾼다. 주·일 보기는 시간 격자(TimeGrid, 직접 구현)다. 주 시작은 일요일(Q6).
@@ -38,7 +39,7 @@ import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
 
 /**
- * 고른 날의 일정 한 묶음(예정 또는 종료)
+ * 고른 날의 일정 한 묶음(예정·마감·완료)
  * @param {{ title: string, items: any[] | undefined, empty: string, today: string, tagNames: Record<string, string> }} props
  */
 function DayList({ title, items, empty, today, tagNames }) {
@@ -87,6 +88,16 @@ function byDate(list) {
   }
   return map;
 }
+
+/**
+ * 범례: 칩만 보이고, 마우스를 올리거나 포커스하면 설명을 안내 문구로 보인다(사용자 요청).
+ * 프로토타입: prototypes/v02-calendar-labels/
+ */
+const LEGEND = [
+  ['plan', '예정', '그날 시작하는 일정'],
+  ['due', '마감', '그날까지 끝낼 일정'],
+  ['done', '완료', '그날 완료한 일정'],
+];
 
 /** 보기 이름 */
 const MODES = { month: '월', week: '주', day: '일' };
@@ -300,13 +311,21 @@ export default function MainPage() {
           새 일정
         </button>
         {mode === 'month' && (
-          <span className="cal-legend">
-            <span>
-              <span className="cal-chip plan">예정</span> 그날 마감, 아직 끝내지 않은 일정
-            </span>
-            <span>
-              <span className="cal-chip done">종료</span> 그날 완료한 일정
-            </span>
+          <span className="cal-legend" role="group" aria-label="표시 뜻">
+            {LEGEND.map(([kind, word, tip]) => (
+              <span
+                key={kind}
+                className="cal-legend-item"
+                // 마우스가 없는 사용자도 Tab으로 설명을 볼 수 있게 포커스를 받는다
+                tabIndex={0}
+                aria-describedby={`cal-legend-${kind}`}
+              >
+                <span className={`cal-chip ${kind}`}>{word}</span>
+                <span className="cal-legend-tip" role="tooltip" id={`cal-legend-${kind}`}>
+                  {tip}
+                </span>
+              </span>
+            ))}
           </span>
         )}
       </div>
@@ -359,14 +378,14 @@ export default function MainPage() {
               busy={cal.showSkeleton || occ.showSkeleton}
               cellProps={(date) => ({ 'aria-selected': date === selected })}
               renderDay={(date, { outside, isToday, weekday }) => {
-                const c = cal.data?.[date] || { planned: 0, done: 0 };
+                const c = cal.data?.[date] || { planned: 0, due: 0, done: 0 };
                 const evs = eventsByDate.get(date) || [];
                 return (
                   <button
                     type="button"
                     className={`cal-day${outside ? ' out' : ''}${isToday ? ' today' : ''}${weekday === 0 ? ' sun' : ''}`}
                     aria-pressed={date === selected}
-                    aria-label={`${formatLongDate(date)}${isToday ? '(오늘)' : ''}, 시간 일정 ${evs.length}건, 예정 ${c.planned}건, 종료 ${c.done}건`}
+                    aria-label={`${formatLongDate(date)}${isToday ? '(오늘)' : ''}, 시간 일정 ${evs.length}건, 예정 ${c.planned}건, 마감 ${c.due}건, 완료 ${c.done}건`}
                     data-date={date}
                     onClick={() => pick(date)}
                   >
@@ -406,9 +425,15 @@ export default function MainPage() {
                             {c.planned}
                           </span>
                         )}
+                        {c.due > 0 && (
+                          <span className="cal-chip due">
+                            <span className="cal-chip-word">마감 </span>
+                            {c.due}
+                          </span>
+                        )}
                         {c.done > 0 && (
                           <span className="cal-chip done">
-                            <span className="cal-chip-word">종료 </span>
+                            <span className="cal-chip-word">완료 </span>
                             {c.done}
                           </span>
                         )}
@@ -455,12 +480,19 @@ export default function MainPage() {
                 <DayList
                   title="예정 일정"
                   items={day.data?.planned}
+                  empty="이날 시작하는 일정이 없습니다."
+                  today={today}
+                  tagNames={tagNames}
+                />
+                <DayList
+                  title="마감 일정"
+                  items={day.data?.due}
                   empty="이날 마감인 일정이 없습니다."
                   today={today}
                   tagNames={tagNames}
                 />
                 <DayList
-                  title="종료 일정"
+                  title="완료 일정"
                   items={day.data?.done}
                   empty="이날 완료한 일정이 없습니다."
                   today={today}

@@ -207,3 +207,19 @@ describe('scopePatch', () => {
     expect(allDay).toMatchObject({ startAt: '2026-11-26', endAt: '2026-11-27' });
   });
 });
+
+describe('미리 알림(v0.2)', () => {
+  it('기본값은 null, 고른 값은 분으로 저장한다', () => {
+    expect(draftToInput(timed()).reminderMinutes).toBeNull();
+    expect(draftToInput(timed({ reminder: '30' })).reminderMinutes).toBe(30);
+    expect(draftToInput(timed({ reminder: '-1' })).reminderMinutes).toBe(-1);
+  });
+
+  it('저장된 값을 입력칸으로', () => {
+    const base = { title: 'a', status: 'todo', priority: 2, dueDate: '2026-12-04', tagIds: [] };
+    expect(toDraft(base).reminder).toBe('default');
+    expect(toDraft({ ...base, reminderMinutes: null }).reminder).toBe('default');
+    expect(toDraft({ ...base, reminderMinutes: 1440 }).reminder).toBe('1440');
+    expect(toDraft({ ...base, reminderMinutes: 0 }).reminder).toBe('0');
+  });
+});
