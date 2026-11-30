@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 공용 화면 부품 2단계(Toast·Popover·사이드바 키보드 순서) 프로토타입</title>
+<style>
+  /* 공용 화면 부품 2단계. 새 패키지 없음.
+     - Toast: 여러 개가 아래 가운데에 쌓인다(최대 3개, 넘치면 오래된 것부터 닫힘). 마우스가 올라가 있거나 포커스가 있으면 시간이 멈춘다.
+       실패 알림은 role=alert 영역(왼쪽 도장색 줄), 나머지는 role=status 영역. 되돌리기 같은 동작 버튼과 닫기(X) 버튼.
+     - Popover: popover(top layer) + CSS anchor. 바깥 클릭·Escape로 닫고 연 버튼으로 포커스를 돌려준다(날짜 고르기가 첫 사용자).
+     - 사이드바 프로젝트: 마우스 끌기는 그대로. 프로젝트에 포커스하면 아래에 "Alt+↑·↓로 순서 바꾸기" 안내가 보이고,
+       Alt+↑·↓로 한 칸씩 옮긴다. 섹션 끝에서 더 가면 이웃 섹션(또는 섹션 없음)으로 넘어간다. 옮긴 결과는 aria-live로 알린다.
+     - Select·Checkbox는 1단계 모양 그대로 감싸기만 한다(모양 변화 없음, 여기서는 생략).
+     같은 화면을 라이트(왼쪽)·다크(오른쪽)로 나란히 보인다. */
+  .theme-light {
+    color-scheme: light;
+    --paper: #ffffff; --sheet: #ffffff; --side: #f7f8fa; --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e; --rule: #e0e4e9;
+    --action: #2f5fd0; --action-soft: #e8eefb; --on-action: #ffffff; --stamp: #b3342c;
+    --hover-bg: #f1f4f8; --pressed-bg: #e3e8ef; --primary-bg: #2f5fd0; --picker-bg: #ffffff;
+    --toast-bg: #1d2733; --toast-ink: #ffffff; --toast-action: #a9c1ff; --toast-danger: #ff9b93;
+    --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+  }
+  .theme-dark {
+    color-scheme: dark;
+    --paper: #17191c; --sheet: #1e2125; --side: #1b1e22; --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3; --rule: #30353c;
+    --action: #7ea4f6; --action-soft: #233150; --on-action: #ffffff; --stamp: #ec7a72;
+    --hover-bg: #2f343c; --pressed-bg: #2b3038; --primary-bg: #3a68cc; --picker-bg: #24282d;
+    --toast-bg: #e6e9ed; --toast-ink: #17191c; --toast-action: #2f5fd0; --toast-danger: #b3342c;
+    --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; background: #8a919a; }
+  .review-bar { padding: 8px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  #root { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  .frame { position: relative; display: grid; grid-template-columns: 220px 1fr; font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+    border-radius: 14px; min-height: 640px; overflow: hidden; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  svg { display: block; }
+  .side { padding: 16px 8px; background: var(--side); border-right: 1px solid var(--rule); }
+  .main { position: relative; padding: 24px; }
+  .main h4 { margin: 0 0 8px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+  .nav-group { display: grid; gap: 2px; }
+  .nav-group h2 { margin: 0; padding: 0 12px; height: 28px; display: flex; align-items: center; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+  .section-head { display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 12px; font-size: 13px; color: var(--ink-2); font-weight: 500; }
+  .section-body { padding-left: 12px; display: grid; gap: 2px; }
+  .nav-hint { margin: 4px 0 0; padding: 0 12px; font-size: 12px; color: var(--ink-3); }
+  .nav-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); text-align: left; cursor: pointer; }
+  .nav-item:hover { background: var(--hover-bg); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 4px; }
+  .ghost { min-height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); cursor: pointer; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ══ 이번 변경(ui/ui.css·styles.css로 간다) ══ */
+  /* 사이드바: 프로젝트에 키보드 포커스가 있을 때만 안내가 보인다. 방금 키보드로 옮긴 줄은 옅은 파랑 */
+  .kb-hint { display: none; margin: 4px 0 0; padding: 0 12px; font-size: 12px; color: var(--ink-3); }
+  .nav-group:has(.project-item:focus-visible) .kb-hint { display: block; }
+  .project-item.kb-moved { background: var(--action-soft); color: var(--ink); }
+
+  /* 알림 */
+  .ui-toasts { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: min(560px, calc(100% - 32px)); }
+  .ui-toast-region { display: contents; }
+  .ui-toast { display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 4px 4px 4px 16px; border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); box-shadow: var(--shadow); }
+  .ui-toast.error { padding-left: 13px; border-left: 3px solid var(--toast-danger); }
+  .ui-toast-action { white-space: nowrap; border: 0; background: none; color: var(--toast-action); font-weight: 500; cursor: pointer; }
+  .ui-toast-action:hover { text-decoration: underline; }
+  .ui-toast-close { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--toast-ink); opacity: 0.7; cursor: pointer; }
+  .ui-toast-close:hover { opacity: 1; background: rgba(127, 127, 127, 0.2); }
+
+  /* 팝업 틀 */
+  .ui-popover { inset: auto; margin: 4px 0; padding: 12px; border: 1px solid var(--rule); border-radius: 12px; background: var(--picker-bg); color: var(--ink); box-shadow: var(--shadow);
+    position-area: block-end span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+</style>
+</head>
+<body>
+<div class="review-bar">공용 화면 부품 2단계 프로토타입 · 왼쪽 라이트, 오른쪽 다크 · 프로젝트에 Tab으로 가서 Alt+↑·↓, "팝업 열기", 알림 위에 마우스를 올려 시간 멈춤을 해 본다</div>
+<div id="root"></div>
+<script>
+  const X = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+  // 사이드바 데이터: 섹션 → 프로젝트, 마지막은 섹션 없음
+  const state = {
+    sections: [{ id: 's1', name: '총무' }],
+    projects: [
+      { id: 'p1', name: '신입 교육', sectionId: 's1', color: '#2f5fd0' },
+      { id: 'p2', name: '사무실 이전', sectionId: 's1', color: '#2b6b4f' },
+      { id: 'p3', name: '주간 보고', sectionId: null, color: '#b3342c' },
+      { id: 'p4', name: '예산 정리', sectionId: null, color: '#8a5a00' },
+    ],
+  };
+  /** 키보드로 한 칸 옮길 곳(정식 코드의 순수 함수와 같은 규칙) */
+  function moveTarget(id, dir) {
+    const containers = [...state.sections.map((s) => ({ sectionId: s.id, name: s.name })), { sectionId: null, name: '섹션 없음' }]
+      .map((c) => ({ ...c, items: state.projects.filter((p) => (p.sectionId ?? null) === c.sectionId) }));
+    const ci = containers.findIndex((c) => c.items.some((p) => p.id === id));
+    const list = containers[ci].items; const i = list.findIndex((p) => p.id === id);
+    if (dir < 0) {
+      if (i > 0) return { ...containers[ci], beforeId: list[i - 1].id, index: i - 1 };
+      if (ci > 0) { const c = containers[ci - 1]; return { ...c, beforeId: null, index: c.items.length }; }
+    } else {
+      if (i < list.length - 1) return { ...containers[ci], beforeId: list[i + 2]?.id ?? null, index: i + 1 };
+      if (ci < containers.length - 1) { const c = containers[ci + 1]; return { ...c, beforeId: c.items[0]?.id ?? null, index: 0 }; }
+    }
+    return null;
+  }
+  function applyMove(id, t) {
+    const p = state.projects.find((x) => x.id === id);
+    state.projects = state.projects.filter((x) => x.id !== id);
+    p.sectionId = t.sectionId;
+    const at = t.beforeId ? state.projects.findIndex((x) => x.id === t.beforeId) : (() => {
+      const same = state.projects.map((x, k) => ((x.sectionId ?? null) === t.sectionId ? k : -1)).filter((k) => k >= 0);
+      return same.length ? same[same.length - 1] + 1 : state.projects.length;
+    })();
+    state.projects.splice(at, 0, p);
+    return p;
+  }
+  function renderSide(side, frameId, movedId) {
+    const item = (p) => `<button type="button" class="nav-item project-item${p.id === movedId ? ' kb-moved' : ''}" data-id="${p.id}" aria-describedby="${frameId}-hint"><span class="dot" style="background:${p.color}"></span>${p.name}</button>`;
+    side.innerHTML = `<div class="nav-group"><h2>프로젝트</h2>
+      ${state.sections.map((s) => `<div class="section-head">${s.name}</div><div class="section-body">${state.projects.filter((p) => p.sectionId === s.id).map(item).join('')}</div>`).join('')}
+      <p class="nav-hint">섹션 없음</p>${state.projects.filter((p) => !p.sectionId).map(item).join('')}
+      <p class="kb-hint" id="${frameId}-hint">Alt+↑·↓로 순서 바꾸기</p>
+      <div class="visually-hidden" aria-live="polite" data-live></div></div>`;
+  }
+
+  // 알림: 최대 3개, 마우스·포커스가 있으면 멈춤
+  const MAX = 3;
+  function toaster(frame) {
+    const wrap = frame.querySelector('.ui-toasts');
+    const regions = { status: wrap.querySelector('[role=status]'), alert: wrap.querySelector('[role=alert]') };
+    let paused = false;
+    const items = [];
+    const remove = (t) => { clearTimeout(t.timer); t.el.remove(); items.splice(items.indexOf(t), 1); };
+    const arm = (t) => { t.started = Date.now(); t.timer = setTimeout(() => remove(t), t.left); };
+    wrap.addEventListener('mouseenter', () => { paused = true; items.forEach((t) => { clearTimeout(t.timer); t.left -= Date.now() - t.started; }); });
+    wrap.addEventListener('mouseleave', () => { paused = false; items.forEach(arm); });
+    return (message, { kind = 'info', action } = {}) => {
+      const el = document.createElement('div');
+      el.className = `ui-toast${kind === 'error' ? ' error' : ''}`;
+      el.innerHTML = `<span>${message}</span>${action ? `<button type="button" class="ui-toast-action">${action}</button>` : ''}<button type="button" class="ui-toast-close" aria-label="알림 숨기기">${X}</button>`;
+      const t = { el, left: 5000 };
+      el.querySelector('.ui-toast-close').onclick = () => remove(t);
+      regions[kind === 'error' ? 'alert' : 'status'].append(el);
+      items.push(t);
+      if (items.length > MAX) remove(items[0]);
+      if (!paused) arm(t);
+    };
+  }
+
+  for (const theme of ['theme-light', 'theme-dark']) {
+    const f = document.createElement('section');
+    f.className = `frame ${theme}`;
+    f.innerHTML = `<aside class="side"></aside><div class="main">
+      <h4>Popover(날짜 고르기의 팝업 틀)</h4>
+      <button type="button" class="ghost" data-pop-open>팝업 열기</button>
+      <h4 style="margin-top:24px">알림 쌓기</h4>
+      <button type="button" class="ghost" data-more>알림 더하기</button>
+      <div class="ui-toasts"><div class="ui-toast-region" role="alert"></div><div class="ui-toast-region" role="status"></div></div></div>`;
+    document.getElementById('root').append(f);
+    const side = f.querySelector('.side');
+    renderSide(side, theme);
+    side.addEventListener('keydown', (e) => {
+      const btn = e.target.closest('.project-item');
+      if (!btn || !e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      const t = moveTarget(btn.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
+      if (!t) return;
+      const p = applyMove(btn.dataset.id, t);
+      for (const fr of document.querySelectorAll('.frame')) renderSide(fr.querySelector('.side'), fr.classList[1], p.id);
+      const again = side.querySelector(`[data-id="${p.id}"]`);
+      again.focus();
+      side.querySelector('[data-live]').textContent = `"${p.name}"을(를) ${t.name}의 ${t.index + 1}번째로 옮겼습니다.`;
+    });
+
+    // 팝업
+    const opener = f.querySelector('[data-pop-open]');
+    const anchor = `--pop-${theme}`;
+    opener.style.anchorName = anchor;
+    const pop = document.createElement('div');
+    pop.popover = 'manual'; pop.className = `ui-popover ${theme}`; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', '예시 팝업');
+    pop.style.positionAnchor = anchor;
+    pop.innerHTML = '<p style="margin:0 0 8px">팝업 안 내용(날짜 고르기 달력이 여기 들어간다)</p><button type="button" class="ghost">안쪽 버튼</button>';
+    document.body.append(pop);
+    const close = () => { pop.hidePopover(); opener.focus(); };
+    opener.onclick = () => { if (pop.matches(':popover-open')) close(); else { pop.showPopover(); pop.querySelector('button').focus(); } };
+    pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+    document.addEventListener('pointerdown', (e) => { if (pop.matches(':popover-open') && !pop.contains(e.target) && e.target !== opener) pop.hidePopover(); });
+
+    const notify = toaster(f);
+    let n = 0;
+    f.querySelector('[data-more]').onclick = () => notify(`업무 ${++n}건을 저장했습니다.`);
+    notify('"주간 회의 자료 정리"을(를) 휴지통으로 옮겼습니다.', { action: '되돌리기' });
+    notify('업무를 만들었습니다.');
+    notify('프로젝트를 옮기지 못했습니다. 연결이 끊겼습니다.', { kind: 'error' });
+    f.querySelector('.ui-toasts').dispatchEvent(new MouseEvent('mouseenter'));
+  }
+</script>
+</body>
+</html>

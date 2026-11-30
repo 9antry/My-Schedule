@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 설정의 업데이트 확인 프로토타입</title>
+<style>
+  /* 설정 > 앱 정보의 "업데이트 확인"(P10). 누를 때만 확인한다.
+     - 버튼 옆에 결과 한 줄: 최신이면 "최신 버전입니다(v0.1.0).", 개발 실행이면 "설치된 앱에서만 확인할 수 있습니다."
+     - 새 버전이 있으면 확인 창: "최신버전이 아닙니다. 업데이트를 진행하시겠습니까?" + 현재·새 버전, 아니요(기본 포커스)/예
+     - 예: 같은 창이 받기 진행률로 바뀐다(막대 + 퍼센트, 취소). 다 받으면 "설치를 위해 앱을 다시 시작합니다…"
+     - Mac: 앱 안 설치 대신 "새 버전이 있습니다" + 릴리스 페이지 열기
+     - 실패·네트워크 없음: 공용 알림의 실패 알림(왼쪽 도장색 줄)
+     확인 창은 공용 Dialog 모양(위험 동작이 아니라 위 도장색 줄 없음). 칸마다 상태 하나씩 펼쳐 보인다. */
+  .theme-light {
+    color-scheme: light;
+    --paper: #ffffff; --sheet: #ffffff; --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e; --rule: #e0e4e9;
+    --action: #2f5fd0; --action-soft: #eaf0fc; --on-action: #ffffff; --stamp: #b3342c; --done: #2b6b4f; --done-soft: #e6f2ec;
+    --primary-bg: #2f5fd0; --hover-bg: #f1f4f8; --backdrop: rgba(29, 39, 51, 0.32); --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+    --toast-bg: #1d2733; --toast-ink: #ffffff; --toast-danger: #ff9b93;
+  }
+  .theme-dark {
+    color-scheme: dark;
+    --paper: #17191c; --sheet: #1e2125; --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3; --rule: #30353c;
+    --action: #7ea4f6; --action-soft: #1f2a40; --on-action: #ffffff; --stamp: #ec7a72; --done: #6dc19a; --done-soft: #1b3128;
+    --primary-bg: #3a68cc; --hover-bg: #2f343c; --backdrop: rgba(0, 0, 0, 0.5); --shadow: none;
+    --toast-bg: #e6e9ed; --toast-ink: #17191c; --toast-danger: #b3342c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; background: #8a919a; }
+  .review-bar { padding: 8px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  #root { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  .frame { font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper); border-radius: 14px; padding: 24px; display: grid; gap: 16px; }
+  .frame > h2 { margin: 0; font-size: 16px; font-weight: 500; }
+  .cap { margin: 0 0 4px; font-size: 12px; color: var(--ink-3); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .ghost, .primary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 8px; white-space: nowrap; }
+  .ghost { border: 1px solid var(--rule); background: var(--sheet); }
+  .primary { padding: 0 16px; border: 0; background: var(--primary-bg); color: var(--on-action); font-weight: 500; }
+  .info-list { display: grid; grid-template-columns: 120px 1fr; gap: 8px 16px; margin: 0 0 12px; }
+  .info-list dt { color: var(--ink-2); } .info-list dd { margin: 0; }
+  .update-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .update-note { font-size: 13px; color: var(--ink-2); }
+  .update-note.ok { color: var(--done); }
+  .ui-dialog { width: 420px; padding: 24px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); color: var(--ink); box-shadow: var(--shadow); }
+  .ui-dialog h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .ui-dialog p { margin: 0 0 12px; }
+  .ui-dialog dl { display: grid; grid-template-columns: 88px 1fr; gap: 4px 12px; margin: 0 0 16px; font-size: 13px; }
+  .ui-dialog dt { color: var(--ink-2); } .ui-dialog dd { margin: 0; }
+  .ui-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  .backdrop-demo { padding: 16px; border-radius: 12px; background: var(--backdrop); }
+  .ui-toast { display: inline-flex; gap: 12px; align-items: center; min-height: 40px; padding: 4px 16px 4px 13px; border-left: 3px solid var(--toast-danger); border-radius: 8px; background: var(--toast-bg); color: var(--toast-ink); }
+
+  /* ══ 이번 변경(ui/ui.css "진행률 막대") ══ */
+  .ui-progress { display: block; width: 100%; height: 8px; margin: 4px 0 8px; border: 0; border-radius: 4px; overflow: hidden; appearance: none; background: var(--action-soft); }
+  .ui-progress::-webkit-progress-bar { background: var(--action-soft); border-radius: 4px; }
+  .ui-progress::-webkit-progress-value { background: var(--action); border-radius: 4px; transition: width 200ms ease; }
+  .ui-progress-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="review-bar">업데이트 확인 프로토타입 · 왼쪽 라이트, 오른쪽 다크 · 위에서부터: 결과 한 줄(최신·개발 실행) → 새 버전 확인 창 → 받는 중 → Mac 안내 → 실패 알림</div>
+<div id="root"></div>
+<script>
+  const frame = (theme) => `
+  <section class="frame ${theme}">
+    <h2>${theme === 'theme-light' ? '라이트' : '다크'} · 설정 &gt; 앱 정보</h2>
+    <div>
+      <dl class="info-list"><dt>앱 버전</dt><dd>0.1.0</dd><dt>데이터 위치</dt><dd>C:\\Users\\…\\AppData\\Roaming\\My-Schedule</dd></dl>
+      <div class="update-row"><button type="button" class="ghost">업데이트 확인</button><span class="update-note ok">최신 버전입니다(v0.1.0).</span></div>
+      <div class="update-row" style="margin-top:8px"><button type="button" class="ghost" disabled>확인하는 중…</button><span class="update-note">설치된 앱에서만 확인할 수 있습니다.</span></div>
+    </div>
+    <div><p class="cap">새 버전이 있을 때(Windows)</p><div class="backdrop-demo"><div class="ui-dialog" role="dialog">
+      <h3>최신버전이 아닙니다. 업데이트를 진행하시겠습니까?</h3>
+      <dl><dt>지금 버전</dt><dd>v0.1.0</dd><dt>새 버전</dt><dd>v0.1.1</dd></dl>
+      <p>"예"를 누르면 새 버전을 받은 뒤 앱을 닫고 설치해 다시 엽니다. 데이터는 그대로 남습니다.</p>
+      <div class="ui-dialog-buttons"><button type="button" class="ghost">아니요</button><button type="button" class="primary">예</button></div></div></div></div>
+    <div><p class="cap">받는 중</p><div class="backdrop-demo"><div class="ui-dialog" role="dialog">
+      <h3>새 버전(v0.1.1)을 받는 중…</h3>
+      <progress class="ui-progress" max="100" value="42" aria-label="받은 양">42%</progress>
+      <div class="ui-progress-label"><span>42%</span><span>36.8MB / 110.2MB</span></div>
+      <div class="ui-dialog-buttons" style="margin-top:12px"><button type="button" class="ghost">취소</button></div></div></div></div>
+    <div><p class="cap">Mac(앱 안 설치 없음)</p><div class="backdrop-demo"><div class="ui-dialog" role="dialog">
+      <h3>새 버전이 있습니다(v0.1.1)</h3>
+      <p>이 컴퓨터에서는 앱 안에서 설치할 수 없습니다. 릴리스 페이지에서 새 설치 파일을 받아 주세요.</p>
+      <div class="ui-dialog-buttons"><button type="button" class="ghost">닫기</button><button type="button" class="primary">릴리스 페이지 열기</button></div></div></div></div>
+    <div><p class="cap">실패·네트워크 없음(공용 알림의 실패 알림)</p>
+      <div class="ui-toast">인터넷에 연결되어 있지 않아 업데이트를 확인하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.</div></div>
+  </section>`;
+  document.getElementById('root').innerHTML = frame('theme-light') + frame('theme-dark');
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 검토 수정 1-2 — 반응형 배치 프로토타입</title>
+<style>
+  /* 검토 수정 1-2: 창 너비에 따라 배치를 바꾼다. 최소 창 640 × 480.
+     1100 이상: 사이드바 + 본문 + 상세 패널 나란히 / 900~1099: 상세 패널을 본문 위에 겹침
+     900 미만: 사이드바 자동 접힘(펴면 본문 위에 겹침), 목록 줄의 태그·우선순위 숨김, 캘린더 칸은 숫자만 */
+  :root {
+    --paper: #f6f7f5; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb; --stamp: #c3352b; --done: #2e7d5b;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  /* 바깥(검수 막대 + 틀) */
+  .review-bar { display: flex; gap: 10px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; flex-wrap: wrap; }
+  .review-bar button { background: #3a4556; color: #fff; border: 0; padding: 2px 10px; border-radius: 3px; }
+  .review-bar button[aria-pressed='true'] { background: #5b7bd6; }
+  .stage { padding: 12px; overflow: auto; }
+  iframe { display: block; border: 1px solid #8a94a3; background: var(--paper); height: 560px; transition: width .2s; }
+  /* 안쪽(앱 화면) */
+  .app { height: 100vh; display: grid; grid-template-columns: 216px 1fr; position: relative; }
+  .sidebar { border-right: 1px solid var(--rule); padding: 14px 8px; background: var(--paper); overflow: hidden; }
+  .brand-row { display: flex; justify-content: space-between; align-items: center; padding: 0 2px 10px 8px; }
+  .brand { font-weight: 700; white-space: nowrap; }
+  .icon-button { border: 0; background: none; color: var(--muted); width: 26px; height: 26px; border-radius: 4px; }
+  .nav-item { display: flex; gap: 8px; align-items: center; width: 100%; border: 0; background: none; padding: 5px 8px; border-radius: 4px; color: var(--muted); white-space: nowrap; text-align: left; }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .mark { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--rule); background: var(--sheet); display: grid; place-items: center; font-size: 11px; color: var(--ink); flex: none; }
+  .collapsed .app { grid-template-columns: 52px 1fr; }
+  .collapsed .brand, .collapsed .label { display: none; }
+  .collapsed .nav-item { justify-content: center; padding: 6px 0; }
+  .overlay-open .sidebar { position: absolute; z-index: 5; top: 0; bottom: 0; left: 0; width: 216px; box-shadow: 4px 0 18px rgba(30,42,58,.18); }
+  .overlay-open .brand, .overlay-open .label { display: inline; }
+  .overlay-open .nav-item { justify-content: flex-start; padding: 5px 8px; }
+  .main { display: grid; grid-template-columns: 1fr 360px; min-width: 0; position: relative; }
+  .main.no-detail { grid-template-columns: 1fr; }
+  .content { padding: 24px 32px; overflow: auto; min-width: 0; }
+  .page-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  h1 { font-size: 22px; margin: 0; }
+  .primary { background: var(--action); color: #fff; border: 0; border-radius: 4px; padding: 6px 12px; font-weight: 600; }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .toolbar input, .toolbar select { border: 1px solid var(--rule); border-radius: 4px; padding: 4px 6px; background: var(--sheet); }
+  .toolbar input { flex: 1 1 160px; min-width: 0; }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 140px) auto auto; gap: 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--rule); }
+  .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; color: var(--muted); border: 1px solid var(--rule); border-radius: 10px; padding: 0 6px; margin-left: 6px; }
+  .proj { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .meta, .prio { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .detail { border-left: 1px solid var(--rule); background: var(--sheet); padding: 20px; overflow: auto; }
+  .detail h2 { font-size: 15px; margin: 0 0 12px; }
+  .detail label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .detail input { display: block; width: 100%; margin-top: 2px; padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--ink); border-left: 1px solid var(--rule); margin-top: 18px; }
+  .cal div { min-height: 56px; border-right: 1px solid var(--rule); border-bottom: 1px solid var(--rule); background: var(--sheet); padding: 3px 5px; font-size: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .chip { font-size: 11px; border-radius: 9px; padding: 0 6px; background: var(--action-soft); color: var(--action); white-space: nowrap; align-self: flex-start; }
+  .chip.done { background: #e7f3ed; color: var(--done); }
+  .note { color: var(--muted); font-size: 12px; margin: 14px 0 0; }
+
+  @media (max-width: 1099px) {
+    .main { grid-template-columns: 1fr; }
+    .detail { position: absolute; z-index: 4; top: 0; right: 0; bottom: 0; width: min(360px, 90%); box-shadow: -4px 0 18px rgba(30,42,58,.18); }
+  }
+  @media (max-width: 899px) {
+    .content { padding: 18px 16px; }
+    .row { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 96px) auto; }
+    .row .prio, .row .tag { display: none; }
+    .chip .word { display: none; }
+  }
+  @media (max-width: 699px) {
+    .row { grid-template-columns: 22px minmax(0, 1fr) auto; }
+    .row .proj { display: none; }
+  }
+</style>
+</head>
+<body>
+<script>
+'use strict';
+const inner = new URLSearchParams(location.search).has('frame');
+if (!inner) {
+  document.body.innerHTML = `<div class="review-bar"><strong>검수용</strong> 창 너비:
+    ${[1280, 1000, 820, 640].map((w) => `<button data-w="${w}" aria-pressed="${w === 1280}">${w}px</button>`).join('')}
+    <span>실제 앱은 창 크기를 끌어서 바꾸면 같은 규칙으로 바뀝니다. 최소 창 크기는 640 × 480입니다.</span></div>
+    <div class="stage"><iframe title="앱 화면" src="?frame=1" style="width:1280px"></iframe></div>`;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-w]');
+    if (!b) return;
+    document.querySelector('iframe').style.width = `${b.dataset.w}px`;
+    document.querySelectorAll('[data-w]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  });
+} else {
+  document.body.innerHTML = `<div class="app">
+    <nav class="sidebar" aria-label="메뉴"><div class="brand-row"><span class="brand">My-Schedule</span><button class="icon-button" id="toggle" aria-label="메뉴 접기">«</button></div>
+      ${['메인', '오늘', '전체 업무', '휴지통', '설정'].map((n, i) => `<button class="nav-item" ${i === 2 ? 'aria-current="page"' : ''} aria-label="${n}"><span class="mark">${n[0]}</span><span class="label">${n}</span></button>`).join('')}</nav>
+    <div class="main" id="main"><main class="content">
+      <div class="page-head"><h1>전체 업무</h1><button class="primary" id="new">새 업무</button></div>
+      <div class="toolbar"><input type="search" placeholder="제목으로 찾기" aria-label="제목으로 찾기" /><select aria-label="상태"><option>모든 상태</option></select><select aria-label="정렬"><option>마감일 빠른 순</option></select></div>
+      <ul class="rows">${[
+        ['부서 예산 집행 내역 정리', '연말 결산', '높음', '2일 지남', '긴급'],
+        ['거래처 계약서 검토', '', '보통', '오늘 마감', ''],
+        ['교육 자료 초안 만들기', '신입 교육 준비', '보통', '12월 2일 마감', '교육'],
+        ['월간 보고서 제출', '연말 결산', '낮음', '12월 1일 마감', ''],
+      ].map(([t, p, pr, d, tag]) => `<li class="row"><input type="checkbox" aria-label="${t} 완료로 표시" /><span class="title">${t}${tag ? `<span class="tag">#${tag}</span>` : ''}</span><span class="proj">${p}</span><span class="prio">${pr}</span><span class="meta">${d}</span></li>`).join('')}</ul>
+      <div class="cal" aria-label="캘린더 일부">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<div>${d}${d === 2 ? '<span class="chip"><span class="word">예정 </span>2</span><span class="chip done"><span class="word">종료 </span>1</span>' : ''}</div>`).join('')}</div>
+      <p class="note">아래 캘린더 줄은 메인 화면의 칸 모양만 보입니다.</p>
+    </main>
+    <aside class="detail" id="detail" aria-label="업무 상세"><h2>업무 상세 <button class="icon-button" id="close" aria-label="닫기" style="float:right">×</button></h2>
+      <label>제목<input value="거래처 계약서 검토" /></label><label>마감일<input value="2026-11-28" /></label></aside></div>
+  </div>`;
+  let userCollapsed = false;
+  let overlayOpen = false;
+  const narrow = matchMedia('(max-width: 899px)');
+  const apply = () => {
+    const collapsed = narrow.matches ? !overlayOpen : userCollapsed;
+    document.body.classList.toggle('collapsed', collapsed || (narrow.matches && overlayOpen));
+    document.body.classList.toggle('overlay-open', narrow.matches && overlayOpen);
+    const t = document.getElementById('toggle');
+    t.textContent = collapsed ? '»' : '«';
+    t.setAttribute('aria-label', collapsed ? '메뉴 펴기' : '메뉴 접기');
+  };
+  narrow.addEventListener('change', () => { overlayOpen = false; apply(); });
+  document.getElementById('toggle').onclick = () => { if (narrow.matches) overlayOpen = !overlayOpen; else userCollapsed = !userCollapsed; apply(); };
+  document.getElementById('close').onclick = () => { document.getElementById('detail').hidden = true; document.getElementById('main').classList.add('no-detail'); };
+  document.getElementById('new').onclick = () => { document.getElementById('detail').hidden = false; document.getElementById('main').classList.remove('no-detail'); };
+  apply();
+}
+</script>
+</body>
+</html>

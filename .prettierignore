@@ -1,0 +1,15 @@
+# 빌드·검사 산출물
+node_modules/
+out/
+dist/
+test-results/
+playwright-report/
+package-lock.json
+
+# 고치지 않는 외부 패키지, 독립 프로토타입
+vendor/
+prototypes/
+
+# 문서는 사람이 표 형식을 직접 맞추므로 Prettier 검사에서 뺀다
+*.md
+.claude/
