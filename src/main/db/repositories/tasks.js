@@ -591,23 +591,35 @@ export function createTaskRepository(
     },
 
     /**
-     * 캘린더 날짜별 건수(검토 수정 3). 예정 = 그날 마감인 미완료 일정, 종료 = 그날(로컬) 완료한 일정.
-     * 지운 일정은 세지 않는다.
+     * 캘린더 날짜별 건수(검토 수정 3, v0.2 표시 변경 프로토타입 prototypes/v02-calendar-labels/).
+     * - 예정 = 시작일이 그날인 할 일 일정. 마감일도 같은 날이면 예정에서 빼고 마감에만 센다
+     * - 마감 = 마감일이 그날인 일정
+     * - 완료 = 그날(로컬) 완료한 일정
+     * 완료한 일정도 예정·마감에 센다. 지운 일정은 세지 않는다. 시간 일정은 시작일·마감일이 없어 세지 않는다.
      * @param {string} from 'YYYY-MM-DD' (포함)
      * @param {string} to 'YYYY-MM-DD' (포함)
-     * @returns {Record<string, { planned: number, done: number }>}
+     * @returns {Record<string, { planned: number, due: number, done: number }>}
      */
     calendar(from, to) {
       const days = {};
-      const at = (d) => (days[d] ??= { planned: 0, done: 0 });
+      const at = (d) => (days[d] ??= { planned: 0, due: 0, done: 0 });
       const planned = db
         .prepare(
-          `SELECT due_date AS d, count(*) AS n FROM tasks
-           WHERE deleted_at IS NULL AND status <> 'done' AND due_date BETWEEN ? AND ?
-           GROUP BY due_date`,
+          `SELECT start_date AS d, count(*) AS n FROM tasks
+           WHERE deleted_at IS NULL AND start_date BETWEEN ? AND ?
+           AND (due_date IS NULL OR due_date <> start_date)
+           GROUP BY start_date`,
         )
         .all(from, to);
       for (const r of planned) at(r.d).planned = r.n;
+      const due = db
+        .prepare(
+          `SELECT due_date AS d, count(*) AS n FROM tasks
+           WHERE deleted_at IS NULL AND due_date BETWEEN ? AND ?
+           GROUP BY due_date`,
+        )
+        .all(from, to);
+      for (const r of due) at(r.d).due = r.n;
       const done = db
         .prepare(
           `SELECT completed_at FROM tasks
@@ -619,15 +631,20 @@ export function createTaskRepository(
     },
 
     /**
-     * 캘린더에서 고른 날의 예정 일정(우선순위 순)와 종료 일정(완료 시각 순).
+     * 캘린더에서 고른 날의 예정·마감 일정(미완료 먼저 우선순위 순, 완료는 맨 아래)과 완료 일정(완료 시각 순).
+     * 묶음 규칙은 calendar()와 같다.
      * @param {string} date 'YYYY-MM-DD'
      */
     day(date) {
+      const order = `ORDER BY (t.status = 'done') ASC, t.priority ASC, t.created_at ASC`;
       const planned = db
         .prepare(
-          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status <> 'done' AND t.due_date = ?
-           ORDER BY t.priority ASC, t.created_at ASC`,
+          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.start_date = ?
+           AND (t.due_date IS NULL OR t.due_date <> t.start_date) ${order}`,
         )
+        .all(date);
+      const due = db
+        .prepare(`${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.due_date = ? ${order}`)
         .all(date);
       const done = db
         .prepare(
@@ -635,7 +652,11 @@ export function createTaskRepository(
            AND t.completed_at >= ? AND t.completed_at < ? ORDER BY t.completed_at ASC`,
         )
         .all(localDayStartIso(date), localDayStartIso(addDays(date, 1)));
-      return { planned: withTags(planned.map(toTask)), done: withTags(done.map(toTask)) };
+      return {
+        planned: withTags(planned.map(toTask)),
+        due: withTags(due.map(toTask)),
+        done: withTags(done.map(toTask)),
+      };
     },
 
     /** 휴지통 목록(지운 시각 최신순) */

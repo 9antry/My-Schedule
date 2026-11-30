@@ -1159,6 +1159,12 @@ fieldset.field legend {
   color: var(--action);
 }
 
+/* 마감: "오늘 마감" 배지와 같은 색 */
+.cal-chip.due {
+  background: var(--soon-soft);
+  color: var(--soon);
+}
+
 .cal-chip.done {
   background: var(--done-soft);
   color: var(--done);
