@@ -1,5 +1,6 @@
 // 검토 수정 3 화면 검사: "메인" 일정 캘린더. 기본 선택은 오늘, 칸 건수, 날짜를 고르면 예정·마감·완료 일정.
-// v0.2: 예정 = 그날 시작, 마감 = 그날 마감(시작도 같은 날이면 마감에만), 완료 = 그날 완료. 완료한 일정도 예정·마감에 남는다.
+// v0.2: 예정 = 그날 시작한 미완료, 마감 = 그날 마감인 미완료(시작도 같은 날이면 마감에만),
+// 완료 = 마감일에 센 완료 일정. 완료하면 예정·마감에서 빠진다.
 // 캡처는 test-results/calendar/에 남긴다(Git 제외).
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
@@ -44,8 +45,12 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·마감·완�
     await createTask(page, '오늘 마감 보고', { dueDate: today });
     await createTask(page, '오늘 끝낼 정산', { dueDate: today });
     await createTask(page, '하루짜리 점검', { startDate: today, dueDate: today });
-    await page.getByLabel('오늘 끝낼 정산 완료로 표시').check();
-    await expect(page.getByLabel('오늘 끝낼 정산 완료로 표시')).toBeChecked();
+    // 사용자 예: 오늘 시작 ~ 사흘 뒤 마감을 오늘 완료 → 오늘 예정·사흘 뒤 마감에서 빠지고 사흘 뒤 완료
+    await createTask(page, '오늘 시작 조사', { startDate: today, dueDate: later });
+    for (const title of ['오늘 끝낼 정산', '오늘 시작 조사']) {
+      await page.getByLabel(`${title} 완료로 표시`).check();
+      await expect(page.getByLabel(`${title} 완료로 표시`)).toBeChecked();
+    }
 
     await page
       .getByRole('navigation', { name: '메뉴' })
@@ -53,13 +58,13 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·마감·완�
       .click();
     const todayCell = page.locator(`[data-date="${today}"]`);
     await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
-    // 하루짜리(시작=마감)는 마감에만, 끝낸 정산은 마감에도 남는다
+    // 하루짜리(시작=마감)는 마감에만. 끝낸 정산은 마감에서 빠지고 완료로, 끝낸 조사는 오늘 칸에 없다
     await expect(todayCell).toHaveAttribute(
       'aria-label',
-      /\(오늘\), 시간 일정 0건, 예정 1건, 마감 3건, 완료 1건$/,
+      /\(오늘\), 시간 일정 0건, 예정 1건, 마감 2건, 완료 1건$/,
     );
     await expect(todayCell).toContainText('예정 1');
-    await expect(todayCell).toContainText('마감 3');
+    await expect(todayCell).toContainText('마감 2');
     await expect(todayCell).toContainText('완료 1');
     await expect(page.locator('.cal-legend')).toContainText('그날 시작하는 일정');
 
@@ -68,12 +73,10 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·마감·완�
     const done = page.getByRole('region', { name: '완료 일정' });
     await expect(planned.getByRole('listitem')).toHaveCount(1);
     await expect(planned).toContainText('오늘 시작 기획');
-    const dueRows = due.getByRole('listitem');
-    await expect(dueRows).toHaveCount(3);
-    // 끝낸 일정은 맨 아래에 체크·취소선(is-done)으로 남는다
-    await expect(dueRows.nth(2)).toContainText('오늘 끝낼 정산');
-    await expect(dueRows.nth(2)).toHaveClass(/is-done/);
-    await expect(dueRows.nth(2).getByRole('checkbox')).toBeChecked();
+    // 예정·마감에는 미완료만 있다
+    await expect(due.getByRole('listitem')).toHaveCount(2);
+    await expect(due).not.toContainText('오늘 끝낼 정산');
+    await expect(planned).not.toContainText('오늘 시작 조사');
     await expect(done.getByRole('listitem')).toHaveCount(1);
     await expect(done).toContainText('오늘 끝낼 정산');
     // 완료 날짜는 로컬 날짜로 보인다(한국 0~9시에 끝내도 UTC 전날로 보이지 않는다)
@@ -93,9 +96,16 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·마감·완�
       'aria-pressed',
       'true',
     );
+    await expect(due.getByRole('listitem')).toHaveCount(1);
     await expect(due).toContainText('오늘 시작 기획');
     await expect(planned.getByText('이날 시작하는 일정이 없습니다.')).toBeVisible();
-    await expect(done.getByText('이날 완료한 일정이 없습니다.')).toBeVisible();
+    // 오늘 끝낸 조사는 마감일인 사흘 뒤에 완료로 센다
+    await expect(page.locator(`[data-date="${later}"]`).first()).toHaveAttribute(
+      'aria-label',
+      /예정 0건, 마감 1건, 완료 1건$/,
+    );
+    await expect(done.getByRole('listitem')).toHaveCount(1);
+    await expect(done).toContainText('오늘 시작 조사');
 
     // 오늘로 돌아오기
     await page.getByRole('main').getByRole('button', { name: '오늘', exact: true }).click();
@@ -126,10 +136,10 @@ test('범례는 칩만 보이고, 마우스를 올리거나 포커스하면 설�
     const tips = {
       예정: '그날 시작하는 일정',
       마감: '그날까지 끝낼 일정',
-      완료: '그날 완료한 일정',
+      완료: '그날 마감이었던 완료 일정',
     };
     for (const [word, text] of Object.entries(tips)) {
-      const item = items.filter({ hasText: word });
+      const item = items.filter({ has: page.locator('.cal-chip', { hasText: word }) });
       // 화면 읽기 프로그램은 칩 설명을 읽는다
       await expect(item).toHaveAccessibleDescription(text);
       await item.hover();
@@ -169,7 +179,7 @@ test('범례는 칩만 보이고, 마우스를 올리거나 포커스하면 설�
     );
     await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(640);
     await page.getByRole('button', { name: '월 보기', exact: true }).click();
-    await items.filter({ hasText: '완료' }).hover();
+    await items.filter({ has: page.locator('.cal-chip.done') }).hover();
     const tip = page.getByRole('tooltip', { name: tips.완료 });
     await expect(tip).toBeVisible();
     const box = await tip.boundingBox();
