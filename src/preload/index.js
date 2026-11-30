@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 import {
   IPC,
   REMINDER_MISSED_EVENT,
+  REMINDER_CHANGED_EVENT,
   REMINDER_OPEN_EVENT,
   UPDATE_PROGRESS_EVENT,
 } from '../shared/constants.js';
@@ -89,6 +90,8 @@ const api = Object.freeze({
     markSeen: (ids) => call(IPC.REMINDERS_MARK_SEEN, ids),
     /** 다음 알림 { fireAt, title }(없으면 null) */
     next: () => call(IPC.REMINDERS_NEXT),
+    /** 지난 알림 목록(일정 제목·시각·열 회차와 함께) */
+    missed: () => call(IPC.REMINDERS_MISSED),
     /**
      * 알림을 눌렀을 때 { taskId, occurrence }를 받는다. 듣기를 끄는 함수를 돌려준다.
      * @param {(payload: { taskId: string, occurrence: object | null }) => void} callback
@@ -106,6 +109,15 @@ const api = Object.freeze({
       const listener = (_event, payload) => callback(payload);
       ipcRenderer.on(REMINDER_MISSED_EVENT, listener);
       return () => ipcRenderer.removeListener(REMINDER_MISSED_EVENT, listener);
+    },
+    /**
+     * 지난 알림 기록이 늘었을 때 부른다. 듣기를 끄는 함수를 돌려준다.
+     * @param {() => void} callback
+     */
+    onChanged: (callback) => {
+      const listener = () => callback();
+      ipcRenderer.on(REMINDER_CHANGED_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_CHANGED_EVENT, listener);
     },
   }),
   projects: Object.freeze({

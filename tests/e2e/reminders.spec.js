@@ -4,7 +4,7 @@
 // 실제 Windows 알림 모양은 설치본에서 따로 본다(계획 4.8).
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
-import { makeDataDir, openApp } from './helpers.js';
+import { goTo, makeDataDir, openApp } from './helpers.js';
 
 let dataDir;
 test.beforeEach(() => {
@@ -66,7 +66,7 @@ test('정한 시각에 알림이 뜨고 한 번만 뜬다. 누르면 그 회차 
   }
 });
 
-test('앱이 꺼져 있던 동안 지난 알림은 켤 때 하나로 모아 알리고, 누르면 건수를 알린다', async () => {
+test('앱이 꺼져 있던 동안 지난 알림은 켤 때 하나로 모아 알리고, 누르면 지난 알림 목록을 연다', async () => {
   const first = await openApp(dataDir, env('2030-03-04T09:00'));
   await first.page.evaluate(async () => {
     await window.api.tasks.create({ title: '점심 미팅', startAt: '2030-03-04T12:00' });
@@ -84,8 +84,40 @@ test('앱이 꺼져 있던 동안 지난 알림은 켤 때 하나로 모아 알�
       count: 2,
     });
     expect((await page.evaluate(() => window.api.reminders.list('missed'))).length).toBe(2);
+
+    // 다른 화면에 있다가 요약 알림을 누르면 "오늘" 화면의 지난 알림 목록이 열린다(7단계)
+    await goTo(page, /설정/);
     await app.evaluate(() => globalThis.__myScheduleTest.notifications[0].click());
-    await expect(page.getByText('앱이 꺼져 있던 동안 지난 알림이 2건 있습니다.')).toBeVisible();
+    const missed = page.getByRole('region', { name: '지난 알림' });
+    await expect(missed).toContainText('지난 알림 2건');
+    await expect(missed).toContainText('최근 7일');
+    await expect(missed.getByRole('listitem')).toHaveText([
+      /3월 4일 11:50\s*점심 미팅\s*12:00 시작/,
+      /3월 5일 09:00\s*보고서\s*3월 5일 마감/,
+    ]);
+    const todayNav = page.getByRole('navigation', { name: '메뉴' }).getByRole('button', {
+      name: /오늘/,
+    });
+    await expect(todayNav).toContainText('지난 알림 2');
+    fs.mkdirSync('test-results/reminder-ui', { recursive: true });
+    await page.screenshot({ path: 'test-results/reminder-ui/missed.png' });
+
+    // 열기: 상세를 열고 확인함으로 바꾼다(줄은 흐리게 남는다)
+    await missed.getByRole('button', { name: '점심 미팅 열기' }).click();
+    await expect(page.getByRole('form', { name: '일정 상세' }).getByLabel('제목')).toHaveValue(
+      '점심 미팅',
+    );
+    await expect(missed).toContainText('지난 알림 1건');
+    await expect(missed.getByRole('listitem').first()).toContainText('확인함');
+    await expect(todayNav).toContainText('지난 알림 1');
+
+    // 모두 확인
+    await missed.getByRole('button', { name: '모두 확인' }).click();
+    await expect(missed).toContainText('지난 알림 0건');
+    await expect(missed.getByRole('button', { name: '모두 확인' })).toHaveCount(0);
+    await expect(todayNav).not.toContainText('지난 알림');
+    await page.screenshot({ path: 'test-results/reminder-ui/missed-seen.png' });
+    expect(await page.evaluate(() => window.api.reminders.missed())).toEqual([]);
   } finally {
     await app.close();
   }

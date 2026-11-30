@@ -1,11 +1,57 @@
 // 알림 저장소(v0.2 2단계): 보낸 알림 기록(reminder_log), 알림 설정(app_settings의 reminder.*), 스케줄러가 볼 일정.
 // 계획: docs/plans/9antry/2026-11-30-reminders-tray.md 4.2·4.3·4.4
 import { randomUUID } from 'node:crypto';
-import { addDays } from '../../../shared/dates.js';
+import { addDays, diffDays } from '../../../shared/dates.js';
 import { ValidationError } from '../../../shared/ipc-result.js';
 import { REMINDER_DEFAULTS, REMINDER_MAX_MINUTES } from '../../../shared/reminders.js';
-import { dateOf } from '../../../shared/time.js';
+import { addMinutes, dateOf, diffMinutes } from '../../../shared/time.js';
 import { createSettingsRepository } from './settings.js';
+
+/**
+ * 지난 알림 기록 한 줄을 화면에 보일 값으로 바꾼다(7단계).
+ * 반복 일정은 회차(occurrence_key)의 시작·종료를 계산하고, 바꾼 회차가 있으면 그 행의 값을 쓴다.
+ * open: 열기를 누르면 selectTask에 넘길 회차 맥락(반복이 아니면 null)
+ * @param {any} r 조인한 행
+ */
+export function toMissedItem(r) {
+  const recurring = r.kind === 'event' && Boolean(r.rrule);
+  let startAt = r.start_at;
+  let endAt = r.end_at ?? r.start_at;
+  if (recurring) {
+    const key = r.occurrence_key;
+    if (r.o_start) {
+      startAt = r.o_start;
+      endAt = r.o_end ?? r.o_start;
+    } else if (r.all_day) {
+      startAt = key;
+      endAt = addDays(key, diffDays(dateOf(r.end_at ?? r.start_at), dateOf(r.start_at)));
+    } else {
+      startAt = key;
+      endAt = addMinutes(key, diffMinutes(r.end_at ?? r.start_at, r.start_at));
+    }
+  }
+  return {
+    id: r.id,
+    taskId: r.task_id,
+    kind: r.kind,
+    fireAt: r.fire_at,
+    status: r.status,
+    snoozeUntil: r.snooze_until ?? null,
+    title: r.o_title ?? r.title,
+    allDay: Boolean(r.all_day),
+    startAt: r.kind === 'event' ? startAt : null,
+    endAt: r.kind === 'event' ? endAt : null,
+    dueDate: r.kind === 'due' ? r.occurrence_key : null,
+    open: recurring
+      ? {
+          recurrenceId: r.occurrence_key,
+          startAt,
+          endAt,
+          overrideId: r.o_id ?? null,
+        }
+      : null,
+  };
+}
 
 /** 알림 설정 키(app_settings) */
 export const REMINDER_KEYS = Object.freeze({
@@ -166,6 +212,27 @@ export function createReminderRepository(
         )
         .all(status)
         .map(toLog);
+    },
+
+    /**
+     * 지난 알림 목록(7단계): 아직 확인하지 않은 지난 알림을 울릴 시각 순으로, 일정 제목·시각과 함께.
+     * 지운 일정·완료한 할 일의 기록은 뺀다.
+     */
+    missedItems() {
+      return db
+        .prepare(
+          `SELECT l.*, t.title, t.rrule, t.start_at, t.end_at, t.all_day, t.status AS task_status,
+                  o.id AS o_id, o.title AS o_title, o.start_at AS o_start, o.end_at AS o_end
+           FROM reminder_log l
+           JOIN tasks t ON t.id = l.task_id
+           LEFT JOIN tasks o ON o.recurrence_parent_id = l.task_id
+             AND o.recurrence_id = l.occurrence_key AND o.deleted_at IS NULL
+           WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL AND l.status = 'missed'
+             AND NOT (l.kind = 'due' AND t.status = 'done')
+           ORDER BY l.fire_at`,
+        )
+        .all()
+        .map(toMissedItem);
     },
 
     /**

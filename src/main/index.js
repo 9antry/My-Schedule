@@ -35,7 +35,12 @@ import { appMenuTemplate, attachDevShortcuts } from './menu.js';
 import { APP_USER_MODEL_ID, createNotifier } from './reminders/notifier.js';
 import { createReminderScheduler } from './reminders/scheduler.js';
 import { readReminderTestOptions } from './reminders/test-options.js';
-import { IPC, REMINDER_OPEN_EVENT, REMINDER_MISSED_EVENT } from '../shared/constants.js';
+import {
+  IPC,
+  REMINDER_CHANGED_EVENT,
+  REMINDER_OPEN_EVENT,
+  REMINDER_MISSED_EVENT,
+} from '../shared/constants.js';
 import { createMainWindow } from './window.js';
 import {
   CLOSE_TO_TRAY_KEY,
@@ -162,8 +167,11 @@ const scheduler = createReminderScheduler({
   repo: reminderRepo,
   now: () => new Date(Date.now() + clockOffset),
   show: (r) => notifier.show(r, { sound: reminderRepo()?.getSettings().sound ?? true }),
-  showMissed: (list) =>
-    notifier.showMissed(list, { sound: reminderRepo()?.getSettings().sound ?? true }),
+  showMissed: (list) => {
+    notifier.showMissed(list, { sound: reminderRepo()?.getSettings().sound ?? true });
+    // 열린 화면은 지난 알림 목록·건수를 다시 읽는다
+    for (const win of BrowserWindow.getAllWindows()) win.webContents.send(REMINDER_CHANGED_EVENT);
+  },
   onError: (err) => console.error('알림 스케줄러 오류', err),
   onArm: () => updateTray(),
 });

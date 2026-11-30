@@ -113,6 +113,7 @@ export function createHandlers({ store, appInfo, backup, dialogs, onThemeChange 
       return repos().reminders.listByStatus(status);
     },
     [IPC.REMINDERS_MARK_SEEN]: (ids) => repos().reminders.setStatus(ids, 'seen'),
+    [IPC.REMINDERS_MISSED]: () => repos().reminders.missedItems(),
     [IPC.PROJECTS_LIST]: () => projects().list(),
     [IPC.PROJECTS_CREATE]: (input) => projects().create(input),
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),

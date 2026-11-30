@@ -28,6 +28,7 @@ export const IPC = Object.freeze({
   REMINDERS_LIST: 'reminders:list',
   REMINDERS_MARK_SEEN: 'reminders:markSeen',
   REMINDERS_NEXT: 'reminders:next',
+  REMINDERS_MISSED: 'reminders:missed',
   WINDOW_GET_PREFS: 'window:getPrefs',
   WINDOW_SET_PREF: 'window:setPref',
   PROJECTS_LIST: 'projects:list',
@@ -114,6 +115,8 @@ export const UPDATE_PROGRESS_EVENT = 'update:progress';
 export const REMINDER_OPEN_EVENT = 'reminder:open';
 /** 메인 → 화면: 지난 알림 요약을 눌렀다 { count } */
 export const REMINDER_MISSED_EVENT = 'reminder:missed';
+/** 메인 → 화면: 지난 알림 기록이 늘었다(켜 둔 동안 절전에서 깨어남 등). 화면은 목록·건수를 다시 읽는다 */
+export const REMINDER_CHANGED_EVENT = 'reminder:changed';
 
 /** 업데이트를 받는 공개 저장소(P10). 토큰 없이 읽는다. */
 export const UPDATE_REPO = Object.freeze({ owner: '9antry', repo: 'My-Schedule' });

@@ -204,3 +204,48 @@ describe('스케줄러가 볼 일정(sources)', () => {
     ]);
   });
 });
+
+describe('지난 알림 목록(7단계)', () => {
+  it('일정 제목·시각과 열 회차를 같이 주고, 바꾼 회차는 그 행의 값을 쓴다', () => {
+    const m = tasks.create({
+      title: '주간 회의',
+      startAt: '2026-11-30T10:00',
+      endAt: '2026-11-30T11:00',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO,WE',
+    });
+    tasks.editOccurrence(m.id, '2026-12-02T10:00', 'this', {
+      title: '주간 회의(장소 바꿈)',
+      startAt: '2026-12-02T15:00',
+      endAt: '2026-12-02T16:00',
+    });
+    const one = tasks.create({ title: '점심', startAt: '2026-12-01T12:00', allDay: false });
+    const todo = tasks.create({ title: '보고서', dueDate: '2026-12-03' });
+    const done = tasks.create({ title: '끝낸 일', dueDate: '2026-12-03' });
+    const rec = (taskId, occurrenceKey, fireAt, kind = 'event') =>
+      reminders.record({ taskId, occurrenceKey, fireAt, kind, status: 'missed' });
+    rec(m.id, '2026-11-30T10:00', '2026-11-30T09:50');
+    rec(m.id, '2026-12-02T10:00', '2026-12-02T14:50');
+    rec(one.id, '2026-12-01T12:00', '2026-12-01T11:50');
+    rec(todo.id, '2026-12-03', '2026-12-03T09:00', 'due');
+    rec(done.id, '2026-12-03', '2026-12-03T09:00', 'due');
+    tasks.update(done.id, { status: 'done' });
+
+    const items = reminders.missedItems();
+    expect(items.map((x) => [x.title, x.fireAt, x.startAt, x.endAt, x.dueDate])).toEqual([
+      ['주간 회의', '2026-11-30T09:50', '2026-11-30T10:00', '2026-11-30T11:00', null],
+      ['점심', '2026-12-01T11:50', '2026-12-01T12:00', '2026-12-01T12:00', null],
+      ['주간 회의(장소 바꿈)', '2026-12-02T14:50', '2026-12-02T15:00', '2026-12-02T16:00', null],
+      ['보고서', '2026-12-03T09:00', null, null, '2026-12-03'],
+    ]);
+    expect(items[0].open).toEqual({
+      recurrenceId: '2026-11-30T10:00',
+      startAt: '2026-11-30T10:00',
+      endAt: '2026-11-30T11:00',
+      overrideId: null,
+    });
+    expect(items[2].open.overrideId).toBeTruthy();
+    expect(items[1].open).toBeNull();
+    reminders.setStatus([items[0].id], 'seen');
+    expect(reminders.missedItems()).toHaveLength(3);
+  });
+});

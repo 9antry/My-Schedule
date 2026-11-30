@@ -182,6 +182,24 @@ export function reminderBody(r) {
 }
 
 /**
+ * 알림 시각을 "오늘 09:50"·"내일 08:00"·"어제 09:00"·"12월 3일 09:00"으로(트레이·지난 알림 목록).
+ * @param {string} fireAt 'YYYY-MM-DDTHH:mm'
+ * @param {string} today 'YYYY-MM-DD'
+ */
+export function whenLabel(fireAt, today) {
+  const date = dateOf(fireAt);
+  const day =
+    date === today
+      ? '오늘'
+      : date === addDays(today, 1)
+        ? '내일'
+        : date === addDays(today, -1)
+          ? '어제'
+          : formatMonthDay(date);
+  return `${day} ${fireAt.slice(11, 16)}`;
+}
+
+/**
  * 미리 알림 분을 "10분"·"1시간"·"1일"로.
  * @param {number} minutes
  */

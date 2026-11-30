@@ -4,8 +4,9 @@
 // - 처음 숨길 때 한 번만 Windows 알림으로 알린다(Q5)
 // - 트레이 메뉴: 열기, 다음 알림 한 줄, 종료. 툴팁에도 다음 알림을 보인다
 // 메뉴·문구·닫기 판단은 순수 함수로 두고(단위 검사), Electron 객체는 주입받는다.
-import { addDays, formatMonthDay } from '../shared/dates.js';
-import { dateOf, timeOf } from '../shared/time.js';
+import { whenLabel } from '../shared/reminders.js';
+
+export { whenLabel };
 
 /** 설정 키: 창 닫기(X)를 트레이로 숨길지('1' 기본) 앱을 끝낼지('0') */
 export const CLOSE_TO_TRAY_KEY = 'app.closeToTray';
@@ -20,17 +21,6 @@ export const TRAY_HINT = Object.freeze({
 
 /** Windows 툴팁 길이 한도(글자). 넘으면 제목을 줄인다 */
 const TOOLTIP_MAX = 120;
-
-/**
- * 알림 시각을 "오늘 09:50"·"내일 08:00"·"12월 3일 09:00"으로.
- * @param {string} fireAt 'YYYY-MM-DDTHH:mm'
- * @param {string} today 'YYYY-MM-DD'
- */
-export function whenLabel(fireAt, today) {
-  const date = dateOf(fireAt);
-  const day = date === today ? '오늘' : date === addDays(today, 1) ? '내일' : formatMonthDay(date);
-  return `${day} ${timeOf(fireAt)}`;
-}
 
 /**
  * 다음 알림 한 줄. 없으면 null.
