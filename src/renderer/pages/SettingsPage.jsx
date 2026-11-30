@@ -3,6 +3,7 @@ import { Monitor, Moon, Sun } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { AUTO_BACKUP_KEEP, BACKUP_ERRORS, BACKUP_EXT } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
+import UpdateCheck from '../components/UpdateCheck.jsx';
 import Checkbox from '../components/ui/Checkbox.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
@@ -409,10 +410,12 @@ function AppInfoBlock() {
       </dl>
     );
   }
+  // 업데이트 확인은 앱 정보를 못 읽어도 쓸 수 있게 따로 둔다
   return (
     <section className="block settings" aria-labelledby="h-info" aria-busy={showSkeleton}>
       <h2 id="h-info">앱 정보</h2>
       {body}
+      <UpdateCheck />
     </section>
   );
 }

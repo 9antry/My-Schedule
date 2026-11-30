@@ -1,5 +1,6 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import electronUpdater from 'electron-updater';
 import path from 'node:path';
 import { createBackupService } from './backup/service.js';
 import { initDatabase } from './db/index.js';
@@ -11,6 +12,12 @@ import { getDataPaths, resolveBaseDir } from './paths.js';
 import { blockExternalRequests } from './security.js';
 import { createDialogs } from './dialogs.js';
 import { normalizeTheme, THEME_SETTING_KEY, windowBackground } from './theme.js';
+import {
+  createFakeAutoUpdater,
+  createUpdateHandlers,
+  FakeCancellationToken,
+  readUpdateTestOptions,
+} from './updater.js';
 import { createMainWindow } from './window.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -73,6 +80,26 @@ const openWindow = () =>
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
   });
 
+/**
+ * 업데이트 확인 처리기(P10). 설치본은 electron-updater(GitHub Release, 토큰 없음)를 쓰고,
+ * 개발 실행은 확인하지 않는다. 검사 실행은 환경 변수로 가짜 업데이트를 쓴다(설치본에서는 무시).
+ * 업데이트 요청은 메인 프로세스에서만 하며, 화면 세션의 외부 네트워크 차단(security.js)은 그대로다.
+ */
+function updateHandlers() {
+  const fake = readUpdateTestOptions(process.env, app.isPackaged);
+  return createUpdateHandlers({
+    autoUpdater: fake ? createFakeAutoUpdater(fake) : electronUpdater.autoUpdater,
+    CancellationToken: fake ? FakeCancellationToken : electronUpdater.CancellationToken,
+    currentVersion: app.getVersion(),
+    enabled: app.isPackaged || Boolean(fake),
+    platform: fake?.platform || process.platform,
+    openExternal: (url) => shell.openExternal(url),
+    send: (channel, payload) => {
+      for (const win of BrowserWindow.getAllWindows()) win.webContents.send(channel, payload);
+    },
+  });
+}
+
 /** IPC 처리기를 등록한다. */
 function registerIpcHandlers() {
   registerHandlers(
@@ -90,6 +117,7 @@ function registerIpcHandlers() {
     }),
     readTestOptions(process.env, app.isPackaged),
   );
+  registerHandlers(ipcMain, updateHandlers(), readTestOptions(process.env, app.isPackaged));
 }
 
 // 같은 DB를 두 프로세스가 동시에 쓰지 않도록 앱은 한 개만 실행한다.

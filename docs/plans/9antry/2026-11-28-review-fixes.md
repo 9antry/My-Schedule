@@ -191,3 +191,25 @@
 - 범위: 화면 글자 전부, main·shared에서 사용자에게 보이는 문구(오류 메시지 등), 검사 기대값, `package.json` 설명. 코드 안 이름(task 등)·DB 구조·IPC 채널 이름은 그대로 둔다. 주석도 같은 용어로 맞춘다.
 - 조사는 받침에 맞춘다: 를→을, 는→은, 가→이, 와→과, 나→이나, 면→이면.
 - 이미 적힌 이력·계획 항목은 고치지 않는다. 앞으로 쓰는 항목부터 '일정'을 쓴다.
+
+### 6.8 설정의 "업데이트 확인"과 v0.1.0 배포 준비 (`app : build`, 2026-11-30)
+
+- 사용자가 저장소를 공개로 돌리고, 설정 메뉴의 "업데이트 확인"으로 GitHub 최신 Release와 설치 버전을 비교해 앱 안에서 업데이트하기로 했다(P10 변경, ROADMAP D14). 배포 자체는 기능을 더 넣은 뒤로 미루고, 이번에는 v0.1.0 배포 준비까지만 한다(사용자 승인, 버전·패치노트는 등급 3).
+- 네트워크: P9 예외(관리자 ccdd22c). 사용자가 버튼을 누를 때만 메인 프로세스가 GitHub Release에 접속하고, "예"를 누르면 설치 파일을 받는다. 시작할 때 확인·자동 받기·끌 때 설치는 하지 않는다. 사용자 데이터는 보내지 않는다. 화면 세션의 외부 요청 차단(`security.js`)은 그대로다.
+- 흐름: 확인 → 최신이면 "최신 버전입니다(vX.Y.Z)." / 새 버전이면 공용 Dialog로 "최신버전이 아닙니다. 업데이트를 진행하시겠습니까?"(지금·새 버전, 아니요·예) → 예: 받기 진행률(취소 가능) → 다 받으면 앱을 닫고 설치 마법사 없이 설치한 뒤 다시 실행. 실패·네트워크 없음은 공용 알림의 실패 알림, 받기 취소는 일반 알림.
+  - Mac: 서명이 없어 앱 안 설치가 안 되므로 새 버전 안내와 릴리스 페이지 열기
+  - 개발 실행: "설치된 앱에서만 확인할 수 있습니다."
+- 구조: `src/main/updater.js`(처리기, 오류 종류 나누기, 검사용 가짜), `src/shared/version.js`(버전 비교), preload `window.api.update`(확인·받기·취소·설치·릴리스 페이지·진행률 듣기만), `src/renderer/components/UpdateCheck.jsx` + `src/renderer/state/update-state.js`(상태 전환).
+- 빌드: `build/electron-builder.yml`에 `publish`(github, 9antry/My-Schedule)를 넣어 `latest.yml`·`.blockmap`·앱 안 `app-update.yml`이 나오게 한다. `npm run dist:win`은 `--publish never`로 올리지 않는다.
+- 배포 준비: `package.json` 버전 0.1.0, `docs/RELEASE_LOG.md`에 v0.1.0 미배포 초안과 사람이 할 배포 절차, `README.md` 설치 안내에 업데이트 방법.
+
+**새 라이브러리: electron-updater (P9 근거)**
+
+| 항목 | 내용 |
+| :--- | :--- |
+| 왜 필요한가 | GitHub Release의 `latest.yml` 읽기, 설치 파일 받기(이어 받기·바뀐 부분만 받기), sha512 검사, NSIS 설치 후 다시 실행을 직접 만들면 크고 위험하다(받은 파일 검증·설치 중 실패 처리). electron-builder가 만드는 `latest.yml`·`app-update.yml`과 짝이 맞는 공식 도구다 |
+| 버전·라이선스 | 6.8.11(정확한 버전으로 고정), MIT |
+| 유지보수 | electron-builder 저장소에서 같이 관리, 최근 배포 2026-11-21 |
+| 크기 | 설치 파일 +약 222KB(115,558,112 → 115,785,971바이트). 의존성: builder-util-runtime, fs-extra, js-yaml, semver, lazy-val, lodash.isequal, lodash.escaperegexp, tiny-typed-emitter |
+| 감싸는 파일 | `src/main/index.js`에서만 import하고 `src/main/updater.js`에 넣어 준다. 빼거나 바꿀 때 이 두 파일만 고친다 |
+| 검사 영향 | 단위 검사는 가짜 autoUpdater로, 화면 검사는 검사 전용 환경 변수 `MY_SCHEDULE_TEST_UPDATE`(설치본에서는 무시)로 한다. 실제 받기·설치는 검증용 가짜 서버로 한 번 확인한다(저장소에 넣지 않음) |

@@ -45,11 +45,14 @@ test('화면에는 Node API가 없고 window.api만 열려 있다', async () => 
     require: typeof window.require,
     process: typeof window.process,
     apiKeys: Object.keys(window.api),
+    updateKeys: Object.keys(window.api.update),
   }));
   expect(exposed).toEqual({
     require: 'undefined',
     process: 'undefined',
-    apiKeys: ['app', 'tasks', 'projects', 'sections', 'ui', 'tags', 'backup'],
+    apiKeys: ['app', 'update', 'tasks', 'projects', 'sections', 'ui', 'tags', 'backup'],
+    // 업데이트는 좁은 API만 연다(확인·받기·취소·설치·릴리스 페이지·진행률 듣기)
+    updateKeys: ['check', 'download', 'cancel', 'install', 'openReleasePage', 'onProgress'],
   });
 });
 

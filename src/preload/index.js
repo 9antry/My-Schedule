@@ -1,6 +1,6 @@
 // 화면에 여는 API. 화면은 window.api로만 메인과 주고받는다(P9).
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC } from '../shared/constants.js';
+import { IPC, UPDATE_PROGRESS_EVENT } from '../shared/constants.js';
 import { unwrapResult } from '../shared/ipc-result.js';
 
 /**
@@ -15,6 +15,28 @@ const api = Object.freeze({
   app: Object.freeze({
     /** 앱 정보(이름, 버전, 데이터 위치) */
     getInfo: () => call(IPC.APP_GET_INFO),
+  }),
+  update: Object.freeze({
+    /** 최신 버전 확인 { status: 'dev' | 'latest' | 'available', current, latest?, canInstall?, releaseUrl? } */
+    check: () => call(IPC.UPDATE_CHECK),
+    /** 새 버전 받기(진행률은 onProgress) */
+    download: () => call(IPC.UPDATE_DOWNLOAD),
+    /** 받기 취소 */
+    cancel: () => call(IPC.UPDATE_CANCEL),
+    /** 받은 새 버전 설치 후 다시 실행(앱이 닫힌다) */
+    install: () => call(IPC.UPDATE_INSTALL),
+    /** 릴리스 페이지를 브라우저로 열기 */
+    openReleasePage: () => call(IPC.UPDATE_OPEN_RELEASE),
+    /**
+     * 받기 진행률 { percent, transferred, total }을 받는다. 그만 받을 때 부를 함수를 돌려준다.
+     * @param {(progress: { percent: number, transferred: number, total: number }) => void} callback
+     * @returns {() => void}
+     */
+    onProgress: (callback) => {
+      const listener = (_event, progress) => callback(progress);
+      ipcRenderer.on(UPDATE_PROGRESS_EVENT, listener);
+      return () => ipcRenderer.removeListener(UPDATE_PROGRESS_EVENT, listener);
+    },
   }),
   tasks: Object.freeze({
     /** 일정 목록. 조건: status, priority, includeDone, query, sort, projectId, tagId */

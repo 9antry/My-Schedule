@@ -1248,6 +1248,24 @@ fieldset.field legend {
   word-break: break-all;
 }
 
+/* 설정 > 앱 정보의 업데이트 확인 줄 */
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.update-note {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.update-note.ok {
+  color: var(--done);
+}
+
 /* 휴지통 선택 막대 */
 .select-bar {
   display: flex;
@@ -1267,6 +1285,7 @@ fieldset.field legend {
    기본 / 마우스 오버(--hover-bg) / 선택됨(--selected-bg) / 누름(--pressed-bg) / 사용 불가(흐리게, 효과 없음).
    위험 동작은 위험 색으로 바뀐다. 키보드 포커스(:focus-visible)는 위 규칙 그대로다. */
 button:disabled,
+button[aria-disabled='true'],
 input:disabled,
 select:disabled,
 textarea:disabled {
@@ -1282,7 +1301,7 @@ textarea:disabled {
   background: var(--primary-pressed);
 }
 
-.ghost:hover:not(:disabled) {
+.ghost:hover:not(:disabled, [aria-disabled='true']) {
   background: var(--hover-bg);
   border-color: var(--hover-border);
 }

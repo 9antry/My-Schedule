@@ -463,3 +463,27 @@
 - 커밋: (이 항목과 같은 커밋)
 - 검증: `npm run lint` 통과 / `npm test` 169건 통과·실패 0 / `npm run test:e2e` 52건 통과·실패 0 (Windows 11). `src`·`tests`·`package.json`·`build`에 남은 "업무" 0곳
 - 남은 일·한계: 다른 담당 문서의 "업무"는 목록으로만 관리자에게 넘겼다(`docs/agents/project/PROJECT.md` 2곳, `docs/ROADMAP.md`, `README.md`)
+
+### 2026-11-30 · build · 9antry
+- 작업: 설정의 "업데이트 확인"과 v0.1.0 배포 준비(관리자 지시, 사용자가 저장소 공개 전환 후 "v0.1.0으로 배포하기 위한 준비작업까지만, 업데이트 확인 기능까지 개발" 요청. 기능은 등급 1, 버전·패치노트는 사용자 승인). 계획 `docs/plans/9antry/2026-11-28-review-fixes.md` 6.8
+  - 프로토타입 `prototypes/v01-update-check/`: 버튼·결과 한 줄(최신·개발 실행), 새 버전 확인 창, 받는 중, Mac 안내, 실패 알림을 라이트·다크로. 긴 확인 창 제목이 낱말 중간에서 줄바꿈되는 것을 보고 `word-break: keep-all`을 넣었다
+  - 메인 `src/main/updater.js`: electron-updater(GitHub provider, 9antry/My-Schedule, 토큰 없음)로 확인·받기·취소·설치(앱을 닫고 설치 마법사 없이 설치 후 다시 실행)·릴리스 페이지 열기. 자동 확인·자동 받기·끌 때 설치는 끔. Mac은 앱 안 설치 대신 안내. 개발 실행은 확인하지 않음. 오류는 종류별 안내(네트워크 없음·배포 정보 없음·그 밖)로 바꾼다. 검사용 가짜 autoUpdater와 환경 변수 `MY_SCHEDULE_TEST_UPDATE`(설치본에서는 무시)
+    - 받기 취소는 오류가 아니라 결과(`{ status: 'cancelled' }`)로 돌려준다. 만들다 보니 IPC 오류의 `code`가 contextBridge를 건너며 사라져 화면이 취소와 실패를 구분하지 못했다(아래 "남은 일")
+  - 버전 비교 `src/shared/version.js`(v 접두사, 숫자 비교, 정식 > 표시 붙은 버전, 틀린 형식은 권하지 않음). IPC 채널 5개 + 진행률 이벤트(`src/shared/constants.js`)
+  - preload `window.api.update`: check·download·cancel·install·openReleasePage·onProgress만 연다
+  - 화면 `src/renderer/components/UpdateCheck.jsx`(설정 > 앱 정보) + 상태 전환 `src/renderer/state/update-state.js`. 확인 창·받는 중·설치 중은 공용 Dialog, 실패는 공용 알림의 실패 알림. 확인하는 동안 버튼은 `aria-disabled`(포커스를 잃지 않아 창을 닫으면 버튼으로 돌아온다). 진행률 막대 `.ui-progress`(ui.css)
+  - 새 라이브러리 electron-updater 6.8.11(MIT, 버전 고정). 근거는 계획 6.8 표
+  - 빌드: `build/electron-builder.yml`에 publish(github) 추가, `npm run dist:win`에 `--publish never`. `package.json` 버전 0.0.0 → 0.1.0
+  - 설치 파일 다시 만듦: `dist/My-Schedule-Setup-0.1.0.exe` 115,785,971바이트, `latest.yml`·`.blockmap` 생성 확인. 앱 안 `resources/app-update.yml`은 github·9antry·My-Schedule
+  - 실제 업데이트 검증(가짜 서버, 저장소에 넣지 않음): 검증용 이름(appId·이름을 바꾸고 바로가기 없음, 사용자 설치본과 겹치지 않게)으로 0.1.0·0.1.1 설치 파일을 만들고, 0.1.1을 이 PC 안 임시 서버(generic provider)로 올렸다. 0.1.0을 임시 폴더에 설치 → 일정 하나 만들기 → 설정 "업데이트 확인" → 확인 창(지금 v0.1.0, 새 v0.1.1) → 예 → 받기(blockmap으로 바뀐 부분 받기 시도) → 앱이 닫히고 설치 → 0.1.1로 다시 실행됨(새 버전 첫 실행 자동 백업도 만들어짐) → 다시 열어 앱 버전 0.1.1, 만든 일정 남음, 다시 확인하면 "최신 버전입니다(v0.1.1)." 검증 뒤 검증용 앱을 제거하고 남은 폴더·등록 정보를 지웠다
+  - 실제 앱 캡처는 커밋하지 않는 임시 위치에 두었다: 라이트·다크 각각 최신 안내, 새 버전 확인 창, 받는 중, 네트워크 없음 알림
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 188건 통과·실패 0 / `npm run test:e2e` 58건 통과·실패 0 (Windows 11)
+  - 단위: 버전 비교 5건(`tests/unit/shared/version.test.js`), 상태 전환 5건(`tests/unit/renderer/update-state.test.js`), 메인 처리기 9건(`tests/unit/updater.test.js`: 자동 받기 끔, 개발 실행, 최신·새 버전·Mac·내림 안 함, 진행률 보내기·다 받은 뒤에만 설치, 취소·받기 실패, 확인 실패 종류, 릴리스 페이지, 오류 종류, 검사용 설정은 설치본에서 무시)
+  - 화면 6건(`tests/e2e/update.spec.js`): 개발 실행 안내, 최신 안내, 새 버전 확인 창(모달·기본 포커스 아니요·아니요와 Escape로 닫으면 버튼으로 포커스)·예 → 진행률 → 설치 중, 받는 중 취소 알림, 네트워크 없음·받기 실패는 alert, Mac 안내
+  - `tests/e2e/app-shell.spec.js`: 화면에 열린 API 목록에 `update`와 그 함수 6개를 더했다(의도한 변경)
+  - 처음 돌렸을 때 실패 3건을 고쳤다: 확인하는 동안 버튼을 disabled로 해 포커스를 잃음(aria-disabled로), 검사가 확인 창이 뜨기 전에 Escape를 누름(검사 고침), 위 취소 code 문제
+- 남은 일·한계
+  - 지금 화면은 IPC 오류의 `code`·`fields`를 받지 못한다(contextBridge가 오류 객체의 추가 속성을 버림). 설정 되살리기의 `REJECT_TEXT[err.code]`는 늘 기본 문구로 가고(메인 문구가 같은 뜻이라 지금은 티가 안 남), 메인의 칸별 검사 오류(`err.fields`)도 화면 칸에 붙지 않는다(화면이 먼저 같은 검사를 해서 대부분 가려짐). preload의 `call`에서 봉투를 풀어 던지는 방식을 고쳐야 한다 — 이번 범위 밖이라 관리자에게 보고
+  - 실제 GitHub Release에서 받기는 배포 전이라 확인하지 못했다(가짜 서버로 같은 흐름 확인). Mac은 빌드 환경이 없어 화면 검사(가짜)로만 확인
+  - 코드 서명이 없어, 업데이트로 받은 설치 파일도 처음 설치 때처럼 보안 경고가 뜰 수 있다(무음 설치라 실제로는 뜨지 않았음, 이 PC 기준)
