@@ -1980,3 +1980,280 @@ input[type='checkbox']:focus-visible {
     flex-wrap: wrap;
   }
 }
+
+/* ── 캘린더 주·일 보기(D15 6단계, 직접 구현) ─────────────
+   프로토타입: prototypes/v01-calendar-events/(승인 5c40546). 한 시간 48px, 30분선. */
+.cal-modes {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.cal-modes button {
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--sheet);
+  color: var(--ink-2);
+}
+
+.cal-modes button + button {
+  border-left: 1px solid var(--rule);
+}
+
+.cal-modes button:hover {
+  background: var(--hover-bg);
+}
+
+.cal-modes button[aria-pressed='true'] {
+  background: var(--action-soft);
+  color: var(--action);
+  font-weight: 600;
+}
+
+.tg {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  border-top: 1px solid var(--rule-strong);
+  border-left: 1px solid var(--rule);
+}
+
+.tg-head,
+.tg-allday,
+.tg-body {
+  display: grid;
+  grid-template-columns: 52px repeat(var(--days), minmax(0, 1fr));
+}
+
+/* 아래 격자의 스크롤 막대 자리만큼 위 두 줄도 비워 열을 맞춘다 */
+.tg-head,
+.tg-allday,
+.tg-scroll {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+
+.tg-head > * {
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.tg-day-head {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px 8px;
+  border-top: 0;
+  border-left: 0;
+  border-radius: 0;
+  background: var(--sheet);
+  color: var(--ink-3);
+  font-size: 12px;
+  text-align: left;
+}
+
+.tg-day-head:hover {
+  background: var(--hover-bg);
+}
+
+.tg-dnum {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.tg-day-head.sun,
+.tg-day-head.sun .tg-dnum {
+  color: var(--stamp);
+}
+
+.tg-day-head.is-today .tg-dnum {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tg-allday > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 28px;
+  padding: 3px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.tg-allday-label {
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.tg-allday-event,
+.tg-due {
+  min-height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tg-allday-event {
+  border: 0;
+  background: var(--primary-bg);
+  color: var(--on-action);
+}
+
+.tg-allday-event:hover {
+  background: var(--primary-hover);
+}
+
+.tg-due {
+  border: 1px dashed var(--control-border);
+  background: var(--sheet);
+  color: var(--ink-2);
+}
+
+.tg-due:hover {
+  background: var(--hover-bg);
+}
+
+.tg-due.late {
+  border-color: var(--stamp);
+  color: var(--stamp);
+}
+
+.tg-head .tg-scroll,
+.tg-scroll.tg-scroll {
+  height: calc(100vh - 240px);
+  min-height: 240px;
+  overflow-y: auto;
+}
+
+.tg-body {
+  position: relative;
+}
+
+.tg-hours > div {
+  height: 48px;
+  padding: 0 6px;
+  border-right: 1px solid var(--rule);
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: right;
+  transform: translateY(-7px);
+}
+
+.tg-col {
+  position: relative;
+  border-right: 1px solid var(--rule);
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--rule) 0 1px,
+    transparent 1px 24px,
+    var(--raise) 24px 25px,
+    transparent 25px 48px
+  );
+}
+
+.tg-col.is-today {
+  background-color: color-mix(in srgb, var(--action-soft) 45%, transparent);
+}
+
+.tg-event {
+  position: absolute;
+  overflow: hidden;
+  padding: 2px 6px 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--action-soft);
+  box-shadow:
+    inset 3px 0 0 var(--edge, var(--action)),
+    0 0 0 1px var(--sheet);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+
+.tg-event:hover {
+  background: var(--selected-hover-bg);
+}
+
+.tg-event.selected {
+  box-shadow:
+    inset 3px 0 0 var(--edge, var(--action)),
+    0 0 0 2px var(--action);
+}
+
+.tg-event.past {
+  background: var(--raise);
+  color: var(--ink-3);
+}
+
+.tg-event.cont-before {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.tg-event.cont-after {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.tg-event-time {
+  display: block;
+  font-size: 11px;
+  color: var(--ink-2);
+}
+
+.tg-event.past .tg-event-time {
+  color: var(--ink-3);
+}
+
+.tg-event-title {
+  display: block;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tg-event.short .tg-event-title {
+  white-space: nowrap;
+}
+
+.tg-event-loc {
+  display: block;
+  color: var(--ink-3);
+}
+
+.tg-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 2px;
+  background: var(--stamp);
+  pointer-events: none;
+}
+
+.tg-now::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--stamp);
+}
