@@ -1,5 +1,5 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from 'electron';
 import electronUpdater from 'electron-updater';
 import path from 'node:path';
 import { createBackupService } from './backup/service.js';
@@ -18,6 +18,7 @@ import {
   FakeCancellationToken,
   readUpdateTestOptions,
 } from './updater.js';
+import { appMenuTemplate, attachDevShortcuts } from './menu.js';
 import { createMainWindow } from './window.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -73,12 +74,15 @@ function applyTheme(theme) {
   for (const win of BrowserWindow.getAllWindows()) win.setBackgroundColor(color);
 }
 
-/** 창 만들기(화면 모드에 맞춘 배경색으로) */
-const openWindow = () =>
-  createMainWindow({
+/** 창 만들기(화면 모드에 맞춘 배경색으로). 개발 실행에서만 개발자 도구·새로 고침 단축키를 붙인다. */
+function openWindow() {
+  const win = createMainWindow({
     devServerUrl,
     backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
   });
+  if (!app.isPackaged) attachDevShortcuts(win.webContents, process.platform);
+  return win;
+}
 
 /**
  * 업데이트 확인 처리기(P10). 설치본은 electron-updater(GitHub Release, 토큰 없음)를 쓰고,
@@ -133,6 +137,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    // 창 위 메뉴 막대를 없앤다(Mac은 앱 이름·편집 메뉴만). menu.js 참고
+    const menu = appMenuTemplate(process.platform);
+    Menu.setApplicationMenu(menu ? Menu.buildFromTemplate(menu) : null);
     blockExternalRequests(session.defaultSession, devServerUrl);
     if (!(await prepareDatabase())) return;
     registerIpcHandlers();

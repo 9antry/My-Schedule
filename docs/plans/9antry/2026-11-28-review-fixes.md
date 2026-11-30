@@ -221,3 +221,12 @@
 - 경계: 가운데가 넘칠 때만 아래 묶음 위에 구분선(`--rule`)을 긋고, 아래로 더 남았으면 위쪽 그림자(`--edge-shadow`, 라이트·다크 각각)를 더한다. 넘치지 않으면 선 없이 지금과 같다. 판단은 `useScrollEdge`(ResizeObserver·scroll)가 `nav`의 `data-scrollable`·`data-more-below`로 넘긴다.
 - 키보드 순서·접힘·좁은 창 겹침은 그대로다(DOM 순서를 바꾸지 않음).
 - 프로토타입: `prototypes/v01-sidebar-footer/preview-sample.html`(프로젝트 수·창 높이·접기·다크를 바꿔 볼 수 있다).
+
+### 6.10 창 위 메뉴 막대 숨김 (`app : main`, 2026-11-30)
+
+- 사용자 요청: 창 위쪽의 기본 메뉴 막대(File·Edit·View·Window·Help)를 숨긴다(관리자 지시, 등급 1). Windows 기준.
+- Windows·Linux: 앱 메뉴를 두지 않는다(`Menu.setApplicationMenu(null)`). 메뉴 막대가 없으므로 Alt·F10을 눌러도 나오지 않는다. 글자 칸의 복사·붙여넣기·잘라내기·실행 취소·다시 실행·전체 선택은 메뉴 없이 Chromium이 처리한다.
+- Mac: 화면 맨 위 메뉴는 OS 규칙이라 앱 이름 메뉴(`appMenu`)와 편집 메뉴(`editMenu`)만 남긴다. 편집 메뉴가 없으면 Mac에서는 Cmd+C·V가 동작하지 않는다.
+- 새로 고침·개발자 도구: 기본 메뉴가 주던 단축키라 설치본에서는 사라진다. 개발 실행(설치본이 아닐 때)에서만 창에 직접 붙인다: F12·Ctrl+Shift+I(Mac Cmd+Alt+I) 개발자 도구, Ctrl+R·F5(Mac Cmd+R) 새로 고침.
+- 구조: `src/main/menu.js`(메뉴 틀, 개발 단축키 판별·연결), `src/main/index.js`에서 준비 시점에 메뉴를 정하고 창을 만들 때 개발 단축키를 붙인다.
+- 프로토타입: 운영체제가 그리는 메뉴 막대라 HTML 프로토타입으로 보일 수 없어 만들지 않았다. 대신 설치본으로 화면 검사를 돌려 확인한다.

@@ -530,3 +530,17 @@
 - 커밋: (이 항목과 같은 커밋)
 - 검증: `npm run lint` 통과 / `npm test` 193건 통과·실패 0 / `npm run test:e2e` 64건 통과·실패 0 / 새 설치본(`dist/win-unpacked`)으로 `sidebar-foot.spec.js` 4건 통과 (Windows 11)
 - 남은 일·한계: `npm run dev` 화면은 따로 띄워 보지 않았다(다른 세션의 개발 서버가 돌고 있음). 개발 실행은 같은 소스를 쓰고, 빌드(`out/`)와 설치본 두 가지로 확인했다. 사용자는 새 설치 파일로 다시 설치해야 바뀐 화면을 본다
+
+### 2026-11-30 · main · 9antry
+- 작업: 창 위 메뉴 막대(File·Edit·View·Window·Help) 숨김(관리자 지시, 사용자 요청 "상단의 File ~ Window 메뉴 툴바 숨김", 등급 1). 계획 6.10
+  - `src/main/menu.js`(새 파일): 플랫폼별 메뉴 틀(Windows·Linux는 메뉴 없음, Mac은 앱 이름·편집 메뉴만), 개발용 단축키 판별(F12·Ctrl+Shift+I 개발자 도구, Ctrl+R·F5 새로 고침, Mac은 Cmd 조합)과 창 연결
+  - `src/main/index.js`: 준비 시점에 앱 메뉴를 정하고, 설치본이 아닐 때만 창에 개발 단축키를 붙인다. 설치본에서는 새로 고침·개발자 도구 단축키가 없다
+  - 프로토타입은 만들지 않았다. 운영체제가 그리는 메뉴 막대라 HTML로 보일 수 없어, 설치본 화면 검사로 대신 확인했다
+  - 캡처(커밋하지 않음, `test-results/app-menu/`, 새 설치본으로 찍음): `window.png`(창 화면), `edit-shortcuts.png`(단축키로 채운 제목·설명 칸). 화면 캡처에는 창 틀이 나오지 않으므로 메뉴 없음은 메인 프로세스 값으로 확인한다
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 198건 통과·실패 0 / `npm run test:e2e` 67건 통과·실패 0 / 새 설치본(`dist/win-unpacked`)으로 `app-menu.spec.js`·`sidebar-foot.spec.js` 7건 통과 (Windows 11)
+  - 단위 5건(`tests/unit/menu.test.js`): 플랫폼별 메뉴 틀, 개발 단축키 판별, 편집 단축키(Ctrl+A·C·V·X·Z·Y)는 건드리지 않음
+  - 화면 3건(`tests/e2e/app-menu.spec.js`): 앱 메뉴 없음·메뉴 막대 안 보임·자동 숨김 아님, Alt·Alt·F10 뒤에도 그대로 / 새 일정의 제목·설명 칸에서 전체 선택·복사·붙여넣기·잘라내기·실행 취소·다시 실행(시스템 클립보드는 검사 뒤 원래 내용으로 돌려놓음) / 설치본은 F12·Ctrl+Shift+I·Ctrl+R·F5를 보내도 개발자 도구가 안 열리고 새로 고침되지 않음, 개발 실행(`out/`)은 열리고 닫히고 새로 고침됨
+  - Playwright 키보드(CDP)는 창의 before-input-event를 거치지 않아, 개발·새로 고침 단축키 검사는 메인에서 `sendInputEvent`로 운영체제 입력처럼 보냈다
+  - 설치 파일 다시 만듦: `dist/My-Schedule-Setup-0.1.0.exe` 115,787,836바이트, 2026-11-30 19:18
+- 남은 일·한계: Mac 메뉴는 Mac에서 띄워 보지 않았다(단위 검사로 메뉴 틀만 확인). `npm run dev`는 따로 띄우지 않았고 빌드(`out/`)의 개발 실행 경로로 확인했다. 사용자는 새 설치 파일로 다시 설치해야 바뀐 창을 본다
