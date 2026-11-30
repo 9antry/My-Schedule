@@ -47,6 +47,7 @@ export default function CategoryPage({ kind, id }) {
     headActions = (
       <NameForm
         label={`${label} 이름`}
+        placeholder={`${label} 이름`}
         initial={item?.name}
         submitLabel="저장"
         onCancel={() => setMode('view')}

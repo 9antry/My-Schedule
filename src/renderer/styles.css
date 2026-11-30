@@ -497,6 +497,7 @@ textarea,
   overflow-x: hidden;
 }
 
+/* 이름 양식은 사이드바 안의 것만 숨긴다(분류 화면 머리의 이름 바꾸기 칸은 접혀도 보여야 한다) */
 .sidebar-collapsed .brand,
 .sidebar-collapsed .label-text,
 .sidebar-collapsed .nav-item .count,
@@ -504,7 +505,7 @@ textarea,
 .sidebar-collapsed .section-head,
 .sidebar-collapsed .nav-hint,
 .sidebar-collapsed .nav-empty,
-.sidebar-collapsed .name-form,
+.sidebar-collapsed .sidebar .name-form,
 .sidebar-collapsed .tag-group {
   display: none;
 }

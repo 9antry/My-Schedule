@@ -88,6 +88,7 @@ function TagGroup({ items, counts, loading }) {
       {adding && (
         <NameForm
           label="새 태그 이름"
+          placeholder="태그 이름"
           submitLabel="만들기"
           onCancel={() => setAdding(false)}
           onSubmit={async (name) => {
@@ -277,6 +278,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
       {adding === 'project' && (
         <NameForm
           label="새 프로젝트 이름"
+          placeholder="프로젝트 이름"
           submitLabel="만들기"
           onCancel={() => setAdding(null)}
           onSubmit={async (name) => {
@@ -291,6 +293,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
       {adding === 'section' && (
         <NameForm
           label="새 섹션 이름"
+          placeholder="섹션 이름"
           submitLabel="만들기"
           onCancel={() => setAdding(null)}
           onSubmit={async (name) => {
@@ -316,6 +319,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
               {renaming === s.id ? (
                 <NameForm
                   label="섹션 이름"
+                  placeholder="섹션 이름"
                   initial={s.name}
                   submitLabel="저장"
                   onCancel={() => setRenaming(null)}

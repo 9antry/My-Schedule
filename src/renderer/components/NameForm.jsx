@@ -4,10 +4,18 @@ import { useState } from 'react';
 import TextField from './ui/TextField.jsx';
 
 /**
- * @param {{ label: string, initial?: string, submitLabel: string, onSubmit: (name: string) => Promise<void>, onCancel: () => void }} props
+ * @param {{ label: string, placeholder?: string, initial?: string, submitLabel: string, onSubmit: (name: string) => Promise<void>, onCancel: () => void }} props
+ * - placeholder: 빈 칸에 흐리게 보이는 글자. 이름(label)은 낭독기만 읽으므로, 눈으로 볼 때 무슨 칸인지 알려 준다
  * @returns {import('react').JSX.Element}
  */
-export default function NameForm({ label, initial = '', submitLabel, onSubmit, onCancel }) {
+export default function NameForm({
+  label,
+  placeholder,
+  initial = '',
+  submitLabel,
+  onSubmit,
+  onCancel,
+}) {
   const [name, setName] = useState(initial);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -34,6 +42,7 @@ export default function NameForm({ label, initial = '', submitLabel, onSubmit, o
         hideLabel
         error={error}
         value={name}
+        placeholder={placeholder}
         maxLength={50}
         autoFocus
         onChange={(e) => {
