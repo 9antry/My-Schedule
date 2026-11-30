@@ -65,3 +65,4 @@
 - 커밋: (이 항목과 같은 커밋)
 - 검증: `git ls-files .claude` 결과 없음, 로컬 `.claude/launch.json`·`.claude/settings.local.json` 그대로, `npm run lint` 통과
 - 남은 일·한계: 다른 사용자가 이 커밋을 받으면 그 사용자의 로컬 `.claude/launch.json`이 지워진다(Git이 추적을 그만둔 파일을 지움). 필요하면 각자 다시 만들어야 한다(내용은 PROJECT.md P7의 검수 서버 명령)
+- 바로잡음: 위 커밋(7921725)은 `.gitignore`만 바꾸고 `.claude/launch.json` 추적 해제는 빠졌다. 경로를 지정한 커밋(`git commit -- <경로>`)은 그 경로의 작업 폴더 내용을 쓰므로, 로컬에 남아 있는 파일을 다시 넣어 버렸다. 다음 커밋에서 추적 해제(`git rm --cached`)만 담아 따로 커밋했다(그 커밋은 준비 영역에 이 두 변경만 있는 것을 확인하고 경로 없이 커밋)
