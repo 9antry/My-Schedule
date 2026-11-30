@@ -286,3 +286,17 @@ CREATE INDEX reminder_log_status ON reminder_log (deleted_at, status);
 | Q9 | 반복 일정의 미리 알림 | 원본 값을 모든 회차가 따른다. 한 회차만 바꾸려면 "이 일정만" | 1단계 전 |
 | Q10 | 진행 중인 할 일(상태 "진행")도 마감 알림을 받는가 | 받는다(완료만 뺀다) | 1단계 전 |
 | Q11 | "10분 뒤 다시"를 알림 자체에 둘지, 앱 안에 둘지 | 앱 안(확실히 됨). Windows 알림 단추가 시험에서 되면 둘 다 보여 드림 | 4단계 |
+
+## 9. 알림 단추 시험 (2026-11-30, 4단계 전)
+
+- 4.6의 "`actions`는 macOS 전용"은 예전 Electron 기준이었다. 설치된 Electron 45.5의 형 정의(`electron.d.ts`)를 확인했다.
+  - `NotificationConstructorOptions.actions`에는 플랫폼 제한이 없다.
+  - `action` 이벤트에는 Windows 전용 `selectionIndex`까지 있다. 즉 Windows에서도 단추와 `action` 이벤트를 쓴다.
+- 실제 시험: 개발 실행에서 `actions: [{ type: 'button', text: '10분 뒤 다시' }]` 알림을 띄웠다. 앱 ID는 `com.my-schedule.desktop`이다.
+  - 결과: `show` 이벤트가 왔고 `failed`는 없었다. Windows가 단추 달린 알림을 받아들였다.
+  - 단추를 눌렀을 때 `action` 이벤트가 오는지는 사람이 화면에서 눌러야 해서 확인하지 못했다.
+- 판단(Q11에 반영)
+  - 알림 자체에 "10분 뒤 다시" 단추를 다는 안을 쓸 수 있다.
+  - 다만 누르기 확인과 설치본 바로 가기(앱 ID)에서의 동작은 4단계 검수 때 사용자가 직접 눌러 확인해야 한다.
+  - 앱 안 "10분 뒤 다시"(지난·보낸 알림 줄의 단추)는 단추가 안 될 때의 대안으로 함께 둔다.
+- 시험 스크립트는 커밋하지 않았다.
