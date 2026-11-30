@@ -2,7 +2,7 @@
 // 단위 검사: tests/unit/renderer/time-grid-layout.test.js
 // 프로토타입: prototypes/v01-calendar-events/preview-sample.html(layoutDay, 승인 5c40546)
 import { addDays } from '../../shared/dates.js';
-import { diffMinutes } from '../../shared/time.js';
+import { addMinutes, diffMinutes } from '../../shared/time.js';
 
 /** 짧은 일정도 누를 수 있게 그리는 최소 길이(분) */
 export const MIN_BLOCK_MINUTES = 20;
@@ -90,4 +90,46 @@ export function slotAt(date, offsetY, hourHeight) {
   const h = String(Math.floor(minutes / 60)).padStart(2, '0');
   const m = String(minutes % 60).padStart(2, '0');
   return `${date}T${h}:${m}`;
+}
+
+/** 끌기·키보드로 옮기는 단위(분) */
+export const SNAP_MINUTES = 15;
+
+/**
+ * 세로로 끈 거리(px)를 15분 단위 분으로 바꾼다.
+ * @param {number} dyPx
+ * @param {number} hourHeight
+ * @returns {number}
+ */
+export function snapMinutes(dyPx, hourHeight) {
+  const minutes = Math.round(((dyPx / hourHeight) * 60) / SNAP_MINUTES) * SNAP_MINUTES;
+  return minutes === 0 ? 0 : minutes; // -0을 0으로
+}
+
+/**
+ * 회차를 옮기거나 길이를 바꾼 새 시각. 길이는 15분보다 짧아지지 않는다.
+ * @param {{ startAt: string, endAt: string }} o
+ * @param {number} shift 옮길 분(다른 날로 옮기면 1440의 배수를 더한다)
+ * @param {number} resizeBy 끝을 늘리거나 줄일 분
+ * @returns {{ startAt: string, endAt: string }}
+ */
+export function movedTimes(o, shift, resizeBy) {
+  const startAt = addMinutes(o.startAt, shift);
+  const length = Math.max(SNAP_MINUTES, diffMinutes(o.endAt, o.startAt) + resizeBy);
+  return { startAt, endAt: addMinutes(startAt, length) };
+}
+
+/**
+ * 키보드 대안: Alt+↑↓ 15분, Alt+←→ 하루, Alt+Shift+↑↓ 길이 15분.
+ * @param {{ key: string, altKey: boolean, shiftKey: boolean }} e
+ * @returns {{ shift: number, resizeBy: number } | null}
+ */
+export function keyMove(e) {
+  if (!e.altKey) return null;
+  const step = { ArrowUp: -SNAP_MINUTES, ArrowDown: SNAP_MINUTES }[e.key];
+  if (step !== undefined)
+    return e.shiftKey ? { shift: 0, resizeBy: step } : { shift: step, resizeBy: 0 };
+  const day = { ArrowLeft: -1440, ArrowRight: 1440 }[e.key];
+  if (day !== undefined && !e.shiftKey) return { shift: day, resizeBy: 0 };
+  return null;
 }

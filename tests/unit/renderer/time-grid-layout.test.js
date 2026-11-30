@@ -2,8 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   MIN_BLOCK_MINUTES,
+  SNAP_MINUTES,
+  keyMove,
   layoutDay,
+  movedTimes,
   slotAt,
+  snapMinutes,
 } from '../../../src/renderer/components/time-grid-layout.js';
 
 const ev = (id, startAt, endAt, allDay = false) => ({ id, startAt, endAt, allDay });
@@ -104,5 +108,44 @@ describe('slotAt', () => {
     expect(slotAt(D, 48 * 9 + 23, 48)).toBe(`${D}T09:00`);
     expect(slotAt(D, 48 * 30, 48)).toBe(`${D}T23:30`);
     expect(slotAt(D, -5, 48)).toBe(`${D}T00:00`);
+  });
+});
+
+describe('끌기·키보드로 옮기기', () => {
+  it('끈 거리를 15분 단위로', () => {
+    expect(snapMinutes(0, 48)).toBe(0);
+    expect(snapMinutes(5, 48)).toBe(0);
+    expect(snapMinutes(7, 48)).toBe(SNAP_MINUTES);
+    expect(snapMinutes(48, 48)).toBe(60);
+    // -37.5분 → -30분(반올림)
+    expect(snapMinutes(-30, 48)).toBe(-30);
+    expect(snapMinutes(-40, 48)).toBe(-45);
+  });
+
+  it('옮긴 시각과 길이(15분보다 짧아지지 않음), 날 넘김', () => {
+    const o = { startAt: `${D}T13:00`, endAt: `${D}T14:00` };
+    expect(movedTimes(o, 90, 0)).toEqual({ startAt: `${D}T14:30`, endAt: `${D}T15:30` });
+    expect(movedTimes(o, 1440, 0)).toEqual({
+      startAt: '2026-12-03T13:00',
+      endAt: '2026-12-03T14:00',
+    });
+    expect(movedTimes(o, 0, 30)).toEqual({ startAt: `${D}T13:00`, endAt: `${D}T14:30` });
+    expect(movedTimes(o, 0, -120)).toEqual({ startAt: `${D}T13:00`, endAt: `${D}T13:15` });
+    expect(movedTimes(o, 11 * 60, 0)).toEqual({
+      startAt: '2026-12-03T00:00',
+      endAt: '2026-12-03T01:00',
+    });
+  });
+
+  it('키보드: Alt+↑↓ 15분, Alt+←→ 하루, Alt+Shift+↑↓ 길이, 나머지는 없음', () => {
+    const k = (key, altKey = true, shiftKey = false) => keyMove({ key, altKey, shiftKey });
+    expect(k('ArrowDown')).toEqual({ shift: 15, resizeBy: 0 });
+    expect(k('ArrowUp')).toEqual({ shift: -15, resizeBy: 0 });
+    expect(k('ArrowRight')).toEqual({ shift: 1440, resizeBy: 0 });
+    expect(k('ArrowLeft')).toEqual({ shift: -1440, resizeBy: 0 });
+    expect(k('ArrowDown', true, true)).toEqual({ shift: 0, resizeBy: 15 });
+    expect(k('ArrowLeft', true, true)).toBeNull();
+    expect(k('ArrowDown', false)).toBeNull();
+    expect(k('Enter')).toBeNull();
   });
 });

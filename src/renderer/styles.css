@@ -2228,6 +2228,31 @@ input[type='checkbox']:focus-visible {
   text-overflow: ellipsis;
 }
 
+/* 끌어서 옮기기(D15 8단계): 잡을 수 있는 모양, 끄는 동안 위로, 아래 끝은 길이 바꾸기 */
+.tg-event {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.tg-event.dragging {
+  z-index: 3;
+  cursor: grabbing;
+  opacity: 0.9;
+  box-shadow:
+    inset 3px 0 0 var(--edge, var(--action)),
+    0 0 0 2px var(--action);
+}
+
+.tg-grip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  cursor: ns-resize;
+}
+
 .tg-event.short .tg-event-title {
   white-space: nowrap;
 }

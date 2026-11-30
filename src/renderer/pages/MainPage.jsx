@@ -4,7 +4,7 @@
 // 고른 날 목록 맨 위에 그날 시간 일정을 둔다. 프로토타입: prototypes/v01-calendar-events/(승인 5c40546)
 // D15 6단계: 월·주·일 보기를 바꾼다. 주·일 보기는 시간 격자(TimeGrid, 직접 구현)다. 주 시작은 일요일(Q6).
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDays,
   formatFullDate,
@@ -24,6 +24,9 @@ import {
 } from '../../shared/time.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import EventRow from '../components/EventRow.jsx';
+import RecurrenceScopeDialog from '../components/RecurrenceScopeDialog.jsx';
+import { scopePatch } from '../components/task-draft.js';
+import { movedTimes } from '../components/time-grid-layout.js';
 import TimeGrid from '../components/TimeGrid.jsx';
 import MonthGrid from '../components/ui/MonthGrid.jsx';
 import { Skeleton, SkeletonList } from '../components/skeleton/Skeleton.jsx';
@@ -105,7 +108,7 @@ function useNow() {
  * @returns {import('react').JSX.Element}
  */
 export default function MainPage() {
-  const { dataVersion, selectedTaskId, selectTask } = useAppState();
+  const { dataVersion, dataChanged, notify, selectedTaskId, selectTask } = useAppState();
   const { tagNames } = useCategories();
   const today = useToday();
   const [mode, setMode] = useState(/** @type {'month' | 'week' | 'day'} */ ('month'));
@@ -161,6 +164,65 @@ export default function MainPage() {
       : mode === 'week'
         ? `${formatMonthDay(gridDates[0])} ~ ${formatMonthDay(gridDates[6])}`
         : formatFullDate(selected);
+  // 끌어서 옮기기(D15 8단계): 반복 회차면 범위를 묻는다
+  const [moving, setMoving] = useState(
+    /** @type {{ occurrence: any, times: { startAt: string, endAt: string } } | null} */ (null),
+  );
+  const [focusKey, setFocusKey] = useState(/** @type {string | null} */ (null));
+  // 저장하고 격자를 다시 불러오기 전에는 다음 옮기기를 받지 않는다(옛 시각으로 다시 저장하지 않게)
+  const moveBusy = useRef(false);
+  useEffect(() => {
+    moveBusy.current = false;
+  }, [grid.data]);
+
+  /**
+   * 옮긴 시각을 저장한다. scope가 null이면 반복 아닌 일정이다.
+   * @param {any} o
+   * @param {{ startAt: string, endAt: string }} times
+   * @param {'this' | 'following' | 'all' | null} scope
+   */
+  const applyMove = async (o, times, scope) => {
+    moveBusy.current = true;
+    try {
+      let key = `${o.taskId}@${o.recurrenceId || ''}`;
+      if (!scope) {
+        await window.api.tasks.update(o.taskId, times);
+      } else if (scope === 'all') {
+        const master = await window.api.tasks.get(o.taskId);
+        const patch = scopePatch(times, {
+          scope,
+          occurrenceStart: o.recurrenceId,
+          master,
+        });
+        await window.api.tasks.editOccurrence(o.taskId, o.recurrenceId, scope, patch);
+        // 원본 전체가 같은 만큼 옮겨져 이 회차의 원래 시각도 옮겨진 시각이 된다
+        key = `${o.taskId}@${times.startAt}`;
+      } else {
+        const r = await window.api.tasks.editOccurrence(o.taskId, o.recurrenceId, scope, times);
+        // 이후 모두: 고른 회차부터 새 원본이 시작한다
+        if (scope === 'following') key = `${r.taskId}@${times.startAt}`;
+      }
+      setMoving(null);
+      setFocusKey(key);
+      dataChanged();
+      notify(
+        `"${o.title}"을(를) ${formatMonthDay(times.startAt.slice(0, 10))} ${timeOf(times.startAt)}–${timeOf(times.endAt)}(으)로 옮겼습니다.${scope === 'this' ? ' (이 회차만)' : scope === 'following' ? ' (이후 모두)' : ''}`,
+      );
+    } catch (err) {
+      moveBusy.current = false;
+      setMoving(null);
+      notify(`옮기지 못했습니다. ${err.message}`, { kind: 'error' });
+    }
+  };
+
+  /** 격자에서 끌거나 Alt+방향키로 옮긴 결과 */
+  const onMove = (o, shift, resizeBy) => {
+    if (!o.startAt || o.allDay || moveBusy.current) return;
+    const times = movedTimes(o, shift, resizeBy);
+    if (o.recurrenceId) setMoving({ occurrence: o, times });
+    else applyMove(o, times, null);
+  };
+
   const newAt = (startAt) =>
     selectTask('new', { preset: { startAt, endAt: addMinutes(startAt, 60) } });
 
@@ -249,6 +311,8 @@ export default function MainPage() {
                   setSelected(d);
                   setMode('day');
                 }}
+                onMove={onMove}
+                focusKey={focusKey}
                 label={`${title} ${MODES[mode]} 보기`}
               />
             )}
@@ -385,6 +449,14 @@ export default function MainPage() {
             )}
           </div>
         </>
+      )}
+      {moving && (
+        <RecurrenceScopeDialog
+          mode="save"
+          occurrenceDate={moving.occurrence.recurrenceId.slice(0, 10)}
+          onCancel={() => setMoving(null)}
+          onConfirm={(scope) => applyMove(moving.occurrence, moving.times, scope)}
+        />
       )}
     </>
   );
