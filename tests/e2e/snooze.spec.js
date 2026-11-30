@@ -51,7 +51,7 @@ test('알림의 "10분 뒤 다시" 단추와 상세의 알림 줄로 다시 알�
       ]);
 
     // 알림 단추를 누른다 → 10분 뒤(10:00)에 다시 뜬다
-    await app.evaluate(() => globalThis.__myScheduleTest.notifications.at(-1).snooze());
+    await app.evaluate(() => globalThis.__myScheduleTest.press(-1, 'snooze'));
     await expect.poll(() => nextAt(app)).toBe('2030-03-04T10:00');
     await advance(app, 10);
     await expect.poll(async () => (await events(app)).length).toBe(2);
@@ -63,7 +63,7 @@ test('알림의 "10분 뒤 다시" 단추와 상세의 알림 줄로 다시 알�
     });
 
     // 다시 뜬 알림을 누르면 상세 맨 위에 알림 줄이 보이고, 거기서 또 미룰 수 있다
-    await app.evaluate(() => globalThis.__myScheduleTest.notifications.at(-1).click());
+    await app.evaluate(() => globalThis.__myScheduleTest.press(-1));
     const detail = page.getByRole('complementary', { name: '일정 상세' });
     const bar = detail.getByRole('status');
     await expect(bar).toHaveText(/10:00 알림 · 다시 알림 · 지금 시작/);

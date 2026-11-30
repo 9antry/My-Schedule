@@ -388,15 +388,30 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on('resume', () => scheduler.refresh());
     powerMonitor.on('unlock-screen', () => scheduler.refresh());
     // 검사 실행에서만: 가로챈 알림과 시계 앞당기기를 메인에 둔다(app.evaluate로 쓴다)
+    // app.evaluate는 디버거 연결로 들어와 다른 처리(화면 IPC의 DB 조회 등) 중간에 끼어들 수 있다.
+    // 그러면 DB가 "다른 조회 중"이라 실패한다. 그래서 바꾸는 동작은 이벤트 루프에서 차례로 부른다(later)
     if (capturedNotifications) {
+      const later = (fn) =>
+        new Promise((resolve, reject) =>
+          setImmediate(() => {
+            try {
+              resolve(fn());
+            } catch (err) {
+              reject(err);
+            }
+          }),
+        );
       globalThis.__myScheduleTest = {
         notifications: capturedNotifications,
-        advance(ms) {
-          clockOffset += ms;
-          scheduler.refresh();
-        },
+        advance: (ms) =>
+          later(() => {
+            clockOffset += ms;
+            scheduler.refresh();
+          }),
         nextAt: () => scheduler.nextAt(),
-        tray: { state: () => tray.state(), click: (id) => tray.click(id) },
+        // 가로챈 알림 누르기(what = 'click') · "10분 뒤 다시" 단추(what = 'snooze'). index가 음수면 뒤에서부터
+        press: (index, what = 'click') => later(() => capturedNotifications.at(index)[what]()),
+        tray: { state: () => tray.state(), click: (id) => later(() => tray.click(id)) },
       };
     }
 

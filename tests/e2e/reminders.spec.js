@@ -57,7 +57,7 @@ test('정한 시각에 알림이 뜨고 한 번만 뜬다. 누르면 그 회차 
     expect(await captured(app)).toHaveLength(1);
 
     // 알림을 누르면 그 회차 상세가 열린다
-    await app.evaluate(() => globalThis.__myScheduleTest.notifications[0].click());
+    await app.evaluate(() => globalThis.__myScheduleTest.press(0));
     const detail = page.getByRole('form', { name: '일정 상세' });
     await expect(detail.getByText(/반복 일정의 3월 4일 회차입니다/)).toBeVisible();
     await expect(detail.getByLabel('제목')).toHaveValue('주간 회의');
@@ -87,7 +87,7 @@ test('앱이 꺼져 있던 동안 지난 알림은 켤 때 하나로 모아 알�
 
     // 다른 화면에 있다가 요약 알림을 누르면 "오늘" 화면의 지난 알림 목록이 열린다(7단계)
     await goTo(page, /설정/);
-    await app.evaluate(() => globalThis.__myScheduleTest.notifications[0].click());
+    await app.evaluate(() => globalThis.__myScheduleTest.press(0));
     const missed = page.getByRole('region', { name: '지난 알림' });
     await expect(missed).toContainText('지난 알림 2건');
     await expect(missed).toContainText('최근 7일');
