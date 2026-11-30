@@ -13,6 +13,10 @@ import {
  * @typedef {{ kind: 'main' | 'today' | 'all' | 'project' | 'tag' | 'trash' | 'settings', id?: string }} View
  * @typedef {import('../components/ui/Toast.jsx').ToastItem} ToastItem
  * @typedef {{ kind?: 'info' | 'error', undo?: () => void }} NotifyOptions
+ * @typedef {{
+ *   occurrence?: { recurrenceId: string, startAt: string, endAt: string, overrideId?: string | null },
+ *   preset?: { startAt?: string, endAt?: string, allDay?: boolean, dueDate?: string },
+ * }} Selection 상세를 연 맥락. occurrence: 반복 회차로 엶(selectedTaskId는 원본 id). preset: 새 일정에 미리 넣을 값
  */
 
 const AppStateContext = createContext(null);
@@ -36,6 +40,8 @@ export function AppStateProvider({ children }) {
   const toastSeq = useRef(0);
   // 상세 패널에 연 일정 id. 'new'면 새 일정 만들기.
   const [selectedTaskId, setSelectedTaskId] = useState(/** @type {string | null} */ (null));
+  // 상세를 연 맥락(D15): 반복 회차로 열었으면 그 회차, 새 일정이면 미리 넣을 값(예: 캘린더에서 고른 시각)
+  const [selection, setSelection] = useState(/** @type {Selection | null} */ (null));
 
   // 창이 좁으면(900px 미만) 사이드바를 자동으로 접고, 펴면 본문 위에 겹쳐 띄운다(검토 수정 1-2).
   // 자동 접힘은 저장된 접기 상태를 바꾸지 않는다.
@@ -54,9 +60,13 @@ export function AppStateProvider({ children }) {
   const navigate = useCallback((next) => {
     setView(next);
     setSelectedTaskId(null);
+    setSelection(null);
     setOverlayOpen(false);
   }, []);
-  const selectTask = useCallback((id) => setSelectedTaskId(id), []);
+  const selectTask = useCallback((id, extra = null) => {
+    setSelectedTaskId(id);
+    setSelection(id ? extra : null);
+  }, []);
   // 사이드바 접기(검토 수정 2). 다시 켜도 유지되도록 메인의 앱 설정에 저장한다.
   const [savedCollapsed, setSidebarCollapsed] = useState(false);
   useEffect(() => {
@@ -109,6 +119,7 @@ export function AppStateProvider({ children }) {
       notify,
       closeToast,
       selectedTaskId,
+      selection,
       selectTask,
       sidebarCollapsed,
       sidebarOverlay,
@@ -123,6 +134,7 @@ export function AppStateProvider({ children }) {
       notify,
       closeToast,
       selectedTaskId,
+      selection,
       selectTask,
       sidebarCollapsed,
       sidebarOverlay,
@@ -134,7 +146,7 @@ export function AppStateProvider({ children }) {
 
 /**
  * 앱 상태를 쓴다.
- * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toasts: ToastItem[], notify: (message: string, options?: (() => void) | NotifyOptions) => void, closeToast: (id: number) => void, selectedTaskId: string | null, selectTask: (id: string | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void }}
+ * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toasts: ToastItem[], notify: (message: string, options?: (() => void) | NotifyOptions) => void, closeToast: (id: number) => void, selectedTaskId: string | null, selection: Selection | null, selectTask: (id: string | null, extra?: Selection | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void }}
  */
 export function useAppState() {
   const ctx = useContext(AppStateContext);

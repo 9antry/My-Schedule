@@ -1,46 +1,26 @@
 // 일정 상세 패널(오른쪽). 새 일정 만들기와 고치기를 같이 한다.
+// D15 4단계: "시간 지정"으로 할 일 일정 ↔ 시간 일정(시작·종료 시각, 종일, 장소)을 바꾸고, 반복을 고른다.
+// 반복 회차로 열었으면 저장·지우기 때 범위(이 일정만 / 이후 / 모두)를 묻는다(Q7).
+// 프로토타입: prototypes/v01-calendar-events/preview-sample.html(승인 5c40546)
 import { useEffect, useState } from 'react';
-import { DEFAULT_PRIORITY, PRIORITY, TASK_STATUS } from '../../shared/constants.js';
-import { isValidDateString } from '../../shared/dates.js';
-import { ValidationError } from '../../shared/ipc-result.js';
-import { assertDateOrder, normalizeTaskInput } from '../../shared/validation.js';
+import { PRIORITY, TASK_STATUS } from '../../shared/constants.js';
+import { WEEKDAYS, formatMonthDay, weekdayOf } from '../../shared/dates.js';
+import { describeRule, nthWeekdayOf } from '../../shared/rrule-presets.js';
+import { dateOf } from '../../shared/time.js';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
+import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
 import DatePicker from './ui/DatePicker.jsx';
 import Checkbox from './ui/Checkbox.jsx';
 import Select from './ui/Select.jsx';
+import Switch from './ui/Switch.jsx';
 import TextField from './ui/TextField.jsx';
 import ErrorNotice from './ErrorNotice.jsx';
+import RecurrenceScopeDialog from './RecurrenceScopeDialog.jsx';
 import { Skeleton } from './skeleton/Skeleton.jsx';
-
-const EMPTY = {
-  title: '',
-  status: 'todo',
-  priority: DEFAULT_PRIORITY,
-  startDate: '',
-  dueDate: '',
-  description: '',
-  projectId: '',
-  tagIds: [],
-};
-
-/**
- * 저장된 일정을 입력칸 값으로 바꾼다.
- * @param {any} task
- */
-const toDraft = (task) => ({
-  title: task.title,
-  status: task.status,
-  priority: task.priority,
-  startDate: task.startDate || '',
-  dueDate: task.dueDate || '',
-  description: task.description || '',
-  // 지운 프로젝트는 이름이 오지 않는다 → "프로젝트 없음"으로 보인다(확정 9절 4번).
-  projectId: task.projectName ? task.projectId : '',
-  tagIds: task.tagIds,
-});
+import { EMPTY_DRAFT, draftToInput, repeatToRule, scopePatch, toDraft } from './task-draft.js';
 
 /** 상세 양식에 칸이 있는 오류 이름. 나머지(id 등)는 양식 아래 일반 오류로 모은다. */
 const FORM_FIELDS = new Set([
@@ -52,6 +32,11 @@ const FORM_FIELDS = new Set([
   'projectId',
   'tagIds',
   'description',
+  'startAt',
+  'endAt',
+  'allDay',
+  'location',
+  'rrule',
 ]);
 
 /**
@@ -73,62 +58,250 @@ export function formErrors(err) {
   return out;
 }
 
+/** 요일 고르기 순서(월요일부터) */
+const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
 /**
- * 입력칸 값을 저장할 값으로 바꾼다. 문제가 있으면 칸별 안내를 던진다.
- * @param {typeof EMPTY} draft
+ * 반복 선택지 이름. 매월·매년은 기준 날짜를 넣어 보인다(예: "매월 2번째 수요일").
+ * @param {string} kind
+ * @param {string} base 'YYYY-MM-DD'
  */
-function draftToInput(draft) {
-  const raw = {
-    title: draft.title,
-    status: draft.status,
-    priority: Number(draft.priority),
-    startDate: draft.startDate,
-    dueDate: draft.dueDate,
-    description: draft.description,
-    projectId: draft.projectId || null,
-    tagIds: draft.tagIds,
-  };
-  let input;
-  try {
-    input = normalizeTaskInput(raw);
-  } catch (err) {
-    // 다른 칸(예: 빈 제목) 오류가 있어도 날짜 순서 오류를 같이 보인다. 한 번 저장으로 고칠 곳을 모두 알린다
-    const dates = { startDate: raw.startDate || null, dueDate: raw.dueDate || null };
-    const datesValid = [dates.startDate, dates.dueDate].every((d) => !d || isValidDateString(d));
-    if (err instanceof ValidationError && datesValid) {
-      try {
-        assertDateOrder(dates);
-      } catch (dateErr) {
-        if (dateErr instanceof ValidationError) {
-          throw new ValidationError({ ...err.fields, ...dateErr.fields });
-        }
-      }
+function repeatLabel(kind, base) {
+  const day = Number(base.slice(8, 10));
+  switch (kind) {
+    case '':
+      return '반복 안 함';
+    case 'daily':
+      return '매일';
+    case 'weekdays':
+      return '평일(월~금)';
+    case 'weekly':
+      return '매주';
+    case 'biweekly':
+      return '격주';
+    case 'monthly-day':
+      return `매월 ${day}일`;
+    case 'monthly-nth': {
+      const n = nthWeekdayOf(base);
+      return `매월 ${n === -1 ? '마지막' : `${n}번째`} ${WEEKDAYS[weekdayOf(base)]}요일`;
     }
-    throw err;
+    case 'monthly-last':
+      return '매월 말';
+    case 'yearly':
+      return `매년 ${formatMonthDay(base)}`;
+    default:
+      return '기존 반복 규칙 유지';
   }
-  assertDateOrder(input);
-  return input;
+}
+
+/**
+ * 반복 입력칸(선택지·요일·끝·요약).
+ * @param {{ draft: typeof EMPTY_DRAFT, setRepeat: (patch: object) => void, error?: string, base: string }} props
+ */
+function RepeatFields({ draft, setRepeat, error, base }) {
+  const { repeat } = draft;
+  const weekly = repeat.kind === 'weekly' || repeat.kind === 'biweekly';
+  const days = repeat.weekdays.length ? repeat.weekdays : [weekdayOf(base)];
+  let summary = '';
+  if (repeat.kind) {
+    try {
+      const dtstart =
+        draft.timed && !draft.allDay ? `${base}T${draft.eventStartTime || '09:00'}` : base;
+      summary = describeRule(repeatToRule(repeat, dtstart), dtstart);
+    } catch {
+      summary = '';
+    }
+  }
+  const kinds = [
+    '',
+    'daily',
+    'weekdays',
+    'weekly',
+    'biweekly',
+    'monthly-day',
+    'monthly-nth',
+    'monthly-last',
+    'yearly',
+  ];
+  if (repeat.kind === 'custom') kinds.push('custom');
+  return (
+    <fieldset
+      className="field repeat-fields"
+      aria-describedby={error ? 'd-repeat-error' : undefined}
+    >
+      <legend className="label">반복</legend>
+      <Select
+        id="d-repeat"
+        label="반복"
+        labelMode="hidden"
+        value={repeat.kind}
+        onChange={(e) => setRepeat({ kind: e.target.value })}
+      >
+        {kinds.map((k) => (
+          <option key={k} value={k}>
+            {repeatLabel(k, base)}
+          </option>
+        ))}
+      </Select>
+      {weekly && (
+        <div className="weekday-picks" role="group" aria-label="반복 요일">
+          {WEEK_ORDER.map((d) => (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={days.includes(d)}
+              aria-label={`${WEEKDAYS[d]}요일`}
+              onClick={() => {
+                const on = days.includes(d);
+                // 마지막 하나는 끌 수 없다(요일 없는 매주는 없다)
+                if (on && days.length === 1) return;
+                setRepeat({ weekdays: on ? days.filter((x) => x !== d) : [...days, d] });
+              }}
+            >
+              {WEEKDAYS[d]}
+            </button>
+          ))}
+        </div>
+      )}
+      {repeat.kind && repeat.kind !== 'custom' && (
+        <div className="repeat-end">
+          <Select
+            id="d-repeat-end"
+            label="반복 끝"
+            labelMode="hidden"
+            value={repeat.endType}
+            onChange={(e) => setRepeat({ endType: e.target.value })}
+          >
+            <option value="never">계속</option>
+            <option value="until">날짜까지</option>
+            <option value="count">횟수</option>
+          </Select>
+          {repeat.endType === 'until' && (
+            <DatePicker
+              id="d-repeat-until"
+              label="반복 끝 날짜"
+              value={repeat.until}
+              onChange={(v) => setRepeat({ until: v })}
+              invalid={Boolean(error)}
+            />
+          )}
+          {repeat.endType === 'count' && (
+            <TextField
+              id="d-repeat-count"
+              label="반복 횟수"
+              hideLabel
+              type="number"
+              min={1}
+              max={999}
+              value={repeat.count}
+              onChange={(e) => setRepeat({ count: e.target.value })}
+            />
+          )}
+        </div>
+      )}
+      {summary && (
+        <p className="repeat-summary" aria-live="polite">
+          ↻ {summary}
+        </p>
+      )}
+      {repeat.kind && !draft.timed && (
+        <p className="meta">완료하면 다음 회차를 만듭니다(완료한 날 이후 첫 회차 하나).</p>
+      )}
+      {error && (
+        <div id="d-repeat-error" className="field-error">
+          {error}
+        </div>
+      )}
+    </fieldset>
+  );
 }
 
 /**
  * 입력 양식. 저장이 막혀도 적은 내용은 그대로 둔다.
- * @param {{ initial: typeof EMPTY, isNew: boolean, task?: any, onSaved: (task: any) => void }} props
+ * @param {{ initial: typeof EMPTY_DRAFT, isNew: boolean, task?: any, occurrence?: any, onSaved: (task: any) => void, onClosed: () => void }} props
  * @returns {import('react').JSX.Element}
  */
-function TaskForm({ initial, isNew, task, onSaved }) {
+function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
   const { notify, dataChanged } = useAppState();
   const { removeTask } = useTaskActions();
   const { projects, tags } = useCategories();
+  const today = useToday();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  // 반복 회차 범위 묻기: { mode, input? }
+  const [asking, setAsking] = useState(
+    /** @type {{ mode: 'save' | 'delete', input?: any } | null} */ (null),
+  );
   const set = (key) => (e) => setDraft((d) => ({ ...d, [key]: e.target.value }));
   const setValue = (key) => (value) => setDraft((d) => ({ ...d, [key]: value }));
+  const setRepeat = (patch) => setDraft((d) => ({ ...d, repeat: { ...d.repeat, ...patch } }));
   const toggleTag = (tagId, on) =>
     setDraft((d) => ({
       ...d,
       tagIds: on ? [...d.tagIds, tagId] : d.tagIds.filter((x) => x !== tagId),
     }));
+  // 반복 회차로 열었고 원본이 반복이면 범위를 묻는다
+  const isOccurrence = Boolean(occurrence && task?.rrule);
+
+  /** 시간 지정 켬·끔. 켤 때 날짜는 마감일(없으면 오늘)에서 가져온다 */
+  const setTimed = (on) =>
+    setDraft((d) => {
+      if (!on) return { ...d, timed: false, dueDate: d.dueDate || d.eventStartDate || today };
+      const date = d.eventStartDate || d.dueDate || d.startDate || today;
+      return { ...d, timed: true, eventStartDate: date, eventEndDate: d.eventEndDate || date };
+    });
+
+  /** 종일 켬·끔. 끌 때 시각은 기본값(09:00~10:00) */
+  const setAllDay = (on) => setDraft((d) => ({ ...d, allDay: on }));
+
+  /** 시작 날짜를 바꾸면 종료 날짜도 같은 만큼 따라간다(종료가 시작보다 앞서지 않게) */
+  const setStartDate = (value) =>
+    setDraft((d) => {
+      if (!value || !d.eventStartDate || !d.eventEndDate) {
+        return { ...d, eventStartDate: value, eventEndDate: d.eventEndDate || value };
+      }
+      return {
+        ...d,
+        eventStartDate: value,
+        eventEndDate: value > d.eventEndDate ? value : d.eventEndDate,
+      };
+    });
+
+  const save = async (input, scope) => {
+    setSaving(true);
+    try {
+      let saved = null;
+      if (isNew) saved = await window.api.tasks.create(input);
+      else if (scope) {
+        await window.api.tasks.editOccurrence(
+          task.id,
+          occurrence.recurrenceId,
+          scope,
+          scopePatch(input, { scope, occurrenceStart: occurrence.recurrenceId, master: task }),
+        );
+      } else saved = await window.api.tasks.update(task.id, input);
+      setErrors({});
+      setAsking(null);
+      dataChanged();
+      notify(
+        isNew
+          ? '일정을 만들었습니다.'
+          : scope === 'this'
+            ? '이 회차만 바꿨습니다.'
+            : scope === 'following'
+              ? '이 회차부터 이후를 모두 바꿨습니다.'
+              : '저장했습니다.',
+      );
+      if (scope) onClosed();
+      else onSaved(saved);
+    } catch (err) {
+      setAsking(null);
+      setErrors(formErrors(err));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -139,25 +312,48 @@ function TaskForm({ initial, isNew, task, onSaved }) {
       setErrors(formErrors(err));
       return;
     }
-    setSaving(true);
+    if (isOccurrence) {
+      setAsking({ mode: 'save', input });
+      return;
+    }
+    await save(input, null);
+  };
+
+  const removeOccurrence = async (scope) => {
     try {
-      const saved = isNew
-        ? await window.api.tasks.create(input)
-        : await window.api.tasks.update(task.id, input);
-      setErrors({});
+      await window.api.tasks.removeOccurrence(task.id, occurrence.recurrenceId, scope);
+      setAsking(null);
       dataChanged();
-      notify(isNew ? '일정을 만들었습니다.' : '저장했습니다.');
-      onSaved(saved);
+      onClosed();
+      if (scope === 'all') {
+        notify(`"${task.title}" 반복 일정을 휴지통으로 옮겼습니다.`, async () => {
+          try {
+            await window.api.tasks.restore(task.id);
+            dataChanged();
+          } catch (err) {
+            notify(`되돌리지 못했습니다. ${err.message}`, { kind: 'error' });
+          }
+        });
+      } else {
+        notify(scope === 'this' ? '이 회차만 지웠습니다.' : '이 회차부터 이후를 지웠습니다.');
+      }
     } catch (err) {
-      setErrors(formErrors(err));
-    } finally {
-      setSaving(false);
+      setAsking(null);
+      notify(`지우지 못했습니다. ${err.message}`, { kind: 'error' });
     }
   };
 
   const dateError = errors.startDate || errors.dueDate;
+  const timeError = errors.startAt || errors.endAt || errors.allDay;
+  const base = (draft.timed ? draft.eventStartDate : draft.dueDate) || today;
   return (
     <form onSubmit={submit} noValidate aria-label={isNew ? '새 일정' : '일정 상세'}>
+      {isOccurrence && (
+        <p className="occurrence-note">
+          반복 일정의 {formatMonthDay(dateOf(occurrence.recurrenceId))} 회차입니다. 저장·지우기 때
+          적용할 회차를 묻습니다.
+        </p>
+      )}
       <TextField
         id="d-title"
         label="제목"
@@ -168,66 +364,158 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         autoFocus
       />
       <div className="field">
-        <div className="row2">
-          <Select
-            id="d-status"
-            label="상태"
-            value={draft.status}
-            onChange={set('status')}
-            error={errors.status}
-          >
-            {Object.entries(TASK_STATUS).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
-          <Select
-            id="d-priority"
-            label="우선순위"
-            value={draft.priority}
-            onChange={set('priority')}
-            error={errors.priority}
-          >
-            {Object.entries(PRIORITY).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </div>
+        <Switch
+          id="d-timed"
+          label="시간 지정"
+          description={
+            draft.timed ? '회의·외근처럼 시작·종료 시각이 있는 일정' : '마감이 있는 할 일 일정'
+          }
+          checked={draft.timed}
+          onChange={setTimed}
+        />
       </div>
-      <div className="field">
-        <div className="row2">
-          <div>
-            <label htmlFor="d-start">시작일</label>
-            <DatePicker
-              id="d-start"
-              label="시작일"
-              value={draft.startDate}
-              onChange={setValue('startDate')}
-              invalid={Boolean(dateError)}
-              describedBy={dateError ? 'd-date-error' : undefined}
-            />
+      {draft.timed ? (
+        <div className="field" aria-describedby={timeError ? 'd-time-error' : undefined}>
+          <Checkbox
+            label="종일"
+            className="allday-check"
+            checked={draft.allDay}
+            onChange={(e) => setAllDay(e.target.checked)}
+          />
+          <div className="time-row">
+            <div>
+              <label htmlFor="d-start-date">시작</label>
+              <DatePicker
+                id="d-start-date"
+                label="시작 날짜"
+                value={draft.eventStartDate}
+                onChange={setStartDate}
+                invalid={Boolean(errors.startAt)}
+                describedBy={timeError ? 'd-time-error' : undefined}
+              />
+            </div>
+            {!draft.allDay && (
+              <TextField
+                id="d-start-time"
+                label="시작 시각"
+                hideLabel
+                type="time"
+                step={900}
+                value={draft.eventStartTime}
+                onChange={set('eventStartTime')}
+                aria-invalid={errors.startAt ? true : undefined}
+              />
+            )}
           </div>
-          <div>
-            <label htmlFor="d-due">마감일</label>
-            <DatePicker
-              id="d-due"
-              label="마감일"
-              value={draft.dueDate}
-              onChange={setValue('dueDate')}
-              invalid={Boolean(dateError)}
-              describedBy={dateError ? 'd-date-error' : undefined}
-            />
+          <div className="time-row">
+            <div>
+              <label htmlFor="d-end-date">종료</label>
+              <DatePicker
+                id="d-end-date"
+                label="종료 날짜"
+                value={draft.eventEndDate}
+                onChange={setValue('eventEndDate')}
+                invalid={Boolean(errors.endAt)}
+                describedBy={timeError ? 'd-time-error' : undefined}
+              />
+            </div>
+            {!draft.allDay && (
+              <TextField
+                id="d-end-time"
+                label="종료 시각"
+                hideLabel
+                type="time"
+                step={900}
+                value={draft.eventEndTime}
+                onChange={set('eventEndTime')}
+                aria-invalid={errors.endAt ? true : undefined}
+              />
+            )}
           </div>
+          {timeError && (
+            <div id="d-time-error" className="field-error">
+              {timeError}
+            </div>
+          )}
         </div>
-        {dateError && (
-          <div id="d-date-error" className="field-error">
-            {dateError}
+      ) : (
+        <>
+          <div className="field">
+            <div className="row2">
+              <Select
+                id="d-status"
+                label="상태"
+                value={draft.status}
+                onChange={set('status')}
+                error={errors.status}
+              >
+                {Object.entries(TASK_STATUS).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                id="d-priority"
+                label="우선순위"
+                value={draft.priority}
+                onChange={set('priority')}
+                error={errors.priority}
+              >
+                {Object.entries(PRIORITY).map(([k, l]) => (
+                  <option key={k} value={k}>
+                    {l}
+                  </option>
+                ))}
+              </Select>
+            </div>
           </div>
-        )}
-      </div>
+          <div className="field">
+            <div className="row2">
+              <div>
+                <label htmlFor="d-start">시작일</label>
+                <DatePicker
+                  id="d-start"
+                  label="시작일"
+                  value={draft.startDate}
+                  onChange={setValue('startDate')}
+                  invalid={Boolean(dateError)}
+                  describedBy={dateError ? 'd-date-error' : undefined}
+                />
+              </div>
+              <div>
+                <label htmlFor="d-due">마감일</label>
+                <DatePicker
+                  id="d-due"
+                  label="마감일"
+                  value={draft.dueDate}
+                  onChange={setValue('dueDate')}
+                  invalid={Boolean(dateError)}
+                  describedBy={dateError ? 'd-date-error' : undefined}
+                />
+              </div>
+            </div>
+            {dateError && (
+              <div id="d-date-error" className="field-error">
+                {dateError}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {draft.timed && (
+        <TextField
+          id="d-location"
+          label="장소"
+          className="field"
+          value={draft.location}
+          onChange={set('location')}
+          placeholder="장소(선택)"
+          maxLength={200}
+          error={errors.location}
+        />
+      )}
+      <RepeatFields draft={draft} setRepeat={setRepeat} error={errors.rrule} base={base} />
       <Select
         id="d-project"
         label="프로젝트"
@@ -284,16 +572,58 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         {isNew ? (
           <span />
         ) : (
-          <button type="button" className="danger" onClick={() => removeTask(task)}>
-            휴지통으로 옮기기
+          <button
+            type="button"
+            className="danger"
+            onClick={() => (isOccurrence ? setAsking({ mode: 'delete' }) : removeTask(task))}
+          >
+            {isOccurrence ? '지우기' : '휴지통으로 옮기기'}
           </button>
         )}
         <button type="submit" className="primary" disabled={saving}>
           {isNew ? '만들기' : '저장'}
         </button>
       </div>
+      {asking && (
+        <RecurrenceScopeDialog
+          mode={asking.mode}
+          occurrenceDate={dateOf(occurrence.recurrenceId)}
+          onCancel={() => setAsking(null)}
+          onConfirm={(scope) =>
+            asking.mode === 'delete' ? removeOccurrence(scope) : save(asking.input, scope)
+          }
+        />
+      )}
     </form>
   );
+}
+
+/**
+ * 새 일정의 처음 값. 프로젝트·태그 화면에서 만들면 그 분류를, 캘린더에서 시각을 골랐으면 그 시각을 미리 넣는다.
+ * @param {{ kind: string, id?: string }} view
+ * @param {any} preset
+ */
+function newDraft(view, preset) {
+  const draft = {
+    ...EMPTY_DRAFT,
+    projectId: view.kind === 'project' ? view.id : '',
+    tagIds: view.kind === 'tag' ? [view.id] : [],
+  };
+  if (preset?.startAt) {
+    const allDay = Boolean(preset.allDay);
+    const end = preset.endAt || preset.startAt;
+    Object.assign(draft, {
+      timed: true,
+      allDay,
+      eventStartDate: dateOf(preset.startAt),
+      eventEndDate: dateOf(end),
+      eventStartTime: allDay ? '09:00' : preset.startAt.slice(11, 16),
+      eventEndTime: allDay ? '10:00' : end.slice(11, 16),
+    });
+  } else if (preset?.dueDate) {
+    draft.dueDate = preset.dueDate;
+  }
+  return draft;
 }
 
 /**
@@ -301,18 +631,19 @@ function TaskForm({ initial, isNew, task, onSaved }) {
  * @returns {import('react').JSX.Element | null}
  */
 export default function TaskDetail() {
-  const { selectedTaskId, selectTask, view } = useAppState();
+  const { selectedTaskId, selection, selectTask, view } = useAppState();
   const isNew = selectedTaskId === 'new';
-  // 프로젝트·태그 화면에서 만들면 그 분류를 미리 넣는다.
-  const newInitial = {
-    ...EMPTY,
-    projectId: view.kind === 'project' ? view.id : '',
-    tagIds: view.kind === 'tag' ? [view.id] : [],
-  };
-  const { data, error, showSkeleton, reload } = useLoadedData(
-    () => (isNew ? Promise.resolve(null) : window.api.tasks.get(selectedTaskId)),
-    [selectedTaskId],
-  );
+  const occurrence = selection?.occurrence ?? null;
+  const overrideId = occurrence?.overrideId ?? null;
+  const { data, error, showSkeleton, reload } = useLoadedData(async () => {
+    if (isNew) return null;
+    // 바꾼 회차로 열었으면 그 행의 값(제목·장소 등)을 보이고, 반복 규칙은 원본의 것을 쓴다
+    const [master, override] = await Promise.all([
+      window.api.tasks.get(selectedTaskId),
+      overrideId ? window.api.tasks.get(overrideId) : null,
+    ]);
+    return { master, shown: override ? { ...override, rrule: master.rrule } : master };
+  }, [selectedTaskId, overrideId]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -320,6 +651,8 @@ export default function TaskDetail() {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // 펼친 선택 상자 목록을 Escape로 닫을 때는 목록만 닫고 상세는 둔다(base-select 목록은 화면 안에 그린다)
       if (e.target instanceof Element && e.target.closest('select')?.matches(':open')) return;
+      // 확인 창이 열려 있으면 창만 닫는다(창의 Escape 처리)
+      if (document.querySelector('dialog[open]')) return;
       selectTask(null);
     };
     window.addEventListener('keydown', onKey);
@@ -328,7 +661,15 @@ export default function TaskDetail() {
 
   let body = null;
   if (isNew) {
-    body = <TaskForm key="new" initial={newInitial} isNew onSaved={(t) => selectTask(t.id)} />;
+    body = (
+      <TaskForm
+        key={`new-${selection?.preset?.startAt || selection?.preset?.dueDate || ''}`}
+        initial={newDraft(view, selection?.preset)}
+        isNew
+        onSaved={(t) => selectTask(t.id)}
+        onClosed={() => selectTask(null)}
+      />
+    );
   } else if (showSkeleton) {
     body = (
       <div data-testid="skeleton" aria-hidden="true">
@@ -342,14 +683,17 @@ export default function TaskDetail() {
     );
   } else if (error) {
     body = <ErrorNotice error={error} onRetry={reload} />;
-  } else if (data && data.id === selectedTaskId) {
+  } else if (data && data.master.id === selectedTaskId) {
     body = (
       <TaskForm
-        key={data.id + data.updatedAt}
-        initial={toDraft(data)}
+        key={data.shown.id + data.shown.updatedAt + (occurrence?.recurrenceId || '')}
+        // 반복 칸은 원본 기준(바꾼 회차의 날짜로 규칙을 다시 읽지 않는다)
+        initial={{ ...toDraft(data.shown, occurrence), repeat: toDraft(data.master).repeat }}
         isNew={false}
-        task={data}
+        task={data.master}
+        occurrence={occurrence}
         onSaved={() => reload()}
+        onClosed={() => selectTask(null)}
       />
     );
   }

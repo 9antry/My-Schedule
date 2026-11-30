@@ -934,6 +934,114 @@ textarea:focus-visible {
   margin-top: 20px;
 }
 
+/* 시간 일정 칸(D15 4단계): 날짜 + 시각 한 줄, 종일, 반복 */
+.time-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+
+.field .allday-check {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.repeat-fields > * + * {
+  margin-top: 8px;
+}
+
+.weekday-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.weekday-picks button {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.weekday-picks button:hover {
+  background: var(--hover-bg);
+  border-color: var(--hover-border);
+}
+
+.weekday-picks button[aria-pressed='true'] {
+  border-color: var(--primary-bg);
+  background: var(--primary-bg);
+  color: var(--on-action);
+}
+
+.repeat-end {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+}
+
+.repeat-summary {
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--action-soft);
+  color: var(--action);
+  font-size: 13px;
+}
+
+.occurrence-note {
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--raise);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+
+/* 반복 범위 선택 창(RecurrenceScopeDialog) */
+.scope-choices {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 0;
+  border: 0;
+}
+
+.scope-choice {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.scope-choice:hover {
+  background: var(--hover-bg);
+}
+
+.scope-choice:has(input:checked) {
+  border-color: var(--action);
+  background: var(--selected-bg);
+}
+
+.scope-choice small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
 fieldset.field {
   margin: 0 0 16px;
   padding: 0;
