@@ -38,6 +38,8 @@ export function toMissedItem(r) {
     status: r.status,
     snoozeUntil: r.snooze_until ?? null,
     title: r.o_title ?? r.title,
+    location: r.o_location ?? r.location ?? null,
+    occurrenceKey: r.occurrence_key,
     allDay: Boolean(r.all_day),
     startAt: r.kind === 'event' ? startAt : null,
     endAt: r.kind === 'event' ? endAt : null,
@@ -50,6 +52,36 @@ export function toMissedItem(r) {
           overrideId: r.o_id ?? null,
         }
       : null,
+  };
+}
+
+/** 다시 알림 간격(분, Q11 "10분 뒤 다시") */
+export const SNOOZE_MINUTES = 10;
+
+/**
+ * 다시 알림 기록을 스케줄러가 띄울 Reminder 모양으로 바꾼다(8단계).
+ * minutes는 다시 알릴 시각 기준 시작까지 남은 분이다(지났으면 0 → "지금 시작").
+ * @param {ReturnType<typeof toMissedItem>} m
+ */
+export function snoozedReminder(m) {
+  const minutes =
+    m.kind === 'event' && !m.allDay ? Math.max(0, diffMinutes(m.startAt, m.snoozeUntil)) : 0;
+  return {
+    logId: m.id,
+    taskId: m.taskId,
+    occurrenceKey: m.occurrenceKey,
+    fireAt: m.fireAt,
+    snoozeUntil: m.snoozeUntil,
+    kind: m.kind,
+    title: m.title,
+    startAt: m.startAt,
+    endAt: m.endAt,
+    allDay: m.allDay,
+    location: m.location,
+    dueDate: m.dueDate,
+    recurrenceId: m.open?.recurrenceId ?? null,
+    overrideId: m.open?.overrideId ?? null,
+    minutes,
   };
 }
 
@@ -119,6 +151,28 @@ export function createReminderRepository(
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   });
+
+  /**
+   * 기록에 일정(바꾼 회차면 그 행) 정보를 붙여 읽는다. 지운 일정·완료한 할 일은 뺀다.
+   * @param {string} where 추가 조건(l = reminder_log)
+   * @param {string} order
+   * @param {...unknown} params
+   */
+  const items = (where, order, ...params) =>
+    db
+      .prepare(
+        `SELECT l.*, t.title, t.rrule, t.start_at, t.end_at, t.all_day, t.location,
+                o.id AS o_id, o.title AS o_title, o.start_at AS o_start, o.end_at AS o_end,
+                o.location AS o_location
+         FROM reminder_log l
+         JOIN tasks t ON t.id = l.task_id
+         LEFT JOIN tasks o ON o.recurrence_parent_id = l.task_id
+           AND o.recurrence_id = l.occurrence_key AND o.deleted_at IS NULL
+         WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL
+           AND NOT (l.kind = 'due' AND t.status = 'done') AND ${where}
+         ORDER BY ${order}`,
+      )
+      .all(...params);
 
   const repo = {
     /** 알림 설정(저장한 값 + 기본값) */
@@ -219,20 +273,75 @@ export function createReminderRepository(
      * 지운 일정·완료한 할 일의 기록은 뺀다.
      */
     missedItems() {
-      return db
+      return items(`l.status = 'missed'`, 'l.fire_at').map(toMissedItem);
+    },
+
+    /**
+     * 기록 id. 스케줄러가 띄운 알림의 "10분 뒤 다시"·앱 안 알림 줄에 쓴다.
+     * @param {{ taskId: string, occurrenceKey: string, fireAt: string }} r
+     * @returns {string | null}
+     */
+    idOf(r) {
+      const row = db
         .prepare(
-          `SELECT l.*, t.title, t.rrule, t.start_at, t.end_at, t.all_day, t.status AS task_status,
-                  o.id AS o_id, o.title AS o_title, o.start_at AS o_start, o.end_at AS o_end
-           FROM reminder_log l
-           JOIN tasks t ON t.id = l.task_id
-           LEFT JOIN tasks o ON o.recurrence_parent_id = l.task_id
-             AND o.recurrence_id = l.occurrence_key AND o.deleted_at IS NULL
-           WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL AND l.status = 'missed'
-             AND NOT (l.kind = 'due' AND t.status = 'done')
-           ORDER BY l.fire_at`,
+          `SELECT id FROM reminder_log WHERE deleted_at IS NULL
+           AND task_id = ? AND occurrence_key = ? AND fire_at = ?`,
         )
-        .all()
-        .map(toMissedItem);
+        .get(r.taskId, r.occurrenceKey, r.fireAt);
+      return row ? row.id : null;
+    },
+
+    /**
+     * 다시 알림(8단계): 기록을 snoozed로 바꾸고 다시 알릴 시각을 둔다. 앱을 껐다 켜도 남는다.
+     * 지난 알림·이미 띄운 알림·다시 알린 알림 모두 다시 미룰 수 있다. 확인한 알림(seen)도 된다.
+     * @param {string} id
+     * @param {string} until 'YYYY-MM-DDTHH:mm'
+     */
+    snooze(id, until) {
+      if (typeof id !== 'string')
+        throw new ValidationError({ id: '알림 기록이 올바르지 않습니다.' });
+      const info = db
+        .prepare(
+          `UPDATE reminder_log SET status = 'snoozed', snooze_until = ?, updated_at = ?
+           WHERE id = ? AND deleted_at IS NULL`,
+        )
+        .run(until, now(), id);
+      if (info.changes !== 1) {
+        throw new ValidationError({ id: '알림 기록을 찾지 못했습니다.' });
+      }
+      return { id, snoozeUntil: until };
+    },
+
+    /**
+     * 다시 알릴 때가 된 기록(snooze_until <= until), Reminder 모양으로. 지운 일정·완료한 할 일은 뺀다.
+     * @param {string} until 'YYYY-MM-DDTHH:mm'
+     */
+    dueSnoozes(until) {
+      return items(`l.status = 'snoozed' AND l.snooze_until <= ?`, 'l.snooze_until', until)
+        .map(toMissedItem)
+        .map(snoozedReminder);
+    },
+
+    /**
+     * 가장 이른 다음 다시 알림(snooze_until > after). 없으면 null.
+     * @param {string} after 'YYYY-MM-DDTHH:mm'
+     * @returns {{ at: string, title: string } | null}
+     */
+    nextSnooze(after) {
+      const [row] = items(`l.status = 'snoozed' AND l.snooze_until > ?`, 'l.snooze_until', after);
+      return row ? { at: row.snooze_until, title: row.o_title ?? row.title } : null;
+    },
+
+    /**
+     * 다시 알린 기록을 띄운 것(shown)이나 지난 것(missed)으로 바꾼다.
+     * @param {string} id
+     * @param {'shown' | 'missed'} status
+     */
+    finishSnooze(id, status) {
+      db.prepare(
+        `UPDATE reminder_log SET status = ?, snooze_until = NULL, updated_at = ?
+         WHERE id = ? AND status = 'snoozed'`,
+      ).run(status, now(), id);
     },
 
     /**

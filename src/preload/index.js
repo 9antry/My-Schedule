@@ -92,6 +92,8 @@ const api = Object.freeze({
     next: () => call(IPC.REMINDERS_NEXT),
     /** 지난 알림 목록(일정 제목·시각·열 회차와 함께) */
     missed: () => call(IPC.REMINDERS_MISSED),
+    /** 다시 알림: 그 알림 기록을 지금부터 10분 뒤에 다시 띄운다 { id, snoozeUntil } */
+    snooze: (id) => call(IPC.REMINDERS_SNOOZE, id),
     /**
      * 알림을 눌렀을 때 { taskId, occurrence }를 받는다. 듣기를 끄는 함수를 돌려준다.
      * @param {(payload: { taskId: string, occurrence: object | null }) => void} callback

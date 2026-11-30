@@ -2,6 +2,7 @@
 // D15 4단계: "시간 지정"으로 할 일 일정 ↔ 시간 일정(시작·종료 시각, 종일, 장소)을 바꾸고, 반복을 고른다.
 // 반복 회차로 열었으면 저장·지우기 때 범위(이 일정만 / 이후 / 모두)를 묻는다(Q7).
 // 프로토타입: prototypes/v01-calendar-events/preview-sample.html(승인 5c40546)
+import { Bell } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PRIORITY, TASK_STATUS } from '../../shared/constants.js';
 import { WEEKDAYS, formatMonthDay, weekdayOf } from '../../shared/dates.js';
@@ -106,6 +107,42 @@ function repeatLabel(kind, base) {
  * 반복 입력칸(선택지·요일·끝·요약).
  * @param {{ draft: typeof EMPTY_DRAFT, setRepeat: (patch: object) => void, error?: string, base: string }} props
  */
+/**
+ * 알림을 눌러 열었을 때 상세 맨 위의 알림 줄(v0.2 8단계): 알림 시각·본문과 "10분 뒤 다시".
+ * @param {{ alert: { logId: string | null, at: string, text: string } }} props
+ */
+function AlertBar({ alert }) {
+  const { notify } = useAppState();
+  const [until, setUntil] = useState(/** @type {string | null} */ (null));
+  const [busy, setBusy] = useState(false);
+  const snooze = async () => {
+    setBusy(true);
+    try {
+      const r = await window.api.reminders.snooze(alert.logId);
+      setUntil(r.snoozeUntil);
+    } catch (err) {
+      notify(`다시 알림을 걸지 못했습니다. ${err.message}`, { kind: 'error' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="alert-bar" role="status">
+      <Bell size={16} aria-hidden="true" />
+      <span className="alert-text">
+        {until
+          ? `${until.slice(11, 16)}에 다시 알립니다.`
+          : `${alert.at.slice(11, 16)} 알림 · ${alert.text}`}
+      </span>
+      {alert.logId && !until && (
+        <button type="button" className="small" disabled={busy} onClick={snooze}>
+          10분 뒤 다시
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * 미리 알림 칸(v0.2 5단계): 선택 상자와 그 아래 알림 시각 안내.
  * 프로토타입: prototypes/v02-reminders/preview-sample.html "일정 상세 · 미리 알림"
@@ -794,6 +831,9 @@ export default function TaskDetail() {
           닫기
         </button>
       </h2>
+      {!isNew && selection?.alert && (
+        <AlertBar key={`${selectedTaskId}@${selection.alert.at}`} alert={selection.alert} />
+      )}
       {body}
     </aside>
   );

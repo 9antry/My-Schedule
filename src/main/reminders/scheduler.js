@@ -29,7 +29,7 @@ export const DRIFT_LIMIT_MS = 2 * 60 * 1000;
  *   clearTimeout?: (timer: unknown) => void,
  *   setInterval?: (fn: () => void, ms: number) => unknown,
  *   clearInterval?: (timer: unknown) => void,
- *   show: (reminder: Reminder) => void,
+ *   show: (reminder: Reminder & { logId?: string, again?: boolean }) => void,
  *   showMissed: (list: Reminder[]) => void,
  *   onError?: (err: unknown) => void,
  *   onArm?: () => void,
@@ -79,6 +79,13 @@ export function createReminderScheduler({
     const to = addMinutes(current, 1);
     const shown = [];
     const missed = [];
+    // 다시 알림(8단계): 때가 된 것을 띄운다. 앱이 꺼져 있어 2분 넘게 늦었으면 지난 알림으로 모은다
+    const graceStart = addMinutes(current, -ON_TIME_GRACE_MINUTES);
+    for (const again of r.dueSnoozes(current)) {
+      const late = again.snoozeUntil < graceStart;
+      r.finishSnooze(again.logId, late ? 'missed' : 'shown');
+      (late ? missed : shown).push({ ...again, again: true });
+    }
     if (from < to) {
       const due = reminderFireTimes(r.sources(from, to), from, to, settings);
       const graceFrom = addMinutes(current, -ON_TIME_GRACE_MINUTES);
@@ -87,7 +94,7 @@ export function createReminderScheduler({
         const status = late ? 'missed' : 'shown';
         // 기록부터 넣는다. 이미 있으면(다른 계기로 먼저 처리함) 띄우지 않는다
         if (!r.record({ ...reminder, status })) continue;
-        (late ? missed : shown).push(reminder);
+        (late ? missed : shown).push({ ...reminder, logId: r.idOf(reminder) });
       }
     }
     r.setLastCheckedAt(current);
@@ -107,10 +114,19 @@ export function createReminderScheduler({
       const current = local();
       const from = addMinutes(current, 1);
       const to = addMinutes(current, LOOKAHEAD_HOURS * 60);
-      const upcoming = reminderFireTimes(r.sources(from, to), from, to, r.getSettings());
-      if (upcoming.length) {
-        nextAt = upcoming[0].fireAt;
-        nextTitle = upcoming[0].title;
+      const settings = r.getSettings();
+      const upcoming = settings.enabled
+        ? reminderFireTimes(r.sources(from, to), from, to, settings)
+        : [];
+      // 다시 알림도 다음 알림 후보다(알림을 꺼도 사용자가 직접 미룬 것은 울린다)
+      const snooze = r.nextSnooze(current);
+      const candidates = [
+        ...(upcoming.length ? [{ at: upcoming[0].fireAt, title: upcoming[0].title }] : []),
+        ...(snooze ? [snooze] : []),
+      ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
+      if (candidates.length) {
+        nextAt = candidates[0].at;
+        nextTitle = candidates[0].title;
         // 그 분이 시작되자마자 깨도록 0.5초 더한다
         delay = Math.min(delay, Math.max(0, toLocalDate(nextAt).getTime() - now().getTime() + 500));
       }

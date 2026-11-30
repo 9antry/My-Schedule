@@ -249,3 +249,45 @@ describe('지난 알림 목록(7단계)', () => {
     expect(reminders.missedItems()).toHaveLength(3);
   });
 });
+
+describe('다시 알림(8단계)', () => {
+  it('미루면 snoozed로 바꾸고, 때가 되면 Reminder 모양으로 주고, 끝내면 상태를 바꾼다', () => {
+    const t = tasks.create({
+      title: '회의',
+      startAt: '2026-12-01T10:00',
+      endAt: '2026-12-01T11:00',
+      location: '3층',
+    });
+    const key = { taskId: t.id, occurrenceKey: '2026-12-01T10:00', fireAt: '2026-12-01T09:50' };
+    reminders.record({ ...key, kind: 'event', status: 'shown' });
+    const id = reminders.idOf(key);
+    expect(id).toBeTruthy();
+    expect(reminders.idOf({ ...key, fireAt: '2026-12-01T09:40' })).toBeNull();
+
+    expect(reminders.snooze(id, '2026-12-01T10:00')).toEqual({
+      id,
+      snoozeUntil: '2026-12-01T10:00',
+    });
+    expect(reminders.nextSnooze('2026-12-01T09:55')).toEqual({
+      at: '2026-12-01T10:00',
+      title: '회의',
+    });
+    expect(reminders.nextSnooze('2026-12-01T10:00')).toBeNull();
+    expect(reminders.dueSnoozes('2026-12-01T09:59')).toEqual([]);
+    const [due] = reminders.dueSnoozes('2026-12-01T10:00');
+    expect(due).toMatchObject({
+      logId: id,
+      title: '회의',
+      location: '3층',
+      snoozeUntil: '2026-12-01T10:00',
+      startAt: '2026-12-01T10:00',
+      minutes: 0,
+    });
+    reminders.finishSnooze(id, 'shown');
+    expect(reminders.dueSnoozes('2026-12-01T12:00')).toEqual([]);
+    expect(reminders.listByStatus('shown')).toHaveLength(1);
+    expect(catchErr(() => reminders.snooze('없는-id', '2026-12-01T10:00')).fields).toHaveProperty(
+      'id',
+    );
+  });
+});

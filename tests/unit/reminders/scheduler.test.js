@@ -222,3 +222,46 @@ describe('지난 알림(앱이 꺼져 있던 동안)', () => {
     expect(shown).toEqual([]);
   });
 });
+
+describe('다시 알림(8단계)', () => {
+  it('미룬 알림은 그 시각에 다시 뜨고, 다음 알림 후보가 된다', () => {
+    tasks.create({ title: '미팅', startAt: '2026-12-01T10:00', endAt: '2026-12-01T11:00' });
+    const { scheduler, shown } = makeScheduler('2026-12-01T09:00');
+    scheduler.start();
+    clock.advance(50 * MIN + 1000);
+    expect(shown).toEqual(['미팅@2026-12-01T09:50']);
+    const [log] = reminders.listByStatus('shown');
+    reminders.snooze(log.id, '2026-12-01T10:00');
+    scheduler.refresh();
+    expect(scheduler.next()).toEqual({ fireAt: '2026-12-01T10:00', title: '미팅' });
+    clock.advance(9 * MIN);
+    expect(shown).toHaveLength(1);
+    clock.advance(1 * MIN);
+    expect(shown).toEqual(['미팅@2026-12-01T09:50', '미팅@2026-12-01T09:50']);
+    expect(reminders.listByStatus('shown')).toHaveLength(1);
+    expect(reminders.listByStatus('snoozed')).toEqual([]);
+  });
+
+  it('앱이 꺼져 있어 다시 알릴 때를 넘겼으면 지난 알림으로 모은다', () => {
+    tasks.create({ title: '미팅', startAt: '2026-12-01T10:00', endAt: '2026-12-01T11:00' });
+    const first = makeScheduler('2026-12-01T09:51');
+    first.scheduler.start();
+    reminders.record({
+      taskId: reminders.sources('2026-12-01T00:00', '2026-12-02T00:00').events[0].id,
+      occurrenceKey: '2026-12-01T10:00',
+      fireAt: '2026-12-01T09:50',
+      kind: 'event',
+      status: 'shown',
+    });
+    const [log] = reminders.listByStatus('shown');
+    reminders.snooze(log.id, '2026-12-01T10:01');
+    first.scheduler.stop();
+    reminders.setLastCheckedAt('2026-12-01T09:52');
+
+    const later = makeScheduler('2026-12-01T12:00');
+    later.scheduler.start();
+    expect(later.shown).toEqual([]);
+    expect(later.missed).toEqual([['미팅@2026-12-01T09:50']]);
+    expect(reminders.missedItems().map((m) => m.title)).toEqual(['미팅']);
+  });
+});

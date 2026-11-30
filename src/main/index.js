@@ -16,7 +16,7 @@ import electronUpdater from 'electron-updater';
 import path from 'node:path';
 import { createBackupService } from './backup/service.js';
 import { initDatabase } from './db/index.js';
-import { createReminderRepository } from './db/repositories/reminders.js';
+import { SNOOZE_MINUTES, createReminderRepository } from './db/repositories/reminders.js';
 import { createSettingsRepository } from './db/repositories/settings.js';
 import { DbTooNewError } from './db/migrate.js';
 import { createHandlers } from './ipc/handlers.js';
@@ -50,7 +50,7 @@ import {
   createTrayController,
   readFlag,
 } from './tray.js';
-import { dateOf, localDateTimeString } from '../shared/time.js';
+import { addMinutes, dateOf, localDateTimeString } from '../shared/time.js';
 import { ValidationError } from '../shared/ipc-result.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -162,7 +162,23 @@ const notifier = createNotifier({
   onOpen: (payload) => revealWindow(REMINDER_OPEN_EVENT, payload),
   onOpenMissed: (count) => revealWindow(REMINDER_MISSED_EVENT, { count }),
   onOpenApp: () => revealWindow(),
+  onSnooze: (logId) => snoozeReminder(logId),
 });
+
+/**
+ * 다시 알림(8단계, Q11): 지금부터 10분 뒤에 다시 띄운다. 알림 단추·앱 안 단추가 부른다.
+ * @param {string} logId
+ */
+function snoozeReminder(logId) {
+  const repo = reminderRepo();
+  if (!repo) return null;
+  const until = addMinutes(localDateTimeString(new Date(Date.now() + clockOffset)), SNOOZE_MINUTES);
+  const result = repo.snooze(logId, until);
+  scheduler.refresh();
+  // 열린 화면은 지난 알림 목록·건수를 다시 읽는다
+  for (const win of BrowserWindow.getAllWindows()) win.webContents.send(REMINDER_CHANGED_EVENT);
+  return result;
+}
 const scheduler = createReminderScheduler({
   repo: reminderRepo,
   now: () => new Date(Date.now() + clockOffset),
@@ -296,6 +312,7 @@ function registerIpcHandlers() {
     ipcMain,
     {
       [IPC.REMINDERS_NEXT]: () => scheduler.next(),
+      [IPC.REMINDERS_SNOOZE]: (logId) => snoozeReminder(logId),
       // 창과 시작 설정(v0.2 6단계): 창 닫기(X) 동작
       [IPC.WINDOW_GET_PREFS]: () => ({ closeToTray: closeToTray() }),
       [IPC.WINDOW_SET_PREF]: (key, value) => {

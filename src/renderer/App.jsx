@@ -86,8 +86,9 @@ function AutoBackupNotice() {
 function ReminderOpener() {
   const { selectTask, navigate, dataChanged } = useAppState();
   useEffect(() => {
-    const offOpen = window.api.reminders.onOpen(({ taskId, occurrence }) =>
-      selectTask(taskId, occurrence ? { occurrence } : null),
+    // 알림 줄(alert)도 넘겨 상세 맨 위에 "10분 뒤 다시"를 보인다(8단계)
+    const offOpen = window.api.reminders.onOpen(({ taskId, occurrence, alert }) =>
+      selectTask(taskId, { ...(occurrence ? { occurrence } : {}), ...(alert ? { alert } : {}) }),
     );
     // 지난 알림 요약을 누르면 "오늘" 화면의 지난 알림 목록을 연다(7단계)
     const offMissed = window.api.reminders.onMissed(() => navigate({ kind: 'today' }));

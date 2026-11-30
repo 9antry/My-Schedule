@@ -68,6 +68,7 @@ describe('알림 띄우기', () => {
           endAt: '2026-12-01T11:00',
           overrideId: null,
         },
+        alert: { logId: null, at: '2026-12-01T09:50', text: '10분 뒤 시작 · 10:00–11:00 · 3층' },
       },
     ]);
   });
@@ -87,7 +88,7 @@ describe('알림 띄우기', () => {
   });
 
   it('반복 아닌 일정은 회차 맥락 없이, 지난 알림은 하나로 묶는다', () => {
-    expect(openPayload({ ...event, recurrenceId: null })).toEqual({
+    expect(openPayload({ ...event, recurrenceId: null })).toMatchObject({
       taskId: 'm1',
       occurrence: null,
     });
@@ -151,5 +152,58 @@ describe('앱 안내', () => {
     expect(made[0].options).toEqual({ title: '안내', body: '본문', silent: true });
     made[0].handlers.click();
     expect(opened).toBe(1);
+  });
+});
+
+describe('10분 뒤 다시(8단계)', () => {
+  it('기록 id가 있으면 단추를 달고, 단추를 누르면 그 기록을 미룬다', () => {
+    const { N, made } = fakeNotification();
+    const snoozed = [];
+    const opened = [];
+    const notifier = createNotifier({
+      Notification: N,
+      onOpen: (p) => opened.push(p),
+      onOpenMissed: () => {},
+      onSnooze: (id) => snoozed.push(id),
+    });
+    notifier.show({ ...event, logId: 'log-1' });
+    notifier.show(event);
+    expect(made[0].options.actions).toEqual([{ type: 'button', text: '10분 뒤 다시' }]);
+    expect(made[1].options.actions).toBeUndefined();
+    made[0].handlers.action();
+    expect(snoozed).toEqual(['log-1']);
+    expect(opened).toEqual([]);
+  });
+
+  it('다시 알림은 본문 앞에 "다시 알림"을, 상세 알림 줄에는 다시 알린 시각을', () => {
+    const again = {
+      ...event,
+      logId: 'log-1',
+      again: true,
+      snoozeUntil: '2026-12-01T10:00',
+      minutes: 0,
+    };
+    expect(openPayload(again).alert).toEqual({
+      logId: 'log-1',
+      at: '2026-12-01T10:00',
+      text: '다시 알림 · 지금 시작 · 10:00–11:00 · 3층',
+    });
+    const capture = [];
+    const snoozed = [];
+    const notifier = createNotifier({
+      Notification: null,
+      onOpen: () => {},
+      onOpenMissed: () => {},
+      onSnooze: (id) => snoozed.push(id),
+      capture,
+    });
+    notifier.show(again);
+    expect(capture[0]).toMatchObject({
+      body: '다시 알림 · 지금 시작 · 10:00–11:00 · 3층',
+      again: true,
+      actions: ['10분 뒤 다시'],
+    });
+    capture[0].snooze();
+    expect(snoozed).toEqual(['log-1']);
   });
 });
