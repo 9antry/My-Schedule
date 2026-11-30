@@ -23,7 +23,7 @@
 | 항목 | 값 |
 | :--- | :--- |
 | 프로젝트 이름 | My-Schedule |
-| 목적 | 사내 직원이 개인 업무(할 일)와 일정(캘린더)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 업무관리·일정관리이고, 공유·보고 기능은 2차 후보로 보류한다 |
+| 목적 | 사내 직원이 개인 일정(할 일 일정과 회의·외근 같은 시간 일정)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 일정 관리(할 일·시간 일정·캘린더)이고, 공유·보고 기능은 2차 후보로 보류한다 |
 | 대상 OS | Windows, Mac |
 | 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다. 데이터를 불러오는 동안은 스켈레톤 UI로 표시한다(P9) |
 | 데이터 저장 | DB 서버 없이 각 PC의 SQLite 파일 하나에 저장한다(better-sqlite3, 앱에 포함) |
@@ -88,7 +88,7 @@
 | :--- | :--- | :--- | :--- |
 | `common` | `workflow`, `policy`, `tooling` | 저장소 공통 작업: 작업 절차, 운영 규칙(에이전트 문서 등), 개발 도구·설정 | `docs/process/common-process.md` |
 | `docs` | `manual`, `guide`, `roadmap` | 문서 작업: 사용 설명서, 개발 안내, 로드맵 | `docs/process/docs-process.md` |
-| `app` | `task`, `calendar`, `reminder`, `category`, `backup`, `editor`, `db`, `ui`, `build` | 앱 본체. 순서대로 업무, 일정·캘린더, 알림·트레이, 프로젝트·태그 분류, 백업·복원, Editor 패키지 연동, DB·스키마, 공통 화면, 설치 파일 | `docs/process/app-process.md` |
+| `app` | `task`, `calendar`, `reminder`, `category`, `backup`, `editor`, `db`, `ui`, `build` | 앱 본체. 순서대로 일정(할 일 일정. 코드 이름은 `task`), 시간 일정·캘린더, 알림·트레이, 프로젝트·태그 분류, 백업·복원, Editor 패키지 연동, DB·스키마, 공통 화면, 설치 파일 | `docs/process/app-process.md` |
 
 ## P6. (비움)
 
