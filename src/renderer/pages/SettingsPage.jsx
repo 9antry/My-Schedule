@@ -568,26 +568,32 @@ function ReminderBlock() {
 }
 
 /**
- * 창과 시작(v0.2 6단계): 창 닫기(X) 동작. PC를 켤 때 자동 실행은 9단계에서 더한다.
+ * 창과 시작: 창 닫기(X) 동작(v0.2 6단계), PC를 켤 때 자동 실행(9단계, 설치본에서만).
  * 프로토타입: prototypes/v02-reminders/preview-sample.html "설정 · 알림 칸"의 "창과 시작"
  */
 function WindowBlock() {
   const { data, error, reload } = useLoadedData(() => window.api.appWindow.getPrefs(), []);
-  const [pending, setPending] = useState(/** @type {boolean | null} */ (null));
-  const [saved, setSaved] = useState(/** @type {boolean | null} */ (null));
+  // 저장 응답을 기다리지 않고 바로 보이고(pending), 실패하면 되돌린다
+  const [pending, setPending] = useState(/** @type {Record<string, boolean>} */ ({}));
+  const [saved, setSaved] = useState(null);
   const [notice, setNotice] = useState(null);
-  const closeToTray = pending ?? saved ?? data?.closeToTray ?? true;
+  const prefs = { closeToTray: true, openAtLogin: false, canSetLogin: false, ...data, ...saved };
+  const closeToTray = pending.closeToTray ?? prefs.closeToTray;
+  const openAtLogin = pending.openAtLogin ?? prefs.openAtLogin;
 
-  const change = async (value) => {
-    setPending(value);
+  const change = async (key, value) => {
+    setPending((p) => ({ ...p, [key]: value }));
     try {
-      const next = await window.api.appWindow.setPref('closeToTray', value);
-      setSaved(next.closeToTray);
+      setSaved(await window.api.appWindow.setPref(key, value));
       setNotice(null);
     } catch (err) {
-      setNotice({ kind: 'fail', title: '창 설정을 바꾸지 못했습니다.', body: err.message });
+      setNotice({ kind: 'fail', title: '창과 시작 설정을 바꾸지 못했습니다.', body: err.message });
     } finally {
-      setPending(null);
+      setPending((p) => {
+        const rest = { ...p };
+        delete rest[key];
+        return rest;
+      });
     }
   };
 
@@ -621,7 +627,7 @@ function WindowBlock() {
                   name="close-action"
                   checked={closeToTray}
                   disabled={!data}
-                  onChange={() => change(true)}
+                  onChange={() => change('closeToTray', true)}
                 />
                 트레이로 숨김
               </label>
@@ -631,12 +637,24 @@ function WindowBlock() {
                   name="close-action"
                   checked={!closeToTray}
                   disabled={!data}
-                  onChange={() => change(false)}
+                  onChange={() => change('closeToTray', false)}
                 />
                 앱 종료
               </label>
             </span>
           </div>
+          <Switch
+            id="w-login"
+            label="PC를 켤 때 자동으로 실행"
+            description={
+              prefs.canSetLogin || !data
+                ? '켜면 로그인할 때 창 없이 트레이에서 시작해 알림을 받습니다.'
+                : '켜면 로그인할 때 창 없이 트레이에서 시작해 알림을 받습니다. 개발 실행에서는 바꿀 수 없고 설치된 앱에서만 됩니다.'
+            }
+            checked={openAtLogin}
+            disabled={!data || !prefs.canSetLogin}
+            onChange={(on) => change('openAtLogin', on)}
+          />
         </div>
       )}
       <div aria-live="polite">

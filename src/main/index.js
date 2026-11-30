@@ -51,6 +51,7 @@ import {
   readFlag,
 } from './tray.js';
 import { addMinutes, dateOf, localDateTimeString } from '../shared/time.js';
+import { createLoginItem, startsHidden } from './login-item.js';
 import { ValidationError } from '../shared/ipc-result.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -105,6 +106,17 @@ const tray = createTrayController({
   onOpen: () => revealWindow(),
   onQuit: () => app.quit(),
 });
+
+// ── 자동 실행(v0.2 9단계, 계획 4.7): 설치본에서만. 자동 실행으로 켜지면(--hidden) 창 없이 트레이로 시작한다 ──
+const loginItem = createLoginItem({
+  app,
+  packaged: app.isPackaged,
+  env: process.env,
+  name: APP_USER_MODEL_ID,
+});
+const hiddenStart = startsHidden(process.argv);
+/** 창과 시작 설정(설정 화면) */
+const windowPrefs = () => ({ closeToTray: closeToTray(), ...loginItem.get() });
 
 /** 트레이 툴팁·메뉴를 다음 알림으로 고친다 */
 function updateTray() {
@@ -313,15 +325,21 @@ function registerIpcHandlers() {
     {
       [IPC.REMINDERS_NEXT]: () => scheduler.next(),
       [IPC.REMINDERS_SNOOZE]: (logId) => snoozeReminder(logId),
-      // 창과 시작 설정(v0.2 6단계): 창 닫기(X) 동작
-      [IPC.WINDOW_GET_PREFS]: () => ({ closeToTray: closeToTray() }),
+      // 창과 시작 설정: 창 닫기(X) 동작(6단계), PC를 켤 때 자동 실행(9단계)
+      [IPC.WINDOW_GET_PREFS]: () => windowPrefs(),
       [IPC.WINDOW_SET_PREF]: (key, value) => {
         if (key === 'closeToTray' && typeof value === 'boolean') {
           settingsRepo()?.set(CLOSE_TO_TRAY_KEY, value ? '1' : '0');
+        } else if (key === 'openAtLogin' && typeof value === 'boolean') {
+          if (!loginItem.set(value)) {
+            throw new ValidationError({
+              openAtLogin: '자동 실행은 설치된 앱에서만 바꿀 수 있습니다.',
+            });
+          }
         } else {
           throw new ValidationError({ [String(key)]: '창 설정 값이 올바르지 않습니다.' });
         }
-        return { closeToTray: closeToTray() };
+        return windowPrefs();
       },
     },
     readTestOptions(process.env, app.isPackaged),
@@ -360,7 +378,8 @@ if (!app.requestSingleInstanceLock()) {
     // 자동 백업은 실패해도 앱을 막지 않는다(결과는 설정 화면·알림으로 보여 준다).
     await backup.runAutoBackup();
     autoTimer = setInterval(() => backup.runAutoBackup(), AUTO_CHECK_MS);
-    openWindow();
+    // 자동 실행으로 켜졌으면 창을 만들지 않는다. 트레이 "열기"·알림 누르기·두 번째 실행 때 만든다
+    if (!hiddenStart) openWindow();
     // 트레이는 스케줄러보다 먼저 만든다(스케줄러가 다음 알림을 걸면 툴팁을 고친다)
     tray.create();
 

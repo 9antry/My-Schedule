@@ -1,7 +1,7 @@
 // v0.2 6단계 화면 검사: 트레이 상주, 창 닫기(X) → 숨김, 처음 닫을 때 한 번 안내, 트레이 메뉴 열기·종료.
 // OS 트레이는 화면 검사로 누를 수 없어 메인의 메뉴 항목 click을 직접 부른다(계획 4.8).
 // 알림은 가로챈다(MY_SCHEDULE_TEST_NOTIFY=capture).
-import { expect, test } from '@playwright/test';
+import { _electron as electron, expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import { goTo, makeDataDir, openApp } from './helpers.js';
 
@@ -30,7 +30,8 @@ const notices = (app) =>
       .filter((n) => n.kind === 'notice')
       .map(({ title, body, silent }) => ({ title, body, silent })),
   );
-const trayState = (app) => app.evaluate(() => globalThis.__myScheduleTest.tray.state());
+// 앱이 준비되기 전에는 검사용 고리가 없어 null
+const trayState = (app) => app.evaluate(() => globalThis.__myScheduleTest?.tray.state() ?? null);
 const trayClick = (app, id) =>
   app.evaluate((_e, item) => globalThis.__myScheduleTest.tray.click(item), id);
 
@@ -104,10 +105,63 @@ test('설정에서 "앱 종료"를 고르면 창을 닫을 때 앱이 끝난다'
   await page.screenshot({ path: `${CAPTURE_DIR}/settings-window.png` });
   await group.getByRole('radio', { name: '앱 종료' }).check();
   await expect(block).toContainText('앱이 꺼져 있는 동안에는 알림이 뜨지 않습니다');
-  expect(await page.evaluate(() => window.api.appWindow.getPrefs())).toEqual({
+  expect(await page.evaluate(() => window.api.appWindow.getPrefs())).toMatchObject({
     closeToTray: false,
   });
   const closed = app.waitForEvent('close');
   await closeWindow(app);
   await closed;
+});
+
+test('PC를 켤 때 자동 실행: 개발 실행에서는 막혀 있고, 검사 흉내로는 켜고 끌 수 있다', async () => {
+  const dev = await openApp(dataDir, env);
+  try {
+    await goTo(dev.page, /설정/);
+    const login = dev.page.getByRole('switch', { name: 'PC를 켤 때 자동으로 실행' });
+    await expect(login).toBeDisabled();
+    await expect(login).toHaveAttribute('aria-checked', 'false');
+    await expect(dev.page.getByRole('region', { name: '창과 시작' })).toContainText(
+      '설치된 앱에서만 됩니다',
+    );
+    await dev.page.getByRole('region', { name: '창과 시작' }).scrollIntoViewIfNeeded();
+    await dev.page.screenshot({ path: `${CAPTURE_DIR}/settings-login-dev.png` });
+  } finally {
+    await dev.app.close();
+  }
+
+  const { app, page } = await openApp(dataDir, { ...env, MY_SCHEDULE_TEST_LOGIN: 'fake' });
+  try {
+    await goTo(page, /설정/);
+    const login = page.getByRole('switch', { name: 'PC를 켤 때 자동으로 실행' });
+    await expect(login).toBeEnabled();
+    await login.click();
+    await expect(login).toHaveAttribute('aria-checked', 'true');
+    expect(await page.evaluate(() => window.api.appWindow.getPrefs())).toEqual({
+      closeToTray: true,
+      openAtLogin: true,
+      canSetLogin: true,
+    });
+  } finally {
+    await app.close();
+  }
+});
+
+test('자동 실행(--hidden)으로 켜지면 창 없이 트레이로 시작하고, 트레이 "열기"로 창을 연다', async () => {
+  const exe = process.env.MY_SCHEDULE_E2E_EXE;
+  const app = await electron.launch({
+    ...(exe ? { executablePath: exe, args: ['--hidden'] } : { args: ['.', '--hidden'] }),
+    env: { ...process.env, MY_SCHEDULE_DATA_DIR: dataDir, ...env },
+    colorScheme: 'no-override',
+  });
+  try {
+    await expect.poll(() => trayState(app).then((s) => s?.exists ?? false)).toBe(true);
+    expect(await windowState(app)).toEqual({ count: 0, visible: false });
+    const opened = app.waitForEvent('window');
+    await trayClick(app, 'open');
+    const page = await opened;
+    await page.getByRole('navigation', { name: '메뉴' }).waitFor();
+    await expect.poll(() => windowState(app)).toEqual({ count: 1, visible: true });
+  } finally {
+    await app.close();
+  }
 });
