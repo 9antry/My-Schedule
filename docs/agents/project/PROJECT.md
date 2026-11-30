@@ -30,7 +30,7 @@
 | 외부 패키지 | **적용 여부 미정(보류, 2026-11-28)**. 후보: Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다. 적용이 결정될 때까지 Editor 관련 작업(`vendor/editor-packages/`, P9 "Editor 패키지")은 진행하지 않는다 |
 | 작업 폴더 | 저장소 루트(`.`). 모든 경로는 여기를 기준으로 한다 |
 | 기준 브랜치 | `main` (브랜치 구성 전체는 P11) |
-| 현재 버전 | 이 문서에 적지 않는다. `README.md`를 참고한다 |
+| 현재 버전 | 이 문서에 적지 않는다. `README.md`의 "현재 버전"을 참고한다. 내부 진행 상황은 [STATUS.md](STATUS.md)에 있다 |
 
 ## P2. 세션 이름
 
@@ -70,7 +70,7 @@
 
 | 파일·디렉터리 | 담당 역할 |
 | :--- | :--- |
-| `AGENTS.md`, `CLAUDE.md`, `docs/agents/common/`, `docs/agents/project/PROJECT.md`, `docs/agents/project/RELEASE.md`(배포 가이드), `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
+| `AGENTS.md`, `CLAUDE.md`, `docs/agents/common/`, `docs/agents/project/PROJECT.md`, `docs/agents/project/RELEASE.md`(배포 가이드), `docs/agents/project/STATUS.md`(진행 상황), `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
 | `docs/ROADMAP.md` (우선순위·버전 범위) | 로드맵 |
 | P3의 개발 소스·프로토타입·테스트, 작업 문서(`docs/process/`, `docs/plans/`), 아키텍처 문서, 매뉴얼 | 개발 |
 | 패치노트·배포 이력, `README.md`의 배포 안내 | 개발 (등급 3: 사용자 승인 필요) |
@@ -78,7 +78,8 @@
 | 모든 브랜치 푸시: `user/*`, `integration` (파일 아님) | 사용자(사람). 에이전트는 푸시하지 않는다 |
 | `integration` → `release` → `main` 병합·푸시, 버전 태그, 배포 진행 (파일 아님) | 저장소 관리자(사람, P11) |
 
-- `docs/ROADMAP.md`는 아직 없다. 로드맵 역할이 처음 작업할 때 만든다. 그 전까지 버전 계획 후보는 `README.md`의 "버전 계획"에 있다.
+- `README.md`는 외부 이용자가 보는 문서다. 소개, 설치, 업데이트, 사용 방법, 데이터, 앞으로의 계획처럼 이용자에게 필요한 내용만 적는다. 진행 상황, 결정 기록, 역할·브랜치 같은 프로젝트 내부 정보는 적지 않는다. 진행 상황은 `docs/agents/project/STATUS.md`에, 버전 범위는 `docs/ROADMAP.md`에 둔다.
+- 기능이 바뀌어 사용 방법이 달라지면, 그 기능을 고친 개발이 관리자에게 알리고 관리자가 `README.md`의 사용 방법을 갱신한다.
 
 ## P5. 커밋 메시지 값
 
@@ -218,6 +219,7 @@
 | 2026-11-27 | 공통 문서 v1.3: GitHub PR 대신 로컬 병합으로 변경. 사용자 → `integration`은 병합 세션(새 역할)이, `release`·`main`과 태그는 저장소 관리자(@9antry)가 직접 병합·푸시(P2, P4, P7, P10, P11) |
 | 2026-11-27 | 공통 문서 v1.4: 에이전트는 어떤 브랜치도 푸시하지 않고 "푸시 준비 완료"까지만 보고, 푸시는 사용자가 직접 함(P4, P7, P11) |
 | 2026-11-30 | P1·P5 용어를 "업무"에서 "일정"으로 통일. P10 배포 방식 변경: 저장소 공개 전환, 설정의 "업데이트 확인"으로 GitHub Release 최신 버전과 비교해 앱 안에서 업데이트. P9 네트워크 원칙에 업데이트 확인 예외 추가. P7 검수 서버 실행 명령을 직접 적고, 에이전트 도구 설정 폴더 `.claude/`는 Git에서 뺌 |
+| 2026-11-30 | `README.md`를 외부 이용자용 안내(설치·업데이트·사용 방법)로 바꾸고, 내부 진행 상황은 `STATUS.md`로 옮김(P1, P4) |
 | 2026-11-30 | 배포 절차와 패치노트 작성 규칙을 `docs/RELEASE_LOG.md`에서 배포 가이드 `RELEASE.md`로 옮김. 패치노트는 새 버전을 맨 위에 쌓음(P4, P10) |
 | 2026-11-28 | 기술 스택에 스켈레톤 UI 추가: 데이터 로딩 중 표시 방식, 라이브러리 없이 공용 컴포넌트로 구현(P1, P9) |
 | 2026-11-28 | Editor 패키지 적용 여부를 미정(보류)으로 표시(P1) |
