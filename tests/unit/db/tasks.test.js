@@ -351,13 +351,53 @@ describe('검토 수정 3: 일정 캘린더', () => {
     r.update(late.id, { status: 'done' });
 
     const cal = r.calendar('2026-11-01', '2026-12-12');
-    expect(cal['2026-11-28']).toEqual({ planned: 2, done: 1 });
-    expect(cal['2026-11-27']).toEqual({ planned: 0, done: 1 });
+    // v0.2: 완료한 일정도 마감에 센다
+    expect(cal['2026-11-28']).toEqual({ planned: 0, due: 3, done: 1 });
+    expect(cal['2026-11-27']).toEqual({ planned: 0, due: 0, done: 1 });
     expect(cal['2027-01-15']).toBeUndefined();
 
     const day = r.day('2026-11-28');
-    expect(day.planned.map((t) => t.title).sort()).toEqual(['28일 마감 1', '28일 마감 2']);
+    // 완료한 일정은 마감 묶음 맨 아래
+    expect(day.due.map((t) => t.title)).toEqual([
+      '28일 마감 1',
+      '28일 마감 2',
+      '28일 마감인데 끝냄',
+    ]);
     expect(day.done.map((t) => t.title)).toEqual(['자정 넘어 끝냄']);
     expect(r.day('2026-11-27').done.map((t) => t.title)).toEqual(['28일 마감인데 끝냄']);
+  });
+
+  it('v0.2: 예정은 시작일이 그날인 일정, 같은 날 마감이면 마감에만 센다. 완료도 남고 맨 아래다', async () => {
+    const { db: d } = await makeTestDb();
+    let iso = new Date(2026, 10, 20, 9, 0).toISOString();
+    const r = createTaskRepository(d, { now: () => iso });
+    r.create({ title: '28일 시작', startDate: '2026-11-28', dueDate: '2026-12-02', priority: 2 });
+    r.create({ title: '28일 시작 마감 없음', startDate: '2026-11-28', priority: 3 });
+    r.create({ title: '하루짜리', startDate: '2026-11-28', dueDate: '2026-11-28', priority: 1 });
+    const startedDone = r.create({
+      title: '28일 시작 끝냄',
+      startDate: '2026-11-28',
+      dueDate: '2026-12-04',
+      priority: 1,
+    });
+    const gone = r.create({ title: '지운 일정', startDate: '2026-11-28' });
+    r.remove(gone.id);
+    // 시간 일정은 예정·마감에 세지 않는다
+    r.create({ title: '회의', startAt: '2026-11-28T10:00', endAt: '2026-11-28T11:00' });
+    iso = new Date(2026, 10, 28, 15, 0).toISOString();
+    r.update(startedDone.id, { status: 'done' });
+
+    const cal = r.calendar('2026-11-01', '2026-12-12');
+    expect(cal['2026-11-28']).toEqual({ planned: 3, due: 1, done: 1 });
+    expect(cal['2026-12-04']).toEqual({ planned: 0, due: 1, done: 0 });
+
+    const day = r.day('2026-11-28');
+    expect(day.planned.map((t) => t.title)).toEqual([
+      '28일 시작',
+      '28일 시작 마감 없음',
+      '28일 시작 끝냄',
+    ]);
+    expect(day.due.map((t) => t.title)).toEqual(['하루짜리']);
+    expect(day.done.map((t) => t.title)).toEqual(['28일 시작 끝냄']);
   });
 });

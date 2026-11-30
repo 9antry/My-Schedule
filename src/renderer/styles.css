@@ -1136,13 +1136,46 @@ fieldset.field legend {
   min-height: 32px;
 }
 
+/* 범례: 칩만 두고 설명은 마우스를 올리거나 포커스할 때 안내 문구로 보인다.
+   안내는 칩 오른쪽 끝에 맞춰 아래로 펼쳐 창 오른쪽에서 잘리지 않는다. */
 .cal-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+  gap: 6px;
   margin-left: auto;
+}
+
+.cal-legend-item {
+  position: relative;
+  display: inline-flex;
+  border-radius: 4px;
+  cursor: help;
+}
+
+.cal-legend-tip {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--toast-bg);
+  color: var(--toast-ink);
   font-size: 12px;
-  color: var(--ink-3);
+  line-height: 18px;
+  white-space: nowrap;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--speed) var(--ease),
+    visibility var(--speed) var(--ease);
+}
+
+.cal-legend-item:hover .cal-legend-tip,
+.cal-legend-item:focus-visible .cal-legend-tip {
+  opacity: 1;
+  visibility: visible;
 }
 
 .cal-chip {
@@ -1157,6 +1190,12 @@ fieldset.field legend {
 .cal-chip.plan {
   background: var(--action-soft);
   color: var(--action);
+}
+
+/* 마감: "오늘 마감" 배지와 같은 색 */
+.cal-chip.due {
+  background: var(--soon-soft);
+  color: var(--soon);
 }
 
 .cal-chip.done {
@@ -1940,8 +1979,7 @@ input[type='checkbox']:focus-visible {
     display: none;
   }
 
-  .cal-chip-word,
-  .cal-legend {
+  .cal-chip-word {
     display: none;
   }
 

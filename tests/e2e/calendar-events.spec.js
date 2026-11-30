@@ -67,7 +67,7 @@ test('월 보기 날짜 칸과 고른 날 목록에 시간 일정·반복 회차
     await page.reload();
     await goTo(page, '메인');
     const cell = page.locator(`[data-date="${today}"]`);
-    await expect(cell).toHaveAttribute('aria-label', /시간 일정 2건, 예정 1건/);
+    await expect(cell).toHaveAttribute('aria-label', /시간 일정 2건, 예정 0건, 마감 1건/);
     await expect(cell).toContainText('워크숍');
     await expect(cell).toContainText('23:00주간 회의 ↻');
 

@@ -2,7 +2,7 @@
 // 시간 일정(D15)은 완료 체크 대신 시계 표시를 두고(Q1), 마감 대신 시작 시각·반복 요약을 보인다.
 import { useState } from 'react';
 import { PRIORITY } from '../../shared/constants.js';
-import { diffDays, formatMonthDay } from '../../shared/dates.js';
+import { diffDays, formatMonthDay, localDateOf } from '../../shared/dates.js';
 import { describeRule } from '../../shared/rrule-presets.js';
 import { dateOf, timeOf } from '../../shared/time.js';
 import Checkbox from './ui/Checkbox.jsx';
@@ -36,7 +36,8 @@ function EventWhen({ task }) {
  */
 function DueBadge({ task, today }) {
   if (task.status === 'done') {
-    const day = task.completedAt ? formatMonthDay(task.completedAt.slice(0, 10)) : '';
+    // 완료 시각은 UTC ISO라 로컬 날짜로 바꿔 보인다(한국 0~9시에 끝내면 UTC로는 전날이다)
+    const day = task.completedAt ? formatMonthDay(localDateOf(task.completedAt)) : '';
     return <span className="meta">{day ? `${day} 완료` : '완료'}</span>;
   }
   if (!task.dueDate) return <span className="meta">마감 없음</span>;
