@@ -1,6 +1,11 @@
 // 화면에 여는 API. 화면은 window.api로만 메인과 주고받는다(P9).
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, UPDATE_PROGRESS_EVENT } from '../shared/constants.js';
+import {
+  IPC,
+  REMINDER_MISSED_EVENT,
+  REMINDER_OPEN_EVENT,
+  UPDATE_PROGRESS_EVENT,
+} from '../shared/constants.js';
 import { unwrapResult } from '../shared/ipc-result.js';
 
 /**
@@ -82,6 +87,24 @@ const api = Object.freeze({
     list: (status) => call(IPC.REMINDERS_LIST, status),
     /** 알림 기록을 확인함으로 표시 */
     markSeen: (ids) => call(IPC.REMINDERS_MARK_SEEN, ids),
+    /**
+     * 알림을 눌렀을 때 { taskId, occurrence }를 받는다. 듣기를 끄는 함수를 돌려준다.
+     * @param {(payload: { taskId: string, occurrence: object | null }) => void} callback
+     */
+    onOpen: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on(REMINDER_OPEN_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_OPEN_EVENT, listener);
+    },
+    /**
+     * 지난 알림 요약을 눌렀을 때 { count }를 받는다. 듣기를 끄는 함수를 돌려준다.
+     * @param {(payload: { count: number }) => void} callback
+     */
+    onMissed: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on(REMINDER_MISSED_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_MISSED_EVENT, listener);
+    },
   }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */

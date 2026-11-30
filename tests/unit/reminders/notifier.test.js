@@ -1,0 +1,124 @@
+// v0.2 3단계 검사: 알림 띄우기(가짜 Notification)와 검사용 실행 옵션.
+import { describe, expect, it } from 'vitest';
+import { createNotifier, openPayload } from '../../../src/main/reminders/notifier.js';
+import { readReminderTestOptions } from '../../../src/main/reminders/test-options.js';
+
+const event = {
+  taskId: 'm1',
+  occurrenceKey: '2026-12-01T10:00',
+  fireAt: '2026-12-01T09:50',
+  kind: 'event',
+  title: '주간 회의',
+  startAt: '2026-12-01T10:00',
+  endAt: '2026-12-01T11:00',
+  allDay: false,
+  location: '3층',
+  dueDate: null,
+  recurrenceId: '2026-12-01T10:00',
+  overrideId: null,
+  minutes: 10,
+};
+
+/** 가짜 Electron Notification */
+function fakeNotification() {
+  const made = [];
+  class N {
+    static isSupported() {
+      return true;
+    }
+    constructor(options) {
+      this.options = options;
+      this.handlers = {};
+      this.shown = false;
+      made.push(this);
+    }
+    on(name, fn) {
+      this.handlers[name] = fn;
+    }
+    show() {
+      this.shown = true;
+    }
+  }
+  return { N, made };
+}
+
+describe('알림 띄우기', () => {
+  it('제목·본문으로 띄우고, 누르면 회차 맥락을 넘긴다', () => {
+    const { N, made } = fakeNotification();
+    const opened = [];
+    const notifier = createNotifier({
+      Notification: N,
+      onOpen: (p) => opened.push(p),
+      onOpenMissed: () => {},
+    });
+    notifier.show(event);
+    expect(made[0].options).toEqual({
+      title: '주간 회의',
+      body: '10분 뒤 시작 · 10:00–11:00 · 3층',
+      silent: false,
+    });
+    expect(made[0].shown).toBe(true);
+    made[0].handlers.click();
+    expect(opened).toEqual([
+      {
+        taskId: 'm1',
+        occurrence: {
+          recurrenceId: '2026-12-01T10:00',
+          startAt: '2026-12-01T10:00',
+          endAt: '2026-12-01T11:00',
+          overrideId: null,
+        },
+      },
+    ]);
+  });
+
+  it('반복 아닌 일정은 회차 맥락 없이, 지난 알림은 하나로 묶는다', () => {
+    expect(openPayload({ ...event, recurrenceId: null })).toEqual({
+      taskId: 'm1',
+      occurrence: null,
+    });
+    const { N, made } = fakeNotification();
+    const missed = [];
+    const notifier = createNotifier({
+      Notification: N,
+      onOpen: () => {},
+      onOpenMissed: (n) => missed.push(n),
+    });
+    notifier.showMissed([event, { ...event, title: '보고서', kind: 'due', dueDate: '2026-12-01' }]);
+    expect(made[0].options.title).toBe('지난 알림 2건');
+    expect(made[0].options.body).toBe('주간 회의 외 1건. 앱이 꺼져 있던 동안 지난 알림입니다.');
+    made[0].handlers.click();
+    expect(missed).toEqual([2]);
+  });
+
+  it('검사 실행(capture)은 띄우지 않고 모은다', () => {
+    const { N, made } = fakeNotification();
+    const capture = [];
+    const notifier = createNotifier({
+      Notification: N,
+      onOpen: () => {},
+      onOpenMissed: () => {},
+      capture,
+    });
+    notifier.show(event);
+    expect(made).toEqual([]);
+    expect(capture[0]).toMatchObject({
+      title: '주간 회의',
+      kind: 'event',
+      fireAt: '2026-12-01T09:50',
+    });
+  });
+});
+
+describe('검사용 실행 옵션', () => {
+  it('설치본에서는 무시하고, 개발·검사 실행에서만 읽는다', () => {
+    const env = { MY_SCHEDULE_TEST_NOTIFY: 'capture', MY_SCHEDULE_TEST_NOW: '2030-03-04T09:00' };
+    expect(readReminderTestOptions(env, true)).toEqual({ capture: false, startAt: null });
+    const o = readReminderTestOptions(env, false);
+    expect(o.capture).toBe(true);
+    expect(o.startAt.getHours()).toBe(9);
+    expect(
+      readReminderTestOptions({ MY_SCHEDULE_TEST_NOW: '2030-03-04' }, false).startAt,
+    ).toBeNull();
+  });
+});

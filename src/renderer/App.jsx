@@ -79,6 +79,28 @@ function AutoBackupNotice() {
 }
 
 /**
+ * 알림을 누르면 그 일정(반복이면 그 회차)을 상세로 연다(v0.2 3단계).
+ * 지난 알림 요약을 누르면 건수를 알린다(지난 알림 목록 화면은 7단계).
+ * @returns {null}
+ */
+function ReminderOpener() {
+  const { selectTask, notify } = useAppState();
+  useEffect(() => {
+    const offOpen = window.api.reminders.onOpen(({ taskId, occurrence }) =>
+      selectTask(taskId, occurrence ? { occurrence } : null),
+    );
+    const offMissed = window.api.reminders.onMissed(({ count }) =>
+      notify(`앱이 꺼져 있던 동안 지난 알림이 ${count}건 있습니다.`),
+    );
+    return () => {
+      offOpen();
+      offMissed();
+    };
+  }, [selectTask, notify]);
+  return null;
+}
+
+/**
  * 사이드바(접힘 상태)와 본문 배치.
  * @returns {import('react').JSX.Element}
  */
@@ -113,6 +135,7 @@ export default function App() {
       <Shell />
       <AppToasts />
       <AutoBackupNotice />
+      <ReminderOpener />
     </AppStateProvider>
   );
 }

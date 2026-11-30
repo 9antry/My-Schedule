@@ -1,9 +1,21 @@
 // 앱 시작점: 한 개만 실행, 보안 설정, DB 준비, IPC 등록, 창 생성.
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeTheme,
+  Notification,
+  powerMonitor,
+  session,
+  shell,
+} from 'electron';
 import electronUpdater from 'electron-updater';
 import path from 'node:path';
 import { createBackupService } from './backup/service.js';
 import { initDatabase } from './db/index.js';
+import { createReminderRepository } from './db/repositories/reminders.js';
 import { createSettingsRepository } from './db/repositories/settings.js';
 import { DbTooNewError } from './db/migrate.js';
 import { createHandlers } from './ipc/handlers.js';
@@ -19,6 +31,10 @@ import {
   readUpdateTestOptions,
 } from './updater.js';
 import { appMenuTemplate, attachDevShortcuts } from './menu.js';
+import { APP_USER_MODEL_ID, createNotifier } from './reminders/notifier.js';
+import { createReminderScheduler } from './reminders/scheduler.js';
+import { readReminderTestOptions } from './reminders/test-options.js';
+import { IPC, REMINDER_OPEN_EVENT, REMINDER_MISSED_EVENT } from '../shared/constants.js';
 import { createMainWindow } from './window.js';
 
 // 개발 실행(electron-vite dev)일 때만 값이 있다.
@@ -41,6 +57,86 @@ const backup = createBackupService({ store, paths });
 const AUTO_CHECK_MS = 60 * 60 * 1000;
 /** @type {NodeJS.Timeout | null} */
 let autoTimer = null;
+
+// ── 알림(v0.2 3단계, 계획 docs/plans/9antry/2026-11-30-reminders-tray.md 4.2) ──
+const reminderTest = readReminderTestOptions(process.env, app.isPackaged);
+// 검사 실행은 지금 시각을 정해 시작하고, 검사가 앞당길 수 있게 어긋남(ms)을 둔다(설치본에서는 0 그대로)
+let clockOffset = reminderTest.startAt ? reminderTest.startAt.getTime() - Date.now() : 0;
+/** @type {Array<object> | null} 검사 실행에서 가로챈 알림 */
+const capturedNotifications = reminderTest.capture ? [] : null;
+let reminderRepoCache = { db: null, repo: null };
+const reminderRepo = () => {
+  if (!store.db) return null;
+  if (reminderRepoCache.db !== store.db) {
+    reminderRepoCache = { db: store.db, repo: createReminderRepository(store.db) };
+  }
+  return reminderRepoCache.repo;
+};
+
+/**
+ * 창을 보이고 앞으로 가져온다(없으면 만든다). 다 그린 뒤 화면에 이벤트를 보낸다.
+ * @param {string} [channel]
+ * @param {unknown} [payload]
+ */
+function revealWindow(channel, payload) {
+  let [win] = BrowserWindow.getAllWindows();
+  const send = () => channel && win.webContents.send(channel, payload);
+  if (!win) {
+    win = openWindow();
+    win.webContents.once('did-finish-load', send);
+    return;
+  }
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+  send();
+}
+
+const notifier = createNotifier({
+  Notification,
+  capture: capturedNotifications,
+  onOpen: (payload) => revealWindow(REMINDER_OPEN_EVENT, payload),
+  onOpenMissed: (count) => revealWindow(REMINDER_MISSED_EVENT, { count }),
+});
+const scheduler = createReminderScheduler({
+  repo: reminderRepo,
+  now: () => new Date(Date.now() + clockOffset),
+  show: (r) => notifier.show(r),
+  showMissed: (list) => notifier.showMissed(list),
+  onError: (err) => console.error('알림 스케줄러 오류', err),
+});
+
+/** 저장하면 알림을 다시 계산하는 IPC(일정·회차·설정·되살리기) */
+const RESCHEDULE_CHANNELS = new Set([
+  IPC.TASKS_CREATE,
+  IPC.TASKS_UPDATE,
+  IPC.TASKS_REMOVE,
+  IPC.TASKS_RESTORE,
+  IPC.TASKS_PURGE,
+  IPC.TASKS_EDIT_OCCURRENCE,
+  IPC.TASKS_REMOVE_OCCURRENCE,
+  IPC.REMINDERS_SET_SETTINGS,
+  IPC.BACKUP_RESTORE,
+]);
+
+/**
+ * 처리기가 끝난 뒤 알림을 다시 계산하도록 감싼다.
+ * @param {Record<string, (...args: unknown[]) => unknown>} handlers
+ */
+function withReschedule(handlers) {
+  return Object.fromEntries(
+    Object.entries(handlers).map(([channel, fn]) => [
+      channel,
+      RESCHEDULE_CHANNELS.has(channel)
+        ? async (...args) => {
+            const result = await fn(...args);
+            scheduler.refresh();
+            return result;
+          }
+        : fn,
+    ]),
+  );
+}
 
 /**
  * DB를 연다. 실패하면 안내를 띄우고 앱을 끝낸다. 이때 데이터 파일은 바꾸지 않는다.
@@ -108,17 +204,19 @@ function updateHandlers() {
 function registerIpcHandlers() {
   registerHandlers(
     ipcMain,
-    createHandlers({
-      store,
-      backup,
-      dialogs: createDialogs(dialog, process.env, app.isPackaged, app.getPath('documents')),
-      onThemeChange: applyTheme,
-      appInfo: () => ({
-        name: app.getName(),
-        version: app.getVersion(),
-        dataDir: paths.baseDir,
+    withReschedule(
+      createHandlers({
+        store,
+        backup,
+        dialogs: createDialogs(dialog, process.env, app.isPackaged, app.getPath('documents')),
+        onThemeChange: applyTheme,
+        appInfo: () => ({
+          name: app.getName(),
+          version: app.getVersion(),
+          dataDir: paths.baseDir,
+        }),
       }),
-    }),
+    ),
     readTestOptions(process.env, app.isPackaged),
   );
   registerHandlers(ipcMain, updateHandlers(), readTestOptions(process.env, app.isPackaged));
@@ -132,9 +230,13 @@ if (!app.requestSingleInstanceLock()) {
     const [win] = BrowserWindow.getAllWindows();
     if (win) {
       if (win.isMinimized()) win.restore();
+      win.show();
       win.focus();
     }
   });
+
+  // Windows 알림에 앱 이름·아이콘이 나오도록 앱 ID를 정한다(설치본 바로 가기와 같은 ID)
+  if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID);
 
   app.whenReady().then(async () => {
     // 창 위 메뉴 막대를 없앤다(Mac은 앱 이름·편집 메뉴만). menu.js 참고
@@ -154,6 +256,22 @@ if (!app.requestSingleInstanceLock()) {
     autoTimer = setInterval(() => backup.runAutoBackup(), AUTO_CHECK_MS);
     openWindow();
 
+    // 알림 스케줄러: 지난 알림을 찾고 다음 알림을 건다. 절전에서 깨거나 잠금을 풀면 다시 계산한다
+    scheduler.start();
+    powerMonitor.on('resume', () => scheduler.refresh());
+    powerMonitor.on('unlock-screen', () => scheduler.refresh());
+    // 검사 실행에서만: 가로챈 알림과 시계 앞당기기를 메인에 둔다(app.evaluate로 쓴다)
+    if (capturedNotifications) {
+      globalThis.__myScheduleTest = {
+        notifications: capturedNotifications,
+        advance(ms) {
+          clockOffset += ms;
+          scheduler.refresh();
+        },
+        nextAt: () => scheduler.nextAt(),
+      };
+    }
+
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) openWindow();
     });
@@ -166,6 +284,7 @@ if (!app.requestSingleInstanceLock()) {
   // 끝낼 때 DB를 닫아 WAL 내용을 본 파일에 반영한다.
   app.on('will-quit', () => {
     if (autoTimer) clearInterval(autoTimer);
+    scheduler.stop();
     if (store.db?.open) store.db.close();
     store.db = null;
   });

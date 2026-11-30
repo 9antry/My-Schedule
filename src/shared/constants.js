@@ -107,5 +107,10 @@ export const BACKUP_ERRORS = Object.freeze({
 /** 메인 → 화면 알림 채널(업데이트 받기 진행률). IPC 처리기가 아니라 이벤트다. */
 export const UPDATE_PROGRESS_EVENT = 'update:progress';
 
+/** 메인 → 화면: 알림을 눌러 일정(회차)을 연다 { taskId, occurrence } */
+export const REMINDER_OPEN_EVENT = 'reminder:open';
+/** 메인 → 화면: 지난 알림 요약을 눌렀다 { count } */
+export const REMINDER_MISSED_EVENT = 'reminder:missed';
+
 /** 업데이트를 받는 공개 저장소(P10). 토큰 없이 읽는다. */
 export const UPDATE_REPO = Object.freeze({ owner: '9antry', repo: 'My-Schedule' });
