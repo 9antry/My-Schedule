@@ -2253,6 +2253,16 @@ input[type='checkbox']:focus-visible {
   cursor: ns-resize;
 }
 
+/* 짧은 일정(그린 높이 34px 미만, 15분짜리는 14px): 위아래 여백 없이 한 줄을 가운데에 */
+.tg-event.short {
+  display: flex;
+  align-items: center;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 11px;
+  line-height: 13px;
+}
+
 .tg-event.short .tg-event-title {
   white-space: nowrap;
 }
