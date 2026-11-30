@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 공용 화면 부품 1단계(Dialog·TextField) 프로토타입</title>
+<style>
+  /* 공용 화면 부품 1단계. 새 패키지 없음.
+     - Dialog: 네이티브 <dialog>의 showModal(). 뒤 화면은 inert(누를 수 없음), Tab은 창 안에서만 돈다,
+       Escape로 닫고, 닫으면 연 버튼으로 포커스를 돌려준다. 이름(aria-labelledby)·설명(aria-describedby) 연결.
+       덮개는 ::backdrop. 모양은 지금 확인 창(.backdrop/.dialog)과 같다.
+     - ConfirmDialog: Dialog 위에 "취소(기본 포커스) / 위험 동작" 버튼 두 개.
+     - TextField: label·입력·오류 문구를 묶는다. 오류가 있으면 aria-invalid와 aria-describedby(오류 문구 id)를 건다.
+     같은 화면을 라이트(왼쪽)·다크(오른쪽)로 나란히 보인다. 각 칸의 확인 창은 모양 비교용으로 펼쳐 둔 것이고,
+     "열기" 버튼은 실제 모달로 띄운다. */
+  .theme-light {
+    color-scheme: light;
+    --paper: #ffffff; --sheet: #ffffff; --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e; --rule: #e0e4e9;
+    --action: #2f5fd0; --on-action: #ffffff; --stamp: #b3342c;
+    --danger-bg: #b3342c; --danger-hover: #992c25;
+    --hover-bg: #f1f4f8; --pressed-bg: #e3e8ef; --primary-bg: #2f5fd0;
+    --backdrop: rgba(29, 39, 51, 0.32); --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+  }
+  .theme-dark {
+    color-scheme: dark;
+    --paper: #17191c; --sheet: #1e2125; --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3; --rule: #30353c;
+    --action: #7ea4f6; --on-action: #ffffff; --stamp: #ec7a72;
+    --danger-bg: #b3342c; --danger-hover: #c2443b;
+    --hover-bg: #2f343c; --pressed-bg: #2b3038; --primary-bg: #3a68cc;
+    --backdrop: rgba(0, 0, 0, 0.5); --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; background: #8a919a; }
+  .review-bar { padding: 8px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  #root { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px; }
+  .frame { position: relative; font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper); border-radius: 14px; padding: 24px; min-height: 720px; }
+  .frame h2 { margin: 0 0 16px; font-size: 16px; font-weight: 500; }
+  .frame h4 { margin: 24px 0 8px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+  button, input { font: inherit; color: inherit; }
+  input { min-height: 32px; padding: 4px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); width: 100%; }
+  input:focus { border-color: var(--action); outline: none; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  input:focus-visible { outline-offset: 0; }
+  .field { margin-bottom: 16px; max-width: 384px; }
+  .field label { display: block; margin-bottom: 4px; font-size: 12px; color: var(--ink-2); }
+  .field [aria-invalid='true'] { border-color: var(--stamp); }
+  .ghost, .danger-button, .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px; border-radius: 8px; white-space: nowrap; cursor: pointer; }
+  .ghost { border: 1px solid var(--rule); background: var(--sheet); }
+  .ghost:hover { background: var(--hover-bg); }
+  .danger-button { padding: 0 16px; border: 0; background: var(--danger-bg); color: var(--on-action); font-weight: 500; }
+  .danger-button:hover { background: var(--danger-hover); }
+  .primary { padding: 0 16px; border: 0; background: var(--primary-bg); color: var(--on-action); font-weight: 500; }
+  .small { min-height: 28px; padding: 0 8px; font-size: 13px; }
+  .name-form { display: grid; gap: 8px; max-width: 260px; }
+  .name-form-actions { display: flex; gap: 8px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .demo-row { display: flex; gap: 8px; align-items: center; }
+
+  /* ══ 이번 변경(src/renderer/components/ui/ui.css로 간다) ══ */
+  .ui-dialog {
+    width: min(460px, 92vw); max-width: none; padding: 24px;
+    border: 1px solid var(--rule); border-radius: 14px;
+    background: var(--sheet); color: var(--ink); box-shadow: var(--shadow);
+  }
+  .ui-dialog.danger { border-top: 4px solid var(--stamp); }
+  .ui-dialog::backdrop { background: var(--backdrop); }
+  .ui-dialog h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
+  .ui-dialog p { margin: 0 0 12px; }
+  .ui-dialog .warn { color: var(--stamp); font-weight: 500; }
+  .ui-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  /* 모양 비교용으로 칸 안에 펼친 창 */
+  .ui-dialog.inline-demo { position: static; display: block; margin: 0; }
+
+  .ui-field-error { margin-top: 4px; font-size: 12px; color: var(--stamp); }
+  .ui-field [aria-invalid='true'] { border-color: var(--stamp); }
+</style>
+</head>
+<body>
+<div class="review-bar">공용 화면 부품 1단계 프로토타입 · 왼쪽 라이트, 오른쪽 다크 · "확인 창 열기"로 실제 모달을 띄워 Tab·Escape·뒤 화면 누르기를 해 본다</div>
+<div id="root"></div>
+<script>
+  let seq = 0;
+  /** TextField: label + input + 오류 문구. 오류가 있으면 aria-invalid·aria-describedby를 건다. */
+  function textField({ label, value = '', error = '', hideLabel = false, className = 'field' }) {
+    const id = `tf-${++seq}`;
+    const errId = `${id}-error`;
+    const wrap = document.createElement('div');
+    wrap.className = `ui-field ${className}`;
+    wrap.innerHTML = `<label for="${id}" class="${hideLabel ? 'visually-hidden' : ''}">${label}</label>
+      <input id="${id}" value="${value}" ${error ? `aria-invalid="true" aria-describedby="${errId}"` : ''} />
+      ${error ? `<div id="${errId}" class="ui-field-error">${error}</div>` : ''}`;
+    return wrap;
+  }
+
+  /** Dialog: showModal()로 띄운다. Escape(취소)는 onCancel, 닫으면 연 곳으로 포커스를 돌려준다. */
+  function openDialog({ theme, title, warning, body, confirmLabel }) {
+    const back = document.activeElement;
+    const d = document.createElement('dialog');
+    const id = `dlg-${++seq}`;
+    d.className = `ui-dialog danger ${theme}`;
+    d.setAttribute('role', 'alertdialog');
+    d.setAttribute('aria-labelledby', `${id}-title`);
+    d.setAttribute('aria-describedby', `${id}-desc`);
+    d.innerHTML = `<h3 id="${id}-title">${title}</h3>
+      <div id="${id}-desc">${warning ? `<p class="warn">${warning}</p>` : ''}<p>${body}</p></div>
+      <div class="ui-dialog-buttons"><button type="button" class="ghost" data-act="cancel">취소</button>
+      <button type="button" class="danger-button" data-act="ok">${confirmLabel}</button></div>`;
+    const close = (how) => { d.close(); d.remove(); back?.focus(); window.lastClose = how; };
+    d.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); close('escape'); } });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); close('cancel'); });
+    d.addEventListener('click', (e) => { const act = e.target.closest('button')?.dataset.act; if (act) close(act); });
+    document.body.append(d);
+    d.showModal();
+    d.querySelector('[data-act="cancel"]').focus();
+    return d;
+  }
+
+  for (const theme of ['theme-light', 'theme-dark']) {
+    const f = document.createElement('section');
+    f.className = `frame ${theme}`;
+    f.innerHTML = `<h2>${theme === 'theme-light' ? '라이트' : '다크'}</h2>`;
+
+    f.insertAdjacentHTML('beforeend', '<h4>TextField: 업무 상세 제목(오류 상태)</h4>');
+    f.append(textField({ label: '제목', error: '제목을 적어 주세요.' }));
+    f.append(textField({ label: '설명(정상 상태)', value: '회의 자료 초안' }));
+
+    f.insertAdjacentHTML('beforeend', '<h4>TextField: 이름 양식(사이드바·프로젝트 화면, label은 숨김)</h4>');
+    const nf = document.createElement('form');
+    nf.className = 'name-form';
+    nf.append(textField({ label: '프로젝트 이름', value: '신입 교육', hideLabel: true, className: '', error: '같은 이름의 프로젝트가 이미 있습니다.' }));
+    nf.insertAdjacentHTML('beforeend', '<div class="name-form-actions"><button type="button" class="primary small">저장</button><button type="button" class="ghost small">취소</button></div>');
+    f.append(nf);
+
+    f.insertAdjacentHTML('beforeend', '<h4>ConfirmDialog(모양 비교용으로 펼침)</h4>');
+    f.insertAdjacentHTML('beforeend', `<div class="ui-dialog danger inline-demo" role="presentation">
+      <h3>"신입 교육" 프로젝트를 영구 삭제할까요?</h3>
+      <div><p class="warn">프로젝트는 보존되지 않고 영구 삭제됩니다. 되돌릴 수 없습니다.</p>
+      <p>안의 업무 1건은 지우지 않고 남기며, "프로젝트 없음"이 됩니다.</p></div>
+      <div class="ui-dialog-buttons"><button type="button" class="ghost">취소</button><button type="button" class="danger-button">영구 삭제</button></div></div>`);
+
+    f.insertAdjacentHTML('beforeend', '<h4>실제 모달</h4>');
+    const row = document.createElement('div');
+    row.className = 'demo-row';
+    const open = document.createElement('button');
+    open.type = 'button'; open.className = 'ghost'; open.textContent = '확인 창 열기'; open.dataset.open = theme;
+    open.onclick = () => openDialog({ theme, title: '"회의" 태그를 지울까요?', body: '지우면 모든 업무에서 이 태그가 떨어집니다.', confirmLabel: '지우기' });
+    const behind = document.createElement('button');
+    behind.type = 'button'; behind.className = 'ghost'; behind.textContent = '뒤 화면 버튼'; behind.dataset.behind = theme;
+    behind.onclick = () => { window.behindClicks = (window.behindClicks || 0) + 1; };
+    row.append(open, behind);
+    f.append(row);
+    document.getElementById('root').append(f);
+  }
+</script>
+</body>
+</html>
