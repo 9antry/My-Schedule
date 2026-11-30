@@ -54,6 +54,8 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
     priority: '',
     sort: DEFAULT_TASK_SORT,
     includeDone: false,
+    // 끝난 시간 일정 보기(Q10, 기본 숨김)
+    includePast: false,
   });
   const setFilter = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }));
   const setQuery = useCallback(
@@ -159,6 +161,12 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
           className="inline"
           checked={filters.includeDone}
           onChange={(e) => setFilter('includeDone')(e.target.checked)}
+        />
+        <Checkbox
+          label="지난 시간 일정 포함"
+          className="inline"
+          checked={filters.includePast}
+          onChange={(e) => setFilter('includePast')(e.target.checked)}
         />
       </div>
       <section aria-busy={showSkeleton}>{body}</section>

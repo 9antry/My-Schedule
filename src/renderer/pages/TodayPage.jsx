@@ -1,6 +1,9 @@
 // "오늘" 화면(앱 첫 화면). 큰 날짜 제목 아래에 칸 목록을 차례로 그린다.
+// D15 5단계: 맨 위에 "오늘 시간 일정"(종일 → 시각 순, 지난 회차는 흐리게, 진행 중 표시)을 더한다.
+import { localDateTimeString } from '../../shared/time.js';
 import { TODAY_SECTION_KEYS } from '../../shared/today.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
+import EventRow from '../components/EventRow.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
 import { useCategories } from '../hooks/useCategories.js';
@@ -45,7 +48,51 @@ export default function TodayPage() {
     [today, dataVersion],
   );
 
-  const total = data ? data.reduce((n, s) => n + s.openCount, 0) : null;
+  const events = useLoadedData(
+    () => window.api.tasks.occurrences(today, today),
+    [today, dataVersion],
+  );
+  const now = localDateTimeString();
+
+  // 챙길 일정: 열린 할 일 + 오늘 시간 일정 회차
+  const total =
+    data && events.data ? data.reduce((n, s) => n + s.openCount, 0) + events.data.length : null;
+
+  let eventSection;
+  if (events.showSkeleton) {
+    eventSection = (
+      <section className="section events">
+        <h2>오늘 시간 일정</h2>
+        <SkeletonList rows={2} label="오늘 시간 일정 불러오는 중" />
+      </section>
+    );
+  } else if (events.error) {
+    eventSection = <ErrorNotice error={events.error} onRetry={events.reload} />;
+  } else if (events.data) {
+    eventSection = (
+      <section className="section events" aria-label="오늘 시간 일정">
+        <h2>
+          오늘 시간 일정 <span className="n">{events.data.length}건</span>
+        </h2>
+        {events.data.length ? (
+          <ul className="rows">
+            {events.data.map((o) => (
+              <EventRow
+                key={`${o.taskId}@${o.recurrenceId || o.startAt}`}
+                occurrence={o}
+                day={today}
+                now={now}
+                selected={selectedTaskId === o.taskId}
+                onOpen={selectTask}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className="empty">오늘 시간 일정이 없습니다.</div>
+        )}
+      </section>
+    );
+  }
 
   let sections;
   if (showSkeleton) {
@@ -87,11 +134,12 @@ export default function TodayPage() {
   }
 
   return (
-    <div aria-busy={showSkeleton}>
+    <div aria-busy={showSkeleton || events.showSkeleton}>
       <div className="today-date">
         <h1 className="day">{formatLongDate(today)}</h1>
         <div className="sub">{total == null ? ' ' : `챙길 일정 ${total}건`}</div>
       </div>
+      {eventSection}
       {sections}
     </div>
   );

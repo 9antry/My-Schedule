@@ -346,244 +346,247 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
   const dateError = errors.startDate || errors.dueDate;
   const timeError = errors.startAt || errors.endAt || errors.allDay;
   const base = (draft.timed ? draft.eventStartDate : draft.dueDate) || today;
+  // 범위 선택 창은 상세 양식(form) 밖에 둔다. 창 안의 양식이 겹쳐(form 안 form) Enter가 잘못 제출되지 않게
   return (
-    <form onSubmit={submit} noValidate aria-label={isNew ? '새 일정' : '일정 상세'}>
-      {isOccurrence && (
-        <p className="occurrence-note">
-          반복 일정의 {formatMonthDay(dateOf(occurrence.recurrenceId))} 회차입니다. 저장·지우기 때
-          적용할 회차를 묻습니다.
-        </p>
-      )}
-      <TextField
-        id="d-title"
-        label="제목"
-        className="field"
-        value={draft.title}
-        onChange={set('title')}
-        error={errors.title}
-        autoFocus
-      />
-      <div className="field">
-        <Switch
-          id="d-timed"
-          label="시간 지정"
-          description={
-            draft.timed ? '회의·외근처럼 시작·종료 시각이 있는 일정' : '마감이 있는 할 일 일정'
-          }
-          checked={draft.timed}
-          onChange={setTimed}
+    <>
+      <form onSubmit={submit} noValidate aria-label={isNew ? '새 일정' : '일정 상세'}>
+        {isOccurrence && (
+          <p className="occurrence-note">
+            반복 일정의 {formatMonthDay(dateOf(occurrence.recurrenceId))} 회차입니다. 저장·지우기 때
+            적용할 회차를 묻습니다.
+          </p>
+        )}
+        <TextField
+          id="d-title"
+          label="제목"
+          className="field"
+          value={draft.title}
+          onChange={set('title')}
+          error={errors.title}
+          autoFocus
         />
-      </div>
-      {draft.timed ? (
-        <div className="field" aria-describedby={timeError ? 'd-time-error' : undefined}>
-          <Checkbox
-            label="종일"
-            className="allday-check"
-            checked={draft.allDay}
-            onChange={(e) => setAllDay(e.target.checked)}
+        <div className="field">
+          <Switch
+            id="d-timed"
+            label="시간 지정"
+            description={
+              draft.timed ? '회의·외근처럼 시작·종료 시각이 있는 일정' : '마감이 있는 할 일 일정'
+            }
+            checked={draft.timed}
+            onChange={setTimed}
           />
-          <div className="time-row">
-            <div>
-              <label htmlFor="d-start-date">시작</label>
-              <DatePicker
-                id="d-start-date"
-                label="시작 날짜"
-                value={draft.eventStartDate}
-                onChange={setStartDate}
-                invalid={Boolean(errors.startAt)}
-                describedBy={timeError ? 'd-time-error' : undefined}
-              />
+        </div>
+        {draft.timed ? (
+          <div className="field" aria-describedby={timeError ? 'd-time-error' : undefined}>
+            <Checkbox
+              label="종일"
+              className="allday-check"
+              checked={draft.allDay}
+              onChange={(e) => setAllDay(e.target.checked)}
+            />
+            <div className="time-row">
+              <div>
+                <label htmlFor="d-start-date">시작</label>
+                <DatePicker
+                  id="d-start-date"
+                  label="시작 날짜"
+                  value={draft.eventStartDate}
+                  onChange={setStartDate}
+                  invalid={Boolean(errors.startAt)}
+                  describedBy={timeError ? 'd-time-error' : undefined}
+                />
+              </div>
+              {!draft.allDay && (
+                <TextField
+                  id="d-start-time"
+                  label="시작 시각"
+                  hideLabel
+                  type="time"
+                  step={900}
+                  value={draft.eventStartTime}
+                  onChange={set('eventStartTime')}
+                  aria-invalid={errors.startAt ? true : undefined}
+                />
+              )}
             </div>
-            {!draft.allDay && (
-              <TextField
-                id="d-start-time"
-                label="시작 시각"
-                hideLabel
-                type="time"
-                step={900}
-                value={draft.eventStartTime}
-                onChange={set('eventStartTime')}
-                aria-invalid={errors.startAt ? true : undefined}
-              />
+            <div className="time-row">
+              <div>
+                <label htmlFor="d-end-date">종료</label>
+                <DatePicker
+                  id="d-end-date"
+                  label="종료 날짜"
+                  value={draft.eventEndDate}
+                  onChange={setValue('eventEndDate')}
+                  invalid={Boolean(errors.endAt)}
+                  describedBy={timeError ? 'd-time-error' : undefined}
+                />
+              </div>
+              {!draft.allDay && (
+                <TextField
+                  id="d-end-time"
+                  label="종료 시각"
+                  hideLabel
+                  type="time"
+                  step={900}
+                  value={draft.eventEndTime}
+                  onChange={set('eventEndTime')}
+                  aria-invalid={errors.endAt ? true : undefined}
+                />
+              )}
+            </div>
+            {timeError && (
+              <div id="d-time-error" className="field-error">
+                {timeError}
+              </div>
             )}
           </div>
-          <div className="time-row">
-            <div>
-              <label htmlFor="d-end-date">종료</label>
-              <DatePicker
-                id="d-end-date"
-                label="종료 날짜"
-                value={draft.eventEndDate}
-                onChange={setValue('eventEndDate')}
-                invalid={Boolean(errors.endAt)}
-                describedBy={timeError ? 'd-time-error' : undefined}
-              />
+        ) : (
+          <>
+            <div className="field">
+              <div className="row2">
+                <Select
+                  id="d-status"
+                  label="상태"
+                  value={draft.status}
+                  onChange={set('status')}
+                  error={errors.status}
+                >
+                  {Object.entries(TASK_STATUS).map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  id="d-priority"
+                  label="우선순위"
+                  value={draft.priority}
+                  onChange={set('priority')}
+                  error={errors.priority}
+                >
+                  {Object.entries(PRIORITY).map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             </div>
-            {!draft.allDay && (
-              <TextField
-                id="d-end-time"
-                label="종료 시각"
-                hideLabel
-                type="time"
-                step={900}
-                value={draft.eventEndTime}
-                onChange={set('eventEndTime')}
-                aria-invalid={errors.endAt ? true : undefined}
-              />
-            )}
-          </div>
-          {timeError && (
-            <div id="d-time-error" className="field-error">
-              {timeError}
+            <div className="field">
+              <div className="row2">
+                <div>
+                  <label htmlFor="d-start">시작일</label>
+                  <DatePicker
+                    id="d-start"
+                    label="시작일"
+                    value={draft.startDate}
+                    onChange={setValue('startDate')}
+                    invalid={Boolean(dateError)}
+                    describedBy={dateError ? 'd-date-error' : undefined}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="d-due">마감일</label>
+                  <DatePicker
+                    id="d-due"
+                    label="마감일"
+                    value={draft.dueDate}
+                    onChange={setValue('dueDate')}
+                    invalid={Boolean(dateError)}
+                    describedBy={dateError ? 'd-date-error' : undefined}
+                  />
+                </div>
+              </div>
+              {dateError && (
+                <div id="d-date-error" className="field-error">
+                  {dateError}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+        {draft.timed && (
+          <TextField
+            id="d-location"
+            label="장소"
+            className="field"
+            value={draft.location}
+            onChange={set('location')}
+            placeholder="장소(선택)"
+            maxLength={200}
+            error={errors.location}
+          />
+        )}
+        <RepeatFields draft={draft} setRepeat={setRepeat} error={errors.rrule} base={base} />
+        <Select
+          id="d-project"
+          label="프로젝트"
+          className="field"
+          value={draft.projectId}
+          onChange={set('projectId')}
+          error={errors.projectId}
+        >
+          <option value="">프로젝트 없음</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </Select>
+        <fieldset className="field" aria-describedby={errors.tagIds ? 'd-tags-error' : undefined}>
+          <legend className="label">태그</legend>
+          {tags.length ? (
+            <div className="tag-picks">
+              {tags.map((g) => (
+                <Checkbox
+                  key={g.id}
+                  label={`#${g.name}`}
+                  checked={draft.tagIds.includes(g.id)}
+                  onChange={(e) => toggleTag(g.id, e.target.checked)}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="meta">태그가 없습니다. 왼쪽 메뉴의 태그 +로 만들 수 있습니다.</p>
+          )}
+          {errors.tagIds && (
+            <div id="d-tags-error" className="field-error">
+              {errors.tagIds}
             </div>
           )}
-        </div>
-      ) : (
-        <>
-          <div className="field">
-            <div className="row2">
-              <Select
-                id="d-status"
-                label="상태"
-                value={draft.status}
-                onChange={set('status')}
-                error={errors.status}
-              >
-                {Object.entries(TASK_STATUS).map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                id="d-priority"
-                label="우선순위"
-                value={draft.priority}
-                onChange={set('priority')}
-                error={errors.priority}
-              >
-                {Object.entries(PRIORITY).map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          <div className="field">
-            <div className="row2">
-              <div>
-                <label htmlFor="d-start">시작일</label>
-                <DatePicker
-                  id="d-start"
-                  label="시작일"
-                  value={draft.startDate}
-                  onChange={setValue('startDate')}
-                  invalid={Boolean(dateError)}
-                  describedBy={dateError ? 'd-date-error' : undefined}
-                />
-              </div>
-              <div>
-                <label htmlFor="d-due">마감일</label>
-                <DatePicker
-                  id="d-due"
-                  label="마감일"
-                  value={draft.dueDate}
-                  onChange={setValue('dueDate')}
-                  invalid={Boolean(dateError)}
-                  describedBy={dateError ? 'd-date-error' : undefined}
-                />
-              </div>
-            </div>
-            {dateError && (
-              <div id="d-date-error" className="field-error">
-                {dateError}
-              </div>
-            )}
-          </div>
-        </>
-      )}
-      {draft.timed && (
+        </fieldset>
         <TextField
-          id="d-location"
-          label="장소"
+          id="d-desc"
+          label="설명"
           className="field"
-          value={draft.location}
-          onChange={set('location')}
-          placeholder="장소(선택)"
-          maxLength={200}
-          error={errors.location}
+          multiline
+          value={draft.description}
+          onChange={set('description')}
+          placeholder="메모를 자유롭게 적습니다."
+          error={errors.description}
         />
-      )}
-      <RepeatFields draft={draft} setRepeat={setRepeat} error={errors.rrule} base={base} />
-      <Select
-        id="d-project"
-        label="프로젝트"
-        className="field"
-        value={draft.projectId}
-        onChange={set('projectId')}
-        error={errors.projectId}
-      >
-        <option value="">프로젝트 없음</option>
-        {projects.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </Select>
-      <fieldset className="field" aria-describedby={errors.tagIds ? 'd-tags-error' : undefined}>
-        <legend className="label">태그</legend>
-        {tags.length ? (
-          <div className="tag-picks">
-            {tags.map((g) => (
-              <Checkbox
-                key={g.id}
-                label={`#${g.name}`}
-                checked={draft.tagIds.includes(g.id)}
-                onChange={(e) => toggleTag(g.id, e.target.checked)}
-              />
-            ))}
-          </div>
-        ) : (
-          <p className="meta">태그가 없습니다. 왼쪽 메뉴의 태그 +로 만들 수 있습니다.</p>
-        )}
-        {errors.tagIds && (
-          <div id="d-tags-error" className="field-error">
-            {errors.tagIds}
+        {errors._ && (
+          <div className="field-error" role="alert">
+            {errors._}
           </div>
         )}
-      </fieldset>
-      <TextField
-        id="d-desc"
-        label="설명"
-        className="field"
-        multiline
-        value={draft.description}
-        onChange={set('description')}
-        placeholder="메모를 자유롭게 적습니다."
-        error={errors.description}
-      />
-      {errors._ && (
-        <div className="field-error" role="alert">
-          {errors._}
-        </div>
-      )}
-      <div className="detail-actions">
-        {isNew ? (
-          <span />
-        ) : (
-          <button
-            type="button"
-            className="danger"
-            onClick={() => (isOccurrence ? setAsking({ mode: 'delete' }) : removeTask(task))}
-          >
-            {isOccurrence ? '지우기' : '휴지통으로 옮기기'}
+        <div className="detail-actions">
+          {isNew ? (
+            <span />
+          ) : (
+            <button
+              type="button"
+              className="danger"
+              onClick={() => (isOccurrence ? setAsking({ mode: 'delete' }) : removeTask(task))}
+            >
+              {isOccurrence ? '지우기' : '휴지통으로 옮기기'}
+            </button>
+          )}
+          <button type="submit" className="primary" disabled={saving}>
+            {isNew ? '만들기' : '저장'}
           </button>
-        )}
-        <button type="submit" className="primary" disabled={saving}>
-          {isNew ? '만들기' : '저장'}
-        </button>
-      </div>
+        </div>
+      </form>
       {asking && (
         <RecurrenceScopeDialog
           mode={asking.mode}
@@ -594,7 +597,7 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
           }
         />
       )}
-    </form>
+    </>
   );
 }
 

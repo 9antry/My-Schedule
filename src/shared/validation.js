@@ -200,7 +200,7 @@ export function assertDateOrder({ startDate, dueDate }) {
 /**
  * 목록 조회 조건을 검사한다.
  * @param {unknown} input
- * @returns {{ status: string | null, priority: number | null, includeDone: boolean, query: string, sort: string, projectId: string | null, tagId: string | null }}
+ * @returns {{ status: string | null, priority: number | null, includeDone: boolean, includePast: boolean, query: string, sort: string, projectId: string | null, tagId: string | null, today: string | null }}
  */
 export function normalizeListOptions(input = {}) {
   if (!isPlainObject(input)) throw new ValidationError({ _: '조회 조건이 올바르지 않습니다.' });
@@ -213,6 +213,7 @@ export function normalizeListOptions(input = {}) {
     'projectId',
     'tagId',
     'today',
+    'includePast',
   ];
   const errors = {};
   for (const key of Object.keys(input)) {
@@ -239,6 +240,8 @@ export function normalizeListOptions(input = {}) {
     status,
     priority,
     includeDone: Boolean(input.includeDone),
+    // 끝난 시간 일정도 보일지(Q10). 기본은 숨긴다. 오늘 날짜(today)를 줄 때만 가린다
+    includePast: Boolean(input.includePast),
     query,
     sort,
     projectId: input.projectId || null,

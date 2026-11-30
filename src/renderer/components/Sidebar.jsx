@@ -502,7 +502,15 @@ export default function Sidebar() {
               kind="today"
               label="오늘"
               icon={CalendarCheck}
-              count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
+              // 밀린 할 일과 오늘 시간 일정 회차 수(Q8)를 함께 보인다
+              count={
+                [
+                  counts?.overdue ? `밀림 ${counts.overdue}` : '',
+                  counts?.todayEvents ? `일정 ${counts.todayEvents}` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || null
+              }
             />
             <NavItem kind="all" label="전체 일정" icon={ListTodo} count={counts?.open} />
           </div>

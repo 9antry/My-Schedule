@@ -46,7 +46,11 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·종료 건수
       .click();
     const todayCell = page.locator(`[data-date="${dayFromToday(0)}"]`);
     await expect(todayCell).toHaveAttribute('aria-pressed', 'true');
-    await expect(todayCell).toHaveAttribute('aria-label', /\(오늘\), 예정 1건, 종료 1건$/);
+    // D15 5단계부터 시간 일정 건수도 같이 읽는다
+    await expect(todayCell).toHaveAttribute(
+      'aria-label',
+      /\(오늘\), 시간 일정 0건, 예정 1건, 종료 1건$/,
+    );
     await expect(todayCell).toContainText('예정 1');
     await expect(todayCell).toContainText('종료 1');
 

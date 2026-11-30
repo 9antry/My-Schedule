@@ -534,3 +534,28 @@ function mergeUpdates(plan) {
   plan.tasks.update = [...merged].map(([id, changes]) => ({ id, changes }));
   return plan;
 }
+
+/**
+ * 시간 일정이 이미 끝났는지(사용자 결정 Q10: 지난 시간 일정은 목록·건수에서 기본으로 뺀다).
+ * 날짜 단위로 본다: 오늘 0시 전에 끝났으면 끝난 것이다. 오늘 일정은 끝난 시각이 지나도 오늘 안에는 남는다.
+ * 반복 원본은 오늘 이후 회차가 남아 있으면 끝나지 않은 것이다(뺀 회차는 따지지 않는다).
+ * 할 일 일정(startAt 없음)은 언제나 false.
+ * @param {{ startAt?: string | null, endAt?: string | null, allDay?: boolean, rrule?: string | null }} task
+ * @param {string} today 'YYYY-MM-DD'
+ * @returns {boolean}
+ */
+export function isEventOver(task, today) {
+  if (!task.startAt) return false;
+  const dayStart = `${today}T00:00`;
+  if (task.rrule) {
+    // 오늘 0시 직전 이후에 시작하는 회차가 있는지(길이만큼 앞서 시작해 오늘로 넘어오는 회차도 남긴다)
+    const length = task.endAt ? diffMinutes(task.endAt, task.startAt) : 0;
+    const dateOnly = task.startAt.length === 10;
+    const from = addMinutes(dayStart, -Math.max(1, length + (dateOnly ? 1440 : 0)));
+    return nextOccurrence(task.rrule, task.startAt, dateOnly ? dateOf(from) : from) === null;
+  }
+  const end = task.allDay
+    ? `${addDays(dateOf(task.endAt || task.startAt), 1)}T00:00`
+    : task.endAt || task.startAt;
+  return end <= dayStart && !(end === dayStart && task.startAt === end);
+}

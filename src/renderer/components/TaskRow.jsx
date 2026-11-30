@@ -1,8 +1,32 @@
 // 일정 목록 한 줄. 장부처럼 줄로 구분한다(프로토타입 A).
+// 시간 일정(D15)은 완료 체크 대신 시계 표시를 두고(Q1), 마감 대신 시작 시각·반복 요약을 보인다.
 import { useState } from 'react';
 import { PRIORITY } from '../../shared/constants.js';
 import { diffDays, formatMonthDay } from '../../shared/dates.js';
+import { describeRule } from '../../shared/rrule-presets.js';
+import { dateOf, timeOf } from '../../shared/time.js';
 import Checkbox from './ui/Checkbox.jsx';
+
+/**
+ * 시간 일정의 때 표시: 반복이면 요약, 아니면 시작 날짜·시각(종일은 "종일").
+ * @param {{ startAt: string, allDay: boolean, rrule: string | null }} task
+ * @returns {import('react').JSX.Element}
+ */
+function EventWhen({ task }) {
+  if (task.rrule) {
+    let text = '반복';
+    try {
+      text = describeRule(task.rrule, task.startAt);
+    } catch {
+      // 규칙을 읽지 못해도 줄은 보인다
+    }
+    return <span className="meta">↻ {text}</span>;
+  }
+  const day = formatMonthDay(dateOf(task.startAt));
+  return (
+    <span className="meta">{task.allDay ? `${day} 종일` : `${day} ${timeOf(task.startAt)}`}</span>
+  );
+}
 
 /**
  * 마감 표시를 고른다.
@@ -37,18 +61,25 @@ export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, 
     setPending(null);
   }
   const done = pending ?? saved;
+  const isEvent = Boolean(task.startAt);
   return (
-    <li className={`row${saved ? ' is-done' : ''}${selected ? ' selected' : ''}`}>
-      <Checkbox
-        label={`${task.title} 완료로 표시`}
-        hideLabel
-        inputClassName="check"
-        checked={done}
-        onChange={(e) => {
-          setPending(e.target.checked);
-          Promise.resolve(onToggleDone(task, e.target.checked)).finally(() => setPending(null));
-        }}
-      />
+    <li
+      className={`row${saved ? ' is-done' : ''}${selected ? ' selected' : ''}${isEvent ? ' is-event' : ''}`}
+    >
+      {isEvent ? (
+        <span className="event-mark" aria-hidden="true" />
+      ) : (
+        <Checkbox
+          label={`${task.title} 완료로 표시`}
+          hideLabel
+          inputClassName="check"
+          checked={done}
+          onChange={(e) => {
+            setPending(e.target.checked);
+            Promise.resolve(onToggleDone(task, e.target.checked)).finally(() => setPending(null));
+          }}
+        />
+      )}
       <button type="button" className="title" onClick={() => onOpen(task.id)}>
         {task.title}
         {task.tagIds.map((id) =>
@@ -68,8 +99,12 @@ export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, 
         )}
       </span>
       {task.status === 'doing' ? <span className="badge doing">진행</span> : <span />}
-      <span className={`prio p${task.priority}`}>{PRIORITY[task.priority]}</span>
-      <DueBadge task={task} today={today} />
+      {isEvent ? (
+        <span className="prio" />
+      ) : (
+        <span className={`prio p${task.priority}`}>{PRIORITY[task.priority]}</span>
+      )}
+      {isEvent ? <EventWhen task={task} /> : <DueBadge task={task} today={today} />}
     </li>
   );
 }

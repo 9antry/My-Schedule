@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_OCCURRENCES,
   expandOccurrences,
+  isEventOver,
   nextOccurrence,
   nextTodoOccurrence,
   occurrencesBetween,
@@ -452,5 +453,43 @@ describe('반복 일정 지우기', () => {
       newId,
     });
     expect(plan.tasks.remove).toEqual(['m1', 'o1']);
+  });
+});
+
+describe('isEventOver(Q10)', () => {
+  it('할 일 일정은 끝나지 않는다', () => {
+    expect(isEventOver({ dueDate: '2020-01-01' }, '2026-12-02')).toBe(false);
+  });
+  it('반복 없는 시간 일정: 오늘 0시 전에 끝났으면 끝남', () => {
+    const t = (startAt, endAt, allDay = false) =>
+      isEventOver({ startAt, endAt, allDay }, '2026-12-02');
+    expect(t('2026-12-01T10:00', '2026-12-01T11:00')).toBe(true);
+    expect(t('2026-12-01T23:00', '2026-12-02T00:00')).toBe(true);
+    expect(t('2026-12-01T23:00', '2026-12-02T01:00')).toBe(false);
+    expect(t('2026-12-02T08:00', '2026-12-02T09:00')).toBe(false);
+    expect(t('2026-12-02T00:00', '2026-12-02T00:00')).toBe(false);
+    expect(t('2026-12-01', '2026-12-01', true)).toBe(true);
+    expect(t('2026-11-30', '2026-12-02', true)).toBe(false);
+  });
+  it('반복 원본: 오늘 이후 회차가 남으면 끝나지 않음', () => {
+    expect(isEventOver(weekly, '2027-05-01')).toBe(false);
+    const counted = { ...weekly, rrule: 'FREQ=WEEKLY;BYDAY=MO,WE;COUNT=2' };
+    expect(isEventOver(counted, '2026-12-02')).toBe(false);
+    expect(isEventOver(counted, '2026-12-03')).toBe(true);
+    const nightly = {
+      startAt: '2026-11-30T23:00',
+      endAt: '2026-12-01T01:00',
+      rrule: 'FREQ=DAILY;COUNT=1',
+    };
+    expect(isEventOver(nightly, '2026-12-01')).toBe(false);
+    expect(isEventOver(nightly, '2026-12-02')).toBe(true);
+    const allDay = {
+      startAt: '2026-11-30',
+      endAt: '2026-11-30',
+      allDay: true,
+      rrule: 'FREQ=DAILY;COUNT=2',
+    };
+    expect(isEventOver(allDay, '2026-12-01')).toBe(false);
+    expect(isEventOver(allDay, '2026-12-02')).toBe(true);
   });
 });

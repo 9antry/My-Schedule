@@ -13,6 +13,7 @@ import {
   localDayStartIso,
 } from '../../../shared/dates.js';
 import {
+  isEventOver,
   occurrencesBetween,
   planEditFollowing,
   planEditThis,
@@ -56,10 +57,11 @@ const toDbValue = (key, value) => (key === 'allDay' ? (value ? 1 : 0) : (value ?
 /** 목록·건수에서 바꾼 회차 행(원본에 딸린 행)을 빼는 조건 */
 const NOT_OVERRIDE = 't.recurrence_parent_id IS NULL';
 
+// 날짜 기준: 할 일은 마감일, 시간 일정은 시작 날짜(D15, 계획 5.7). sort_date는 SELECT_TASK에서 만든다
 const ORDER_BY = {
-  'due-asc': 'due_date IS NULL, due_date ASC, priority ASC, created_at ASC',
-  'due-desc': 'due_date IS NULL, due_date DESC, priority ASC, created_at ASC',
-  'priority-asc': 'priority ASC, due_date IS NULL, due_date ASC, created_at ASC',
+  'due-asc': 'sort_date IS NULL, sort_date ASC, start_at ASC, priority ASC, created_at ASC',
+  'due-desc': 'sort_date IS NULL, sort_date DESC, start_at DESC, priority ASC, created_at ASC',
+  'priority-asc': 'priority ASC, sort_date IS NULL, sort_date ASC, start_at ASC, created_at ASC',
   'created-desc': 'created_at DESC, id DESC',
   'title-asc': 'title ASC, created_at ASC',
 };
@@ -101,7 +103,8 @@ const escapeLike = (s) => s.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // 지운 프로젝트는 이름을 보여 주지 않는다("프로젝트 없음", 확정 9절 4번).
 const SELECT_TASK = `
-  SELECT t.*, p.name AS project_name, p.color AS project_color
+  SELECT t.*, p.name AS project_name, p.color AS project_color,
+    coalesce(t.due_date, substr(t.start_at, 1, 10)) AS sort_date
   FROM tasks t
   LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL`;
 
@@ -372,12 +375,15 @@ export function createTaskRepository(
       }
       const order = ORDER_BY[o.sort]
         .split(', ')
-        .map((part) => `t.${part}`)
+        .map((part) => (part.startsWith('sort_date') ? part : `t.${part}`))
         .join(', ');
       const rows = db
         .prepare(`${SELECT_TASK} WHERE ${where.join(' AND ')} ORDER BY ${order}`)
         .all(...params);
-      return withTags(rows.map(toTask));
+      let tasks = rows.map(toTask);
+      // 끝난 시간 일정은 기본으로 뺀다(Q10). 오늘 날짜를 알 때만 가린다
+      if (o.today && !o.includePast) tasks = tasks.filter((t) => !isEventOver(t, o.today));
+      return withTags(tasks);
     },
 
     /** 살아 있는 일정 하나 */
@@ -569,11 +575,22 @@ export function createTaskRepository(
      * @param {string} today 'YYYY-MM-DD'
      */
     counts(today) {
-      const open = db
+      // 열린 일정(완료 아님). 끝난 시간 일정은 세지 않는다(Q10)
+      const openRows = db
         .prepare(
-          `SELECT count(*) AS n FROM tasks t WHERE t.deleted_at IS NULL AND t.status <> 'done' AND ${NOT_OVERRIDE}`,
+          `SELECT t.id, t.project_id, t.start_at, t.end_at, t.all_day, t.rrule FROM tasks t
+           WHERE t.deleted_at IS NULL AND t.status <> 'done' AND ${NOT_OVERRIDE}`,
         )
-        .get().n;
+        .all()
+        .filter(
+          (r) =>
+            !isEventOver(
+              { startAt: r.start_at, endAt: r.end_at, allDay: r.all_day === 1, rrule: r.rrule },
+              today,
+            ),
+        );
+      const open = openRows.length;
+      const openIds = new Set(openRows.map((r) => r.id));
       const overdue = db
         .prepare(
           "SELECT count(*) AS n FROM tasks WHERE deleted_at IS NULL AND status <> 'done' AND due_date < ?",
@@ -584,30 +601,24 @@ export function createTaskRepository(
           `SELECT count(*) AS n FROM tasks t WHERE t.deleted_at IS NOT NULL AND ${NOT_OVERRIDE}`,
         )
         .get().n;
-      const byProject = Object.fromEntries(
-        db
-          .prepare(
-            `SELECT project_id AS id, count(*) AS n FROM tasks
-             WHERE deleted_at IS NULL AND status <> 'done' AND project_id IS NOT NULL
-               AND recurrence_parent_id IS NULL
-             GROUP BY project_id`,
-          )
-          .all()
-          .map((r) => [r.id, r.n]),
-      );
-      const byTag = Object.fromEntries(
-        db
-          .prepare(
-            `SELECT tt.tag_id AS id, count(*) AS n FROM task_tags tt
-             JOIN tasks t ON t.id = tt.task_id
-             WHERE tt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status <> 'done'
-               AND ${NOT_OVERRIDE}
-             GROUP BY tt.tag_id`,
-          )
-          .all()
-          .map((r) => [r.id, r.n]),
-      );
-      return { open, overdue, trash, byProject, byTag };
+      const byProject = {};
+      for (const r of openRows) {
+        if (r.project_id) byProject[r.project_id] = (byProject[r.project_id] ?? 0) + 1;
+      }
+      const byTag = {};
+      for (const r of db
+        .prepare(
+          `SELECT tt.task_id, tt.tag_id FROM task_tags tt
+           JOIN tasks t ON t.id = tt.task_id
+           WHERE tt.deleted_at IS NULL AND t.deleted_at IS NULL AND t.status <> 'done'
+             AND ${NOT_OVERRIDE}`,
+        )
+        .all()) {
+        if (openIds.has(r.task_id)) byTag[r.tag_id] = (byTag[r.tag_id] ?? 0) + 1;
+      }
+      // 오늘 시간 일정 회차 수(Q8: "오늘" 건수에 넣는다)
+      const todayEvents = repo.occurrences(today, today).length;
+      return { open, overdue, trash, byProject, byTag, todayEvents };
     },
 
     /**

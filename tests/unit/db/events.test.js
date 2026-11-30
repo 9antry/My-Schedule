@@ -329,3 +329,59 @@ describe('휴지통 영구 삭제', () => {
     expect(db.prepare('SELECT count(*) AS n FROM task_tags').get().n).toBe(0);
   });
 });
+
+describe('5단계: 지난 시간 일정 숨김(Q10)·오늘 건수(Q8)·날짜 정렬', () => {
+  it('오늘 날짜를 주면 끝난 시간 일정은 목록에서 빠지고, includePast면 보인다', () => {
+    const past = repo.create({
+      title: '지난 회의',
+      startAt: '2026-11-27T10:00',
+      endAt: '2026-11-27T11:00',
+    });
+    const todayEv = repo.create({
+      title: '오늘 회의',
+      startAt: '2026-11-30T08:00',
+      endAt: '2026-11-30T09:00',
+    });
+    const m = weekly();
+    const todo = repo.create({ title: '할 일', dueDate: '2026-11-01' });
+    const ids = (o) =>
+      repo
+        .list(o)
+        .map((t) => t.id)
+        .sort();
+    expect(ids({ today: '2026-11-30' })).toEqual([todayEv.id, m.id, todo.id].sort());
+    expect(ids({ today: '2026-11-30', includePast: true })).toEqual(
+      [past.id, todayEv.id, m.id, todo.id].sort(),
+    );
+    // 오늘을 주지 않으면 가리지 않는다(예전 호출 그대로)
+    expect(ids({})).toHaveLength(4);
+  });
+
+  it('건수: 끝난 시간 일정은 열린 일정·프로젝트·태그 건수에서 빠지고, 오늘 시간 일정 회차 수를 센다', () => {
+    const tags = createTagRepository(db, { now: makeClock(), newId: makeIds('tag') });
+    const tag = tags.create({ name: '회의' });
+    repo.create({ title: '지난 회의', startAt: '2026-11-27T10:00', tagIds: [tag.id] });
+    weekly({ tagIds: [tag.id] });
+    repo.create({ title: '오늘 외근', startAt: '2026-11-30T14:00', endAt: '2026-11-30T17:00' });
+    repo.create({ title: '할 일', dueDate: '2026-11-01' });
+    const c = repo.counts('2026-11-30');
+    expect(c.open).toBe(3);
+    expect(c.byTag[tag.id]).toBe(1);
+    // 11-30(월): 주간 회의 회차 + 오늘 외근
+    expect(c.todayEvents).toBe(2);
+    expect(repo.counts('2026-12-01').todayEvents).toBe(0);
+  });
+
+  it('마감일 정렬에서 시간 일정은 시작 날짜로 끼어든다', () => {
+    repo.create({ title: '할 일 12-01', dueDate: '2026-12-01' });
+    repo.create({ title: '회의 11-30', startAt: '2026-11-30T15:00' });
+    repo.create({ title: '할 일 11-29', dueDate: '2026-11-29' });
+    repo.create({ title: '회의 11-30 아침', startAt: '2026-11-30T09:00' });
+    expect(repo.list({}).map((t) => t.title)).toEqual([
+      '할 일 11-29',
+      '회의 11-30 아침',
+      '회의 11-30',
+      '할 일 12-01',
+    ]);
+  });
+});

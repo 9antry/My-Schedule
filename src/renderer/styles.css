@@ -60,6 +60,7 @@
   /* 아이콘 모양(lucide, 24 격자). 색은 background-color로 칠하고 모양은 mask로 자른다. */
   --icon-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --icon-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3Cpath d='M3 10h18'/%3E%3C/svg%3E");
+  --icon-clock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
   --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   --icon-minus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E");
   --icon-x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
@@ -1229,6 +1230,77 @@ fieldset.field legend {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* 날짜 칸의 시간 일정 줄(D15 5단계). 종일은 칠한 막대, 지난 회차는 흐리게 */
+.cal-event {
+  align-self: stretch;
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--action-soft);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-event.all-day {
+  background: var(--primary-bg);
+  color: var(--on-action);
+}
+
+.cal-event.past {
+  background: var(--raise);
+  color: var(--ink-3);
+}
+
+.cal-event-time {
+  margin-right: 4px;
+  color: var(--ink-3);
+}
+
+.cal-more {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.cal-head .cal-new {
+  margin-left: 8px;
+}
+
+/* 시간 일정 회차 줄(EventRow): 시각 · 제목 · 프로젝트 · 장소 */
+.row.event-row {
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr) minmax(0, 140px) auto;
+}
+
+.event-row .when {
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.event-row.is-past .when,
+.event-row.is-past .title {
+  color: var(--ink-3);
+}
+
+.repeat-note {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* 목록의 시간 일정 줄: 완료 체크 대신 시계 표시(Q1) */
+.event-mark {
+  width: 16px;
+  height: 16px;
+  background-color: var(--ink-3);
+  mask: var(--icon-clock) center / 14px no-repeat;
 }
 
 .cal-day-title {
