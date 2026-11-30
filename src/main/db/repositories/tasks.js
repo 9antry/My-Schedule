@@ -8,12 +8,14 @@ import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
 import { OCCURRENCE_SCOPES } from '../../../shared/constants.js';
 import {
   addDays,
+  diffDays,
   isValidDateString,
   localDateOf,
   localDayStartIso,
 } from '../../../shared/dates.js';
 import {
   isEventOver,
+  nextTodoOccurrence,
   occurrencesBetween,
   planEditFollowing,
   planEditThis,
@@ -264,6 +266,55 @@ export function createTaskRepository(
     ).run(ts, ts, masterId);
   };
 
+  /**
+   * 반복 할 일 일정(D5)의 다음 회차 행. 회차가 끝났으면 null.
+   * 다음 마감은 사용자 결정 Q4(완료한 날 이후 첫 회차 하나). 회차 수(COUNT)는 묶음의 첫 마감부터 센다.
+   * 시작일이 있으면 마감과의 간격을 그대로 옮긴다. 제목·설명·우선순위·프로젝트·태그·규칙을 이어받는다.
+   * @param {any} task 완료하는 행(고친 값을 합친 것)
+   * @param {string} seriesId
+   * @param {string} completedOn 완료한 날(로컬)
+   */
+  const nextTodoRow = (task, seriesId, completedOn) => {
+    const first = db
+      .prepare('SELECT min(due_date) AS d FROM tasks WHERE series_id = ? OR id = ?')
+      .get(seriesId, seriesId).d;
+    const dueDate = nextTodoOccurrence(
+      { rrule: task.rrule, seriesStart: first || task.dueDate, current: task.dueDate },
+      completedOn,
+    );
+    if (!dueDate) return null;
+    const startDate = task.startDate
+      ? addDays(dueDate, -diffDays(task.dueDate, task.startDate))
+      : null;
+    return {
+      id: newId(),
+      title: task.title,
+      description: task.description || null,
+      status: 'todo',
+      priority: task.priority,
+      startDate,
+      dueDate,
+      projectId: task.projectId ?? null,
+      rrule: task.rrule,
+      seriesId,
+      tagIds: task.tagIds || [],
+    };
+  };
+
+  /**
+   * 묶음에서 아직 손대지 않은 다음 회차(규칙을 가진 대기 행, 만든 뒤 고친 적 없음). 없으면 null.
+   * @param {string} seriesId
+   * @param {string} exceptId
+   */
+  const untouchedHead = (seriesId, exceptId) =>
+    db
+      .prepare(
+        `SELECT id, rrule FROM tasks
+         WHERE series_id = ? AND id <> ? AND deleted_at IS NULL AND rrule IS NOT NULL
+           AND status = 'todo' AND created_at = updated_at AND start_at IS NULL`,
+      )
+      .get(seriesId, exceptId) ?? null;
+
   /** 반복 원본과 딸린 바꾼 회차·뺀 회차(살아 있는 것) */
   const recurrenceData = (masterId) => {
     const master = repo.get(masterId);
@@ -414,14 +465,16 @@ export function createTaskRepository(
      * @param {unknown} patch
      */
     update(id, patch) {
-      const before = toTask(getLive(id));
+      // 태그까지 읽는다(반복 할 일의 다음 회차가 태그를 이어받는다)
+      const before = withTags([toTask(getLive(id))])[0];
       const v = normalizeTaskInput(patch, { partial: true });
       if (before.recurrenceParentId && v.rrule) {
         throw new ValidationError({
           rrule: '반복 일정의 한 회차에는 반복을 따로 정할 수 없습니다.',
         });
       }
-      assertTaskShape({ ...before, ...v });
+      const merged = { ...before, ...v };
+      assertTaskShape(merged);
       assertCategoryRefs(v, before.projectId);
       const ts = now();
       const changes = { ...v };
@@ -431,11 +484,32 @@ export function createTaskRepository(
       const reshaped =
         Boolean(before.rrule) &&
         timing.some((k) => k in v && (v[k] ?? null) !== (before[k] ?? null));
+
+      // 반복 할 일 일정(D5): 완료하면 이 행은 지난 회차로 남기고(규칙을 뗀다) 다음 회차 행을 만든다
+      const completing =
+        merged.status === 'done' && before.status !== 'done' && !merged.startAt && merged.rrule;
+      // 완료를 풀면, 그때 만든 다음 회차가 손대지 않은 채 남아 있을 때만 거두고 규칙을 이 행으로 되돌린다
+      const reopening = before.status === 'done' && merged.status !== 'done' && !merged.startAt;
+      let next = null;
+      if (completing) {
+        changes.rrule = null;
+        changes.seriesId = before.seriesId || id;
+        next = nextTodoRow(merged, changes.seriesId, localDateOf(ts));
+      }
+      let reclaimed = null;
+      if (reopening && before.seriesId && !before.rrule && !v.rrule) {
+        reclaimed = untouchedHead(before.seriesId, id);
+        if (reclaimed) changes.rrule = reclaimed.rrule;
+      }
+
       db.transaction(() => {
         updateTask(id, changes, ts, before.status);
-        if (reshaped) dropRecurrenceDetails(id, ts);
+        if (reshaped && !completing) dropRecurrenceDetails(id, ts);
+        if (next) insertTask(next, ts);
+        if (reclaimed) softDelete('tasks', reclaimed.id, ts);
       })();
-      return repo.get(id);
+      const saved = repo.get(id);
+      return next ? { ...saved, nextOccurrence: { id: next.id, dueDate: next.dueDate } } : saved;
     },
 
     /** 휴지통으로 옮긴다(지운 표시만). */

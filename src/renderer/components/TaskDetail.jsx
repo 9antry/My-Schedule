@@ -285,13 +285,15 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
       setAsking(null);
       dataChanged();
       notify(
-        isNew
-          ? '일정을 만들었습니다.'
-          : scope === 'this'
-            ? '이 회차만 바꿨습니다.'
-            : scope === 'following'
-              ? '이 회차부터 이후를 모두 바꿨습니다.'
-              : '저장했습니다.',
+        saved?.nextOccurrence
+          ? `저장했습니다. 다음 회차를 만들었습니다(${formatMonthDay(saved.nextOccurrence.dueDate)} 마감).`
+          : isNew
+            ? '일정을 만들었습니다.'
+            : scope === 'this'
+              ? '이 회차만 바꿨습니다.'
+              : scope === 'following'
+                ? '이 회차부터 이후를 모두 바꿨습니다.'
+                : '저장했습니다.',
       );
       if (scope) onClosed();
       else onSaved(saved);
