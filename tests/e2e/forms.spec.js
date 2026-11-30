@@ -19,7 +19,7 @@ test('선택 상자는 앱 모양 목록으로 펼쳐지고, 마우스·키보�
   const { app, page } = await openApp(dataDir);
   try {
     await page.evaluate(() => window.api.ui.setPref('theme', 'light'));
-    await goTo(page, '전체 업무');
+    await goTo(page, '전체 일정');
     const status = page.getByRole('search').getByLabel('상태');
     expect(await status.evaluate((e) => getComputedStyle(e).appearance)).toBe('base-select');
 
@@ -44,8 +44,8 @@ test('선택 상자는 앱 모양 목록으로 펼쳐지고, 마우스·키보�
     await expect(status).toHaveValue('done');
 
     // 상세의 선택 상자 목록을 Escape로 닫으면 목록만 닫히고 상세는 남는다. 한 번 더 누르면 상세가 닫힌다
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     const prio = form.getByLabel('우선순위');
     await prio.click();
     await expect.poll(() => prio.evaluate((e) => e.matches(':open'))).toBe(true);
@@ -63,16 +63,16 @@ test('선택 상자는 앱 모양 목록으로 펼쳐지고, 마우스·키보�
   }
 });
 
-test('체크 상자는 업무 완료만 초록, 나머지는 파랑이다(라이트·다크)', async () => {
+test('체크 상자는 일정 완료만 초록, 나머지는 파랑이다(라이트·다크)', async () => {
   const { app, page } = await openApp(dataDir);
   try {
     await page.evaluate(() => window.api.ui.setPref('theme', 'light'));
-    await goTo(page, '전체 업무');
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await goTo(page, '전체 일정');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     await form.getByLabel('제목').fill('체크 상자 색 보기');
     await form.getByRole('button', { name: '만들기' }).click();
-    await expect(page.getByRole('form', { name: '업무 상세' })).toBeVisible();
+    await expect(page.getByRole('form', { name: '일정 상세' })).toBeVisible();
 
     const done = page.getByLabel('체크 상자 색 보기 완료로 표시');
     const includeDone = page.getByLabel('완료 포함');
@@ -86,9 +86,9 @@ test('체크 상자는 업무 완료만 초록, 나머지는 파랑이다(라이
     await expect.poll(() => bg(done)).toBe('rgb(109, 193, 154)');
     await expect.poll(() => bg(includeDone)).toBe('rgb(126, 164, 246)');
 
-    // 휴지통에서 고르는 체크는 파랑(만든 업무의 상세가 열려 있다)
+    // 휴지통에서 고르는 체크는 파랑(만든 일정의 상세가 열려 있다)
     await page
-      .getByRole('form', { name: '업무 상세' })
+      .getByRole('form', { name: '일정 상세' })
       .getByRole('button', { name: '휴지통으로 옮기기' })
       .click();
     await goTo(page, '휴지통');
@@ -103,9 +103,9 @@ test('체크 상자는 업무 완료만 초록, 나머지는 파랑이다(라이
 test('설명 칸은 손잡이 없이 내용만큼 늘어난다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
-    await goTo(page, '전체 업무');
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await goTo(page, '전체 일정');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
 
     const desc = form.getByLabel('설명');
     expect(await desc.evaluate((e) => getComputedStyle(e).resize)).toBe('none');

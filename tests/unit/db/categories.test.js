@@ -1,4 +1,4 @@
-// 단계 4 검사: 프로젝트·태그 저장·삭제, 업무 연결, 걸러 보기.
+// 단계 4 검사: 프로젝트·태그 저장·삭제, 일정 연결, 걸러 보기.
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createProjectRepository,
@@ -76,8 +76,8 @@ describe('프로젝트·태그 저장', () => {
   });
 });
 
-describe('업무 연결', () => {
-  it('업무에 프로젝트와 태그를 붙인다', () => {
+describe('일정 연결', () => {
+  it('일정에 프로젝트와 태그를 붙인다', () => {
     const p = projects.create({ name: '주간 보고' });
     const g1 = tags.create({ name: '회의' });
     const g2 = tags.create({ name: '긴급' });
@@ -86,7 +86,7 @@ describe('업무 연결', () => {
     expect(t.tagIds.sort()).toEqual([g1.id, g2.id].sort());
   });
 
-  it('없는·지운 프로젝트와 태그는 거부하고 업무를 만들지 않는다', () => {
+  it('없는·지운 프로젝트와 태그는 거부하고 일정을 만들지 않는다', () => {
     const p = projects.create({ name: 'x' });
     projects.remove(p.id);
     expect(catchErr(() => tasks.create({ title: 'a', projectId: p.id })).fields).toHaveProperty(
@@ -120,13 +120,13 @@ describe('업무 연결', () => {
     expect(db.prepare('SELECT count(*) AS n FROM task_tags').get().n).toBe(1);
   });
 
-  it('프로젝트를 영구 삭제하면 행이 사라지고, 업무(휴지통 포함)는 남아 "프로젝트 없음"이 된다(검토 수정 5)', () => {
+  it('프로젝트를 영구 삭제하면 행이 사라지고, 일정(휴지통 포함)는 남아 "프로젝트 없음"이 된다(검토 수정 5)', () => {
     const p = projects.create({ name: '사내 교육' });
     const t = tasks.create({ title: '자료 검토', projectId: p.id });
-    const gone = tasks.create({ title: '휴지통 업무', projectId: p.id });
+    const gone = tasks.create({ title: '휴지통 일정', projectId: p.id });
     tasks.remove(gone.id);
     const other = projects.create({ name: '다른 프로젝트' });
-    const keep = tasks.create({ title: '다른 업무', projectId: other.id });
+    const keep = tasks.create({ title: '다른 일정', projectId: other.id });
 
     expect(projects.usage(p.id)).toEqual({ taskCount: 1 });
     expect(projects.remove(p.id)).toMatchObject({ id: p.id, purged: true, detachedTasks: 2 });
@@ -142,7 +142,7 @@ describe('업무 연결', () => {
     expect(projects.create({ name: '사내 교육' }).name).toBe('사내 교육');
   });
 
-  it('예전 방식으로 지운 표시만 된 프로젝트가 붙은 업무도 고칠 수 있다', () => {
+  it('예전 방식으로 지운 표시만 된 프로젝트가 붙은 일정도 고칠 수 있다', () => {
     const p = projects.create({ name: '옛 프로젝트' });
     const t = tasks.create({ title: '자료 검토', projectId: p.id });
     db.prepare("UPDATE projects SET deleted_at = '2026-11-01T00:00:00.000Z' WHERE id = ?").run(
@@ -153,7 +153,7 @@ describe('업무 연결', () => {
     expect(tasks.update(t.id, { projectId: null }).projectId).toBeNull();
   });
 
-  it('태그를 지우면 같은 트랜잭션에서 업무 연결도 지운 표시한다', () => {
+  it('태그를 지우면 같은 트랜잭션에서 일정 연결도 지운 표시한다', () => {
     const g = tags.create({ name: '긴급' });
     const keep = tags.create({ name: '회의' });
     const t = tasks.create({ title: 'a', tagIds: [g.id, keep.id] });
@@ -164,7 +164,7 @@ describe('업무 연결', () => {
     expect(raw.find((r) => r.tag_id === keep.id).deleted_at).toBeNull();
   });
 
-  it('업무를 지웠다 되살려도 태그 연결이 그대로다', () => {
+  it('일정을 지웠다 되살려도 태그 연결이 그대로다', () => {
     const g = tags.create({ name: '서류' });
     const t = tasks.create({ title: 'a', tagIds: [g.id] });
     tasks.remove(t.id);
@@ -191,7 +191,7 @@ describe('분류로 걸러 보기·건수', () => {
     expect(titles({ projectId: p.id, priority: 2 })).toEqual(['b']);
   });
 
-  it('메뉴 건수: 프로젝트·태그별 열린 업무 수(완료·삭제·뗀 연결 제외)', () => {
+  it('메뉴 건수: 프로젝트·태그별 열린 일정 수(완료·삭제·뗀 연결 제외)', () => {
     const p = projects.create({ name: '보고' });
     const g = tags.create({ name: '긴급' });
     tasks.create({ title: 'a', projectId: p.id, tagIds: [g.id] });

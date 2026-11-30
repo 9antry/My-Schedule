@@ -19,13 +19,13 @@ function localToday() {
 }
 
 /**
- * 새 업무 양식을 열고 시작일 칸·달력 버튼을 돌려준다.
+ * 새 일정 양식을 열고 시작일 칸·달력 버튼을 돌려준다.
  * @param {import('@playwright/test').Page} page
  */
 async function openNewForm(page) {
-  await goTo(page, '전체 업무');
-  await page.getByRole('button', { name: '새 업무' }).click();
-  const form = page.getByRole('form', { name: '새 업무' });
+  await goTo(page, '전체 일정');
+  await page.getByRole('button', { name: '새 일정' }).click();
+  const form = page.getByRole('form', { name: '새 일정' });
   const start = form.getByLabel('시작일', { exact: true });
   const openBtn = form.getByRole('button', { name: '달력 열기' }).first();
   return { form, start, openBtn };
@@ -90,7 +90,7 @@ test('키보드: 화살표로 날, PageUp/Down으로 달을 옮기고 Enter로 �
     await expect(dialog).toHaveCount(0);
     await expect(start).toHaveValue('2029-12-25');
 
-    // Escape: 팝업만 닫고 상세(새 업무 양식)는 남는다. 포커스는 달력 버튼으로
+    // Escape: 팝업만 닫고 상세(새 일정 양식)는 남는다. 포커스는 달력 버튼으로
     await openBtn.click();
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
@@ -136,7 +136,7 @@ test('직접 입력·지우기·오늘 바로가기, 저장하면 값이 남는�
     // 마감일 직접 입력 후 저장
     await form.getByLabel('마감일', { exact: true }).fill('2030-03-05');
     await form.getByRole('button', { name: '만들기' }).click();
-    const detail = page.getByRole('form', { name: '업무 상세' });
+    const detail = page.getByRole('form', { name: '일정 상세' });
     await expect(detail).toBeVisible();
     await expect(detail.getByLabel('마감일', { exact: true })).toHaveValue('2030-03-05');
     await expect(detail.getByLabel('시작일', { exact: true })).toHaveValue('');

@@ -60,7 +60,7 @@ export default function Dialog({
   /** Escape: 안쪽 부품(예: 날짜 고르기 팝업)이 먼저 처리했으면 두고, 아니면 창을 닫는다 */
   const onKeyDown = (e) => {
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    // 브라우저 기본 닫기와 바깥(업무 상세 패널 등)의 Escape 처리를 막는다
+    // 브라우저 기본 닫기와 바깥(일정 상세 패널 등)의 Escape 처리를 막는다
     e.preventDefault();
     cancelRef.current?.();
   };

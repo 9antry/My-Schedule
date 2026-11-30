@@ -40,7 +40,7 @@ describe('wrapResult / unwrapResult', () => {
 
   it('비동기 오류와 일반 오류도 봉투에 담는다', async () => {
     const r1 = await wrapResult(async () => {
-      throw new NotFoundError('업무를 찾을 수 없습니다.');
+      throw new NotFoundError('일정을 찾을 수 없습니다.');
     });
     expect(r1.error.code).toBe('NOT_FOUND');
     const r2 = await wrapResult(() => {

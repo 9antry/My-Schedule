@@ -415,7 +415,7 @@ function ProjectGroup({ projects, sections, counts, loading }) {
             setRemoving(null);
           }}
         >
-          <p>안의 프로젝트와 업무는 지우지 않고 &quot;섹션 없음&quot;으로 옮깁니다.</p>
+          <p>안의 프로젝트와 일정은 지우지 않고 &quot;섹션 없음&quot;으로 옮깁니다.</p>
         </ConfirmDialog>
       )}
     </div>
@@ -457,7 +457,7 @@ export default function Sidebar() {
           icon={CalendarCheck}
           count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
         />
-        <NavItem kind="all" label="전체 업무" icon={ListTodo} count={counts?.open} />
+        <NavItem kind="all" label="전체 일정" icon={ListTodo} count={counts?.open} />
       </div>
       <ProjectGroup
         projects={projects}

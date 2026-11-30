@@ -1,5 +1,5 @@
-// 휴지통. 지운 업무를 보고 되살린다(D4).
-// 검토 수정 6: 줄마다 체크·전체 선택 후, 확인 창을 거쳐 선택한 업무를 영구 삭제한다.
+// 휴지통. 지운 일정을 보고 되살린다(D4).
+// 검토 수정 6: 줄마다 체크·전체 선택 후, 확인 창을 거쳐 선택한 일정을 영구 삭제한다.
 import { useState } from 'react';
 import { formatMonthDay, localDateString } from '../../shared/dates.js';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
@@ -21,7 +21,7 @@ export default function TrashPage() {
   const [picked, setPicked] = useState(() => new Set());
   const [confirming, setConfirming] = useState(false);
 
-  // 목록에 없는(되살렸거나 지운) 업무는 선택에서 뺀다.
+  // 목록에 없는(되살렸거나 지운) 일정은 선택에서 뺀다.
   const ids = (data || []).map((t) => t.id);
   const selected = ids.filter((id) => picked.has(id));
   const allPicked = ids.length > 0 && selected.length === ids.length;
@@ -51,7 +51,7 @@ export default function TrashPage() {
       setPicked(new Set());
       setConfirming(false);
       dataChanged();
-      notify(`업무 ${purged}건을 영구 삭제했습니다.`);
+      notify(`일정 ${purged}건을 영구 삭제했습니다.`);
     } catch (err) {
       setConfirming(false);
       notify(`영구 삭제하지 못했습니다. ${err.message}`, { kind: 'error' });
@@ -113,19 +113,19 @@ export default function TrashPage() {
         <h1>휴지통</h1>
       </div>
       <p className="page-note">
-        지운 업무는 여기에 남습니다. 되살리면 원래 내용 그대로 돌아갑니다. 영구 삭제한 업무는 되돌릴
+        지운 일정은 여기에 남습니다. 되살리면 원래 내용 그대로 돌아갑니다. 영구 삭제한 일정은 되돌릴
         수 없습니다.
       </p>
       <section aria-busy={showSkeleton}>{body}</section>
       {confirming && (
         <ConfirmDialog
-          title={`선택한 업무 ${selected.length}건을 영구 삭제할까요?`}
-          warning="영구 삭제한 업무는 되돌릴 수 없습니다."
+          title={`선택한 일정 ${selected.length}건을 영구 삭제할까요?`}
+          warning="영구 삭제한 일정은 되돌릴 수 없습니다."
           confirmLabel={`${selected.length}건 영구 삭제`}
           onCancel={() => setConfirming(false)}
           onConfirm={purge}
         >
-          <p>업무에 붙은 태그 연결도 함께 지웁니다. 남겨 둘 업무가 있으면 취소하고 되살리세요.</p>
+          <p>일정에 붙은 태그 연결도 함께 지웁니다. 남겨 둘 일정이 있으면 취소하고 되살리세요.</p>
         </ConfirmDialog>
       )}
     </>

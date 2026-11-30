@@ -1,4 +1,4 @@
-// 업무 목록 화면(전체 업무). 제목 검색, 상태·우선순위 걸러 보기, 정렬, 완료 포함.
+// 일정 목록 화면(전체 일정). 제목 검색, 상태·우선순위 걸러 보기, 정렬, 완료 포함.
 import { useCallback, useEffect, useState } from 'react';
 import { DEFAULT_TASK_SORT, PRIORITY, TASK_SORTS, TASK_STATUS } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
@@ -74,20 +74,20 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
   );
 
   let body;
-  if (showSkeleton) body = <SkeletonList rows={6} label="업무 목록 불러오는 중" />;
+  if (showSkeleton) body = <SkeletonList rows={6} label="일정 목록 불러오는 중" />;
   else if (error) body = <ErrorNotice error={error} onRetry={reload} />;
   else if (!data) body = null;
   else if (!data.length) {
     body = (
       <div className="empty">
         {filters.query
-          ? `"${filters.query}"이(가) 들어간 업무가 없습니다.`
-          : '조건에 맞는 업무가 없습니다. 걸러 보기를 바꾸거나 새 업무를 만들어 보세요.'}
+          ? `"${filters.query}"이(가) 들어간 일정이 없습니다.`
+          : '조건에 맞는 일정이 없습니다. 걸러 보기를 바꾸거나 새 일정을 만들어 보세요.'}
       </div>
     );
   } else {
     body = (
-      <ul className="rows" aria-label="업무 목록">
+      <ul className="rows" aria-label="일정 목록">
         {data.map((task) => (
           <TaskRow
             key={task.id}
@@ -110,7 +110,7 @@ export default function TaskListPage({ title, scope = {}, headActions }) {
         <div className="head-actions">
           {headActions}
           <button type="button" className="primary" onClick={() => selectTask('new')}>
-            새 업무
+            새 일정
           </button>
         </div>
       </div>

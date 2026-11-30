@@ -39,7 +39,7 @@ export const IPC = Object.freeze({
   BACKUP_SET_AUTO: 'backup:setAuto',
 });
 
-/** 업무 상태 값과 화면 이름(확정: 대기/진행/완료). */
+/** 일정 상태 값과 화면 이름(확정: 대기/진행/완료). */
 export const TASK_STATUS = Object.freeze({ todo: '대기', doing: '진행', done: '완료' });
 
 /** 우선순위 값과 화면 이름(확정: 3단계, 기본 보통). */

@@ -17,8 +17,8 @@ const SECTION_TITLES = {
 
 const EMPTY_TEXT = {
   overdue: '밀린 일이 없습니다.',
-  today: '오늘 할 일이 없습니다. 전체 업무에서 시작일을 정해 보세요.',
-  upcoming: '7일 안에 마감되는 업무가 없습니다.',
+  today: '오늘 할 일이 없습니다. 전체 일정에서 시작일을 정해 보세요.',
+  upcoming: '7일 안에 마감되는 일정이 없습니다.',
 };
 
 /**
@@ -90,7 +90,7 @@ export default function TodayPage() {
     <div aria-busy={showSkeleton}>
       <div className="today-date">
         <h1 className="day">{formatLongDate(today)}</h1>
-        <div className="sub">{total == null ? ' ' : `챙길 업무 ${total}건`}</div>
+        <div className="sub">{total == null ? ' ' : `챙길 일정 ${total}건`}</div>
       </div>
       {sections}
     </div>

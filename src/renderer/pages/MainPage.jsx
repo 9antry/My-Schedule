@@ -1,5 +1,5 @@
-// "메인" 화면: 업무 캘린더(월 보기). 검토 수정 3.
-// 날짜 칸에 예정(그날 마감, 미완료)·종료(그날 완료) 건수를 보이고, 고른 날의 업무를 아래에 나눠 보인다.
+// "메인" 화면: 일정 캘린더(월 보기). 검토 수정 3.
+// 날짜 칸에 예정(그날 마감, 미완료)·종료(그날 완료) 건수를 보이고, 고른 날의 일정을 아래에 나눠 보인다.
 // 일정·반복은 v0.2(D12)에서 같은 칸에 더한다.
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
@@ -15,7 +15,7 @@ import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
 
 /**
- * 고른 날의 업무 한 묶음(예정 또는 종료)
+ * 고른 날의 일정 한 묶음(예정 또는 종료)
  * @param {{ title: string, items: any[] | undefined, empty: string, today: string, tagNames: Record<string, string> }} props
  */
 function DayList({ title, items, empty, today, tagNames }) {
@@ -100,10 +100,10 @@ export default function MainPage() {
         </button>
         <span className="cal-legend">
           <span>
-            <span className="cal-chip plan">예정</span> 그날 마감, 아직 끝내지 않은 업무
+            <span className="cal-chip plan">예정</span> 그날 마감, 아직 끝내지 않은 일정
           </span>
           <span>
-            <span className="cal-chip done">종료</span> 그날 완료한 업무
+            <span className="cal-chip done">종료</span> 그날 완료한 일정
           </span>
         </span>
       </div>
@@ -113,7 +113,7 @@ export default function MainPage() {
         <MonthGrid
           month={month}
           today={today}
-          label={`${formatYearMonth(month)} 업무 캘린더`}
+          label={`${formatYearMonth(month)} 일정 캘린더`}
           className="cal-grid"
           headClassName="cal-dow"
           busy={cal.showSkeleton}
@@ -159,22 +159,22 @@ export default function MainPage() {
       </h2>
       <div aria-busy={day.showSkeleton}>
         {day.showSkeleton ? (
-          <SkeletonList rows={3} label="고른 날 업무 불러오는 중" />
+          <SkeletonList rows={3} label="고른 날 일정 불러오는 중" />
         ) : day.error ? (
           <ErrorNotice error={day.error} onRetry={day.reload} />
         ) : (
           <>
             <DayList
-              title="예정 업무"
+              title="예정 일정"
               items={day.data?.planned}
-              empty="이날 마감인 업무가 없습니다."
+              empty="이날 마감인 일정이 없습니다."
               today={today}
               tagNames={tagNames}
             />
             <DayList
-              title="종료 업무"
+              title="종료 일정"
               items={day.data?.done}
-              empty="이날 완료한 업무가 없습니다."
+              empty="이날 완료한 일정이 없습니다."
               today={today}
               tagNames={tagNames}
             />

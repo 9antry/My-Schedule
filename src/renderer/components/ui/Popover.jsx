@@ -68,7 +68,7 @@ export default function Popover({
   const keyDown = (e) => {
     onKeyDown?.(e);
     if (e.key !== 'Escape' || e.defaultPrevented) return;
-    // 바깥(업무 상세 패널 등)의 Escape 처리까지 가지 않게 막는다
+    // 바깥(일정 상세 패널 등)의 Escape 처리까지 가지 않게 막는다
     e.preventDefault();
     onClose('escape');
     returnFocus?.current?.focus();

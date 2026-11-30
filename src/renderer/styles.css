@@ -1,4 +1,4 @@
-/* 화면 공통 스타일. 방향: 책상 위 업무 수첩과 날짜 도장. 차분하고 정확하게, 약간 따뜻하게.
+/* 화면 공통 스타일. 방향: 책상 위 일정 수첩과 날짜 도장. 차분하고 정확하게, 약간 따뜻하게.
    공을 들이는 곳은 메인 캘린더(오늘 칸·건수)와 오늘 화면 날짜 제목뿐이고, 나머지 틀은 조용하게 둔다.
    프로토타입: prototypes/v01-review-theme/(라이트·다크), prototypes/v01-review-hover/(상호작용 상태).
 
@@ -645,7 +645,7 @@ textarea,
   color: var(--stamp);
 }
 
-/* ── 업무 줄: 장부처럼 줄로 구분한다 ─────────────────── */
+/* ── 일정 줄: 장부처럼 줄로 구분한다 ─────────────────── */
 .rows {
   list-style: none;
   margin: 0;
@@ -732,7 +732,7 @@ textarea,
   white-space: nowrap;
 }
 
-/* 도장: 마감 지난 업무에만 쓰는 이 앱의 고유 표시(빨간 테두리 글자) */
+/* 도장: 마감 지난 일정에만 쓰는 이 앱의 고유 표시(빨간 테두리 글자) */
 .badge.late {
   padding: 0 4px;
   border: 1px solid var(--stamp);
@@ -961,7 +961,7 @@ fieldset.field legend {
   background: var(--sheet);
 }
 
-/* ── 메인: 업무 캘린더(오늘 칸과 건수에 공을 들인다) ──── */
+/* ── 메인: 일정 캘린더(오늘 칸과 건수에 공을 들인다) ──── */
 .cal-head {
   display: flex;
   align-items: center;
@@ -1350,7 +1350,7 @@ textarea:disabled {
   cursor: grabbing;
 }
 
-/* 업무·휴지통 줄 */
+/* 일정·휴지통 줄 */
 .row:hover {
   background: var(--hover-bg);
 }
@@ -1417,7 +1417,7 @@ label.inline {
    프로토타입: prototypes/v01-review-forms/(라이트·다크). 새 패키지 없이 CSS만 쓴다.
    - 선택 상자: base-select로 닫힌 상자의 화살표와 펼친 목록까지 앱 모양. 요소는 그대로 <select>라 키보드·검사가 같다
    - 날짜 입력: 칸·달력 아이콘·빈 칸 흐림(data-empty). 열리는 달력 팝업은 CSS로 못 바꿔 OS 기본(color-scheme만 맞춤)
-   - 체크 상자: 직접 그린다. 기본은 파랑(--action), 업무 완료 체크(.check)만 초록. 일부 선택은 가로줄
+   - 체크 상자: 직접 그린다. 기본은 파랑(--action), 일정 완료 체크(.check)만 초록. 일부 선택은 가로줄
    - 글 상자: 내용만큼 늘고 손잡이 없음(위 .field textarea)
    - 스크롤 막대: 늘 얇게, 마우스를 올리면 진하게 */
 
@@ -1603,7 +1603,7 @@ input[type='checkbox']:indeterminate {
   background: var(--check-on);
 }
 
-/* 업무 완료 체크만 초록 */
+/* 일정 완료 체크만 초록 */
 input[type='checkbox'].check {
   --check-on: var(--done);
 }

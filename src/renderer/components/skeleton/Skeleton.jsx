@@ -13,7 +13,7 @@ export function Skeleton({ shape = 'line', width, height, className = '' }) {
 const LINE_WIDTHS = ['72%', '55%', '64%', '48%', '60%'];
 
 /**
- * 업무 목록 한 줄과 같은 높이의 자리 표시를 N줄 그린다.
+ * 일정 목록 한 줄과 같은 높이의 자리 표시를 N줄 그린다.
  * @param {{ rows?: number, label?: string }} props
  * @returns {import('react').JSX.Element}
  */

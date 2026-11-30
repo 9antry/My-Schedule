@@ -28,23 +28,23 @@ test('확인 창은 모달이다: 뒤 화면은 눌리지 않고 Tab은 창 안�
   const { app, page } = await openApp(dataDir);
   try {
     await expect(await addTag(page, '회의')).toHaveCount(0);
-    // 태그 화면에서 업무 하나를 만들어 상세 패널을 열어 둔다
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    // 태그 화면에서 일정 하나를 만들어 상세 패널을 열어 둔다
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     await form.getByLabel('제목').fill('안건 정리');
     await form.getByLabel('#회의').check();
     await form.getByRole('button', { name: '만들기' }).click();
-    const detail = page.getByRole('form', { name: '업무 상세' });
+    const detail = page.getByRole('form', { name: '일정 상세' });
     await expect(detail).toBeVisible();
 
-    const newTask = page.getByRole('button', { name: '새 업무' });
+    const newTask = page.getByRole('button', { name: '새 일정' });
     const box = await newTask.boundingBox();
     const opener = page.getByRole('button', { name: '태그 지우기' });
     await opener.click();
 
     const dialog = page.getByRole('alertdialog', { name: '"회의" 태그를 지울까요?' });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toHaveAccessibleDescription('지우면 모든 업무에서 이 태그가 떨어집니다.');
+    await expect(dialog).toHaveAccessibleDescription('지우면 모든 일정에서 이 태그가 떨어집니다.');
     expect(await dialog.evaluate((e) => e.tagName === 'DIALOG' && e.matches(':modal'))).toBe(true);
     const cancel = dialog.getByRole('button', { name: '취소' });
     const confirm = dialog.getByRole('button', { name: '지우기' });
@@ -58,10 +58,10 @@ test('확인 창은 모달이다: 뒤 화면은 눌리지 않고 Tab은 창 안�
     await page.keyboard.press('Shift+Tab');
     await expect(confirm).toBeFocused();
 
-    // 뒤 화면("새 업무" 버튼 자리)을 눌러도 아무 일이 없다
+    // 뒤 화면("새 일정" 버튼 자리)을 눌러도 아무 일이 없다
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await expect(dialog).toBeVisible();
-    await expect(page.getByRole('form', { name: '새 업무' })).toHaveCount(0);
+    await expect(page.getByRole('form', { name: '새 일정' })).toHaveCount(0);
 
     // Escape: 창만 닫고 상세 패널은 남는다. 포커스는 연 버튼으로
     await page.keyboard.press('Escape');
@@ -95,12 +95,12 @@ test('입력 오류 문구는 칸에 이어진다(aria-invalid·aria-describedby
     await tagForm.getByRole('button', { name: '취소' }).click();
     await expect(tagForm).toHaveCount(0);
 
-    // 업무 상세 제목(TextField)
+    // 일정 상세 제목(TextField)
     await nav(page)
-      .getByRole('button', { name: /전체 업무/ })
+      .getByRole('button', { name: /전체 일정/ })
       .click();
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     await form.getByRole('button', { name: '만들기' }).click();
     const title = form.getByLabel('제목');
     await expect(title).toHaveAttribute('aria-invalid', 'true');

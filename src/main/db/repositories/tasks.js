@@ -1,4 +1,4 @@
-// 업무 저장소. 삭제는 deleted_at만 채우고(P9), 휴지통에서 되살린다(D4).
+// 일정 저장소. 삭제는 deleted_at만 채우고(P9), 휴지통에서 되살린다(D4).
 import { randomUUID } from 'node:crypto';
 import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
 import { addDays, localDateOf, localDayStartIso } from '../../../shared/dates.js';
@@ -62,7 +62,7 @@ const SELECT_TASK = `
   LEFT JOIN projects p ON p.id = t.project_id AND p.deleted_at IS NULL`;
 
 /**
- * 업무 저장소를 만든다.
+ * 일정 저장소를 만든다.
  * @param {import('better-sqlite3').Database} db
  * @param {{ now?: () => string, newId?: () => string }} [options] 검사에서 시각·id를 고정할 때 쓴다
  */
@@ -93,11 +93,11 @@ export function createTaskRepository(
 
   const getRow = (id) => db.prepare(`${SELECT_TASK} WHERE t.id = ?`).get(id);
 
-  /** 살아 있는 업무를 찾는다. 없거나 지운 업무면 NotFoundError. */
+  /** 살아 있는 일정을 찾는다. 없거나 지운 일정이면 NotFoundError. */
   const getLive = (id) => {
     const row = getRow(assertId(id));
     if (!row || row.deleted_at)
-      throw new NotFoundError('업무를 찾을 수 없습니다. 이미 지웠을 수 있습니다.');
+      throw new NotFoundError('일정을 찾을 수 없습니다. 이미 지웠을 수 있습니다.');
     return row;
   };
 
@@ -124,7 +124,7 @@ export function createTaskRepository(
   };
 
   /**
-   * 업무의 태그를 주어진 목록으로 맞춘다. 뗀 태그는 연결에 지운 표시만 한다.
+   * 일정의 태그를 주어진 목록으로 맞춘다. 뗀 태그는 연결에 지운 표시만 한다.
    * @param {string} taskId
    * @param {string[]} tagIds
    * @param {string} ts
@@ -155,7 +155,7 @@ export function createTaskRepository(
 
   const repo = {
     /**
-     * 살아 있는 업무 목록. 완료 업무는 includeDone이거나 상태 조건이 완료일 때만 포함한다(확정 9절 6번).
+     * 살아 있는 일정 목록. 완료 일정은 includeDone이거나 상태 조건이 완료일 때만 포함한다(확정 9절 6번).
      * @param {unknown} options
      */
     list(options) {
@@ -166,7 +166,7 @@ export function createTaskRepository(
         where.push('t.status = ?');
         params.push(o.status);
       } else if (!o.includeDone && o.today) {
-        // 오늘(로컬) 완료한 업무는 체크해도 목록에 남긴다(검토 수정 1-1).
+        // 오늘(로컬) 완료한 일정은 체크해도 목록에 남긴다(검토 수정 1-1).
         where.push("(t.status <> 'done' OR t.completed_at >= ?)");
         params.push(localDayStartIso(o.today));
       } else if (!o.includeDone) {
@@ -200,13 +200,13 @@ export function createTaskRepository(
       return withTags(rows.map(toTask));
     },
 
-    /** 살아 있는 업무 하나 */
+    /** 살아 있는 일정 하나 */
     get(id) {
       return withTags([toTask(getLive(id))])[0];
     },
 
     /**
-     * 업무를 만든다.
+     * 일정을 만든다.
      * @param {unknown} input
      */
     create(input) {
@@ -229,7 +229,7 @@ export function createTaskRepository(
     },
 
     /**
-     * 업무를 고친다. 완료로 바꾸면 completed_at을 기록하고, 완료를 풀면 비운다.
+     * 일정을 고친다. 완료로 바꾸면 completed_at을 기록하고, 완료를 풀면 비운다.
      * @param {string} id
      * @param {unknown} patch
      */
@@ -268,20 +268,20 @@ export function createTaskRepository(
     /** 휴지통에서 되살린다. 다른 칸은 지우기 전 그대로다. */
     restore(id) {
       const row = getRow(assertId(id));
-      if (!row) throw new NotFoundError('업무를 찾을 수 없습니다.');
-      if (!row.deleted_at) throw new ValidationError({ id: '휴지통에 있는 업무가 아닙니다.' });
+      if (!row) throw new NotFoundError('일정을 찾을 수 없습니다.');
+      if (!row.deleted_at) throw new ValidationError({ id: '휴지통에 있는 일정이 아닙니다.' });
       db.prepare('UPDATE tasks SET deleted_at = NULL, updated_at = ? WHERE id = ?').run(now(), id);
       return repo.get(id);
     },
 
     /**
-     * 휴지통에 있는 업무를 영구 삭제한다(검토 수정 6). 태그 연결도 함께 지운다.
-     * 휴지통에 없는 업무(살아 있거나 없는 id)가 하나라도 섞이면 아무것도 지우지 않는다.
+     * 휴지통에 있는 일정을 영구 삭제한다(검토 수정 6). 태그 연결도 함께 지운다.
+     * 휴지통에 없는 일정(살아 있거나 없는 id)가 하나라도 섞이면 아무것도 지우지 않는다.
      * @param {unknown} ids
      */
     purge(ids) {
       if (!Array.isArray(ids) || !ids.length || ids.length > 1000) {
-        throw new ValidationError({ ids: '영구 삭제할 업무를 골라 주세요.' });
+        throw new ValidationError({ ids: '영구 삭제할 일정을 골라 주세요.' });
       }
       const unique = [...new Set(ids.map(assertId))];
       const marks = unique.map(() => '?').join(',');
@@ -291,7 +291,7 @@ export function createTaskRepository(
         )
         .get(...unique).n;
       if (inTrash !== unique.length) {
-        throw new ValidationError({ ids: '휴지통에 있는 업무만 영구 삭제할 수 있습니다.' });
+        throw new ValidationError({ ids: '휴지통에 있는 일정만 영구 삭제할 수 있습니다.' });
       }
       db.transaction(() => {
         db.prepare(`DELETE FROM task_tags WHERE task_id IN (${marks})`).run(...unique);
@@ -301,8 +301,8 @@ export function createTaskRepository(
     },
 
     /**
-     * 캘린더 날짜별 건수(검토 수정 3). 예정 = 그날 마감인 미완료 업무, 종료 = 그날(로컬) 완료한 업무.
-     * 지운 업무는 세지 않는다.
+     * 캘린더 날짜별 건수(검토 수정 3). 예정 = 그날 마감인 미완료 일정, 종료 = 그날(로컬) 완료한 일정.
+     * 지운 일정은 세지 않는다.
      * @param {string} from 'YYYY-MM-DD' (포함)
      * @param {string} to 'YYYY-MM-DD' (포함)
      * @returns {Record<string, { planned: number, done: number }>}
@@ -329,7 +329,7 @@ export function createTaskRepository(
     },
 
     /**
-     * 캘린더에서 고른 날의 예정 업무(우선순위 순)와 종료 업무(완료 시각 순).
+     * 캘린더에서 고른 날의 예정 일정(우선순위 순)와 종료 일정(완료 시각 순).
      * @param {string} date 'YYYY-MM-DD'
      */
     day(date) {
@@ -409,7 +409,7 @@ export function createTaskRepository(
     },
 
     /**
-     * 주어진 시각 이후 완료한 살아 있는 업무(완료 시각 순)
+     * 주어진 시각 이후 완료한 살아 있는 일정(완료 시각 순)
      * @param {string} sinceIso
      */
     listDoneSince(sinceIso) {
@@ -422,7 +422,7 @@ export function createTaskRepository(
       return withTags(rows.map(toTask));
     },
 
-    /** 오늘 화면용: 살아 있고 완료되지 않은 업무 전부 */
+    /** 오늘 화면용: 살아 있고 완료되지 않은 일정 전부 */
     listOpen() {
       const rows = db
         .prepare(`${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status <> 'done'`)

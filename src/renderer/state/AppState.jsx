@@ -34,7 +34,7 @@ export function AppStateProvider({ children }) {
   const [dataVersion, setDataVersion] = useState(0);
   const [toasts, setToasts] = useState(/** @type {ToastItem[]} */ ([]));
   const toastSeq = useRef(0);
-  // 상세 패널에 연 업무 id. 'new'면 새 업무 만들기.
+  // 상세 패널에 연 일정 id. 'new'면 새 일정 만들기.
   const [selectedTaskId, setSelectedTaskId] = useState(/** @type {string | null} */ (null));
 
   // 창이 좁으면(900px 미만) 사이드바를 자동으로 접고, 펴면 본문 위에 겹쳐 띄운다(검토 수정 1-2).

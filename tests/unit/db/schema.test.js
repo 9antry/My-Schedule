@@ -41,7 +41,7 @@ const insertTag = (id, name, deletedAt = null) =>
     )
     .run(id, name, T, T, deletedAt);
 const insertTask = (fields) => {
-  const row = { id: 't1', title: '업무', created_at: T, updated_at: T, ...fields };
+  const row = { id: 't1', title: '일정', created_at: T, updated_at: T, ...fields };
   const cols = Object.keys(row);
   return db
     .prepare(`INSERT INTO tasks (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`)
@@ -129,7 +129,7 @@ describe('이름 중복과 연결 제약', () => {
     expect(() => insertTag('g2', '긴급')).toThrow(/UNIQUE/);
   });
 
-  it('업무-태그 살아 있는 연결은 한 쌍에 하나뿐이고, 뗀 연결 뒤에는 다시 붙일 수 있다', () => {
+  it('일정-태그 살아 있는 연결은 한 쌍에 하나뿐이고, 뗀 연결 뒤에는 다시 붙일 수 있다', () => {
     insertTask({});
     insertTag('g1', '긴급');
     const link = (id, deletedAt = null) =>

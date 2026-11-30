@@ -29,7 +29,7 @@ function Content() {
       page = <TrashPage />;
       break;
     case 'all':
-      page = <TaskListPage title="전체 업무" />;
+      page = <TaskListPage title="전체 일정" />;
       break;
     case 'project':
     case 'tag':

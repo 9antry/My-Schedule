@@ -1,4 +1,4 @@
-// 목록 여러 곳에서 쓰는 업무 동작(완료 표시, 휴지통으로 옮기기·되돌리기).
+// 목록 여러 곳에서 쓰는 일정 동작(완료 표시, 휴지통으로 옮기기·되돌리기).
 import { useCallback } from 'react';
 import { useAppState } from '../state/AppState.jsx';
 

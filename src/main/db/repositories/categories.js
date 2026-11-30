@@ -1,9 +1,9 @@
 // 프로젝트·태그 저장소.
 // - 프로젝트 지우기는 영구 삭제다(검토 수정 5, 사용자 승인으로 P9 "지운 표시만"의 예외).
-//   안의 업무(휴지통 업무 포함)는 남기고 project_id를 비워 "프로젝트 없음"이 된다.
+//   안의 일정(휴지통 일정 포함)는 남기고 project_id를 비워 "프로젝트 없음"이 된다.
 // - 태그·섹션 지우기는 지운 표시만 한다. 섹션을 지우면 안의 프로젝트는 섹션 없음으로 옮긴다.
 // - 프로젝트는 섹션(폴더)에 넣고 끌어서 순서를 바꿀 수 있다(검토 수정 2).
-// - 태그를 지우면 그 태그의 업무 연결도 같은 트랜잭션에서 지운 표시한다.
+// - 태그를 지우면 그 태그의 일정 연결도 같은 트랜잭션에서 지운 표시한다.
 import { randomUUID } from 'node:crypto';
 import { PROJECT_COLORS } from '../../../shared/constants.js';
 import { NotFoundError, ValidationError } from '../../../shared/ipc-result.js';
@@ -130,7 +130,7 @@ export function createProjectRepository(
     ...base,
 
     /**
-     * 프로젝트 안 업무 수(휴지통 업무 제외). 지우기 확인 창에 쓴다.
+     * 프로젝트 안 일정 수(휴지통 일정 제외). 지우기 확인 창에 쓴다.
      * @param {string} id
      */
     usage(id) {
@@ -184,7 +184,7 @@ export function createProjectRepository(
     },
 
     /**
-     * 프로젝트를 영구 삭제한다. 안의 업무는 남기고 project_id를 비운다(한 트랜잭션).
+     * 프로젝트를 영구 삭제한다. 안의 일정은 남기고 project_id를 비운다(한 트랜잭션).
      * @param {string} id
      */
     remove(id) {

@@ -75,10 +75,10 @@ function dumpFile(file) {
   }
 }
 
-/** 견본 데이터: 설명 줄바꿈, 지운 업무 포함 */
+/** 견본 데이터: 설명 줄바꿈, 지운 일정 포함 */
 function seed(tasks) {
   const a = tasks.create({ title: '주간 보고', description: '첫 줄\n둘째 줄\r\n셋째 줄' });
-  const b = tasks.create({ title: '지울 업무', dueDate: '2026-11-30' });
+  const b = tasks.create({ title: '지울 일정', dueDate: '2026-11-30' });
   tasks.remove(b.id);
   tasks.create({ title: '계약서 검토', priority: 1, startDate: '2026-11-27' });
   return { a, b };
@@ -109,7 +109,7 @@ describe('내보내기·되살리기 왕복', () => {
     const before = dump(store.db);
 
     tasks().update(a.id, { title: '바뀐 제목' });
-    tasks().create({ title: '나중에 만든 업무' });
+    tasks().create({ title: '나중에 만든 일정' });
     expect(dump(store.db)).not.toEqual(before);
 
     const result = await service.restore(file);
@@ -124,7 +124,7 @@ describe('내보내기·되살리기 왕복', () => {
     seed(tasks());
     const file = path.join(dir, 'a.msbackup');
     await service.exportTo(file);
-    tasks().create({ title: '되살리면 사라질 업무' });
+    tasks().create({ title: '되살리면 사라질 일정' });
     const beforeRestore = dump(store.db);
 
     const { preRestoreFile } = await service.restore(file);
@@ -133,7 +133,7 @@ describe('내보내기·되살리기 왕복', () => {
     expect(dumpFile(preRestoreFile)).toEqual(beforeRestore);
   });
 
-  it('검사 결과로 업무 건수와 옛 버전 여부를 알려 준다', async () => {
+  it('검사 결과로 일정 건수와 옛 버전 여부를 알려 준다', async () => {
     const { service, tasks, dir } = await setup();
     seed(tasks());
     const file = path.join(dir, 'a.msbackup');
@@ -247,7 +247,7 @@ describe('교체 도중 실패하면 되돌린다', () => {
     seed(tasks());
     const file = path.join(dir, 'a.msbackup');
     await service.exportTo(file);
-    tasks().create({ title: '되살리기 전에 만든 업무' });
+    tasks().create({ title: '되살리기 전에 만든 일정' });
     const before = dump(store.db);
 
     const result = await service.restore(file);
@@ -256,7 +256,7 @@ describe('교체 도중 실패하면 되돌린다', () => {
     expect(fs.existsSync(result.preRestoreFile)).toBe(true);
     expect(store.db.open).toBe(true);
     expect(dump(store.db)).toEqual(before);
-    expect(tasks().create({ title: '되돌린 뒤 새 업무' }).title).toBe('되돌린 뒤 새 업무');
+    expect(tasks().create({ title: '되돌린 뒤 새 일정' }).title).toBe('되돌린 뒤 새 일정');
     expect(leftovers(dbFile)).toEqual([]);
   });
 });
@@ -379,7 +379,7 @@ describe('자동 백업', () => {
     seed(tasks());
     const before = dump(store.db);
     const { created } = await service.runAutoBackup();
-    tasks().create({ title: '자동 백업 뒤 업무' });
+    tasks().create({ title: '자동 백업 뒤 일정' });
 
     const [item] = service.autoStatus().items;
     expect(item).toMatchObject({ name: path.basename(created) });

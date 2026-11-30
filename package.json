@@ -2,7 +2,7 @@
   "name": "my-schedule",
   "productName": "My-Schedule",
   "version": "0.0.0",
-  "description": "사내 직원용 개인 업무·일정 관리 데스크톱 앱",
+  "description": "사내 직원용 개인 일정 관리 데스크톱 앱",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",

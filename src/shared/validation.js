@@ -3,7 +3,7 @@ import { LIMITS, PRIORITY, TASK_SORTS, TASK_STATUS } from './constants.js';
 import { isValidDateString } from './dates.js';
 import { ValidationError } from './ipc-result.js';
 
-/** 업무에 넣을 수 있는 칸 */
+/** 일정에 넣을 수 있는 칸 */
 export const TASK_FIELDS = Object.freeze([
   'title',
   'description',
@@ -18,7 +18,7 @@ export const TASK_FIELDS = Object.freeze([
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * 업무 입력을 검사하고 저장할 모양으로 바꾼다. 문제가 있으면 ValidationError를 던진다.
+ * 일정 입력을 검사하고 저장할 모양으로 바꾼다. 문제가 있으면 ValidationError를 던진다.
  * - 모르는 칸은 거부한다.
  * - partial이 true면 들어온 칸만 검사한다(수정). 아니면 제목이 꼭 있어야 한다(생성).
  * - 빈 날짜·빈 설명은 null로 바꾼다.
@@ -27,7 +27,7 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
  * @returns {Record<string, unknown>}
  */
 export function normalizeTaskInput(input, { partial = false, fields = TASK_FIELDS } = {}) {
-  if (!isPlainObject(input)) throw new ValidationError({ _: '업무 정보가 올바르지 않습니다.' });
+  if (!isPlainObject(input)) throw new ValidationError({ _: '일정 정보가 올바르지 않습니다.' });
   const errors = {};
   const out = {};
   for (const key of Object.keys(input)) {
@@ -158,7 +158,7 @@ export function normalizeListOptions(input = {}) {
     errors.today = '날짜가 올바르지 않습니다.';
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return {
-    // 오늘 날짜를 주면 오늘 완료한 업무는 "완료 포함" 없이도 목록에 남는다(검토 수정 1-1).
+    // 오늘 날짜를 주면 오늘 완료한 일정은 "완료 포함" 없이도 목록에 남는다(검토 수정 1-1).
     today: input.today || null,
     status,
     priority,

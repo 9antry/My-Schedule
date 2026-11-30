@@ -1,4 +1,4 @@
-// 프로젝트·태그 화면: 그 분류의 업무 목록 + 이름 바꾸기·지우기.
+// 프로젝트·태그 화면: 그 분류의 일정 목록 + 이름 바꾸기·지우기.
 // 프로젝트 지우기는 영구 삭제이며 확인 창을 거친다(검토 수정 5). 태그 지우기도 같은 공용 확인 창으로 묻는다.
 import { useState } from 'react';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
@@ -16,7 +16,7 @@ export default function CategoryPage({ kind, id }) {
   const { navigate, dataChanged, notify } = useAppState();
   const { projects, tags, sections, loaded } = useCategories();
   const [mode, setMode] = useState(/** @type {'view' | 'rename' | 'confirm'} */ ('view'));
-  // 프로젝트 영구 삭제 확인 창에 보일 업무 수. null이면 창을 닫은 상태
+  // 프로젝트 영구 삭제 확인 창에 보일 일정 수. null이면 창을 닫은 상태
   const [usage, setUsage] = useState(/** @type {{ taskCount: number } | null} */ (null));
   const label = kind === 'project' ? '프로젝트' : '태그';
   const api = kind === 'project' ? window.api.projects : window.api.tags;
@@ -33,8 +33,8 @@ export default function CategoryPage({ kind, id }) {
       dataChanged();
       notify(
         kind === 'project'
-          ? `프로젝트 "${item.name}"를 영구 삭제했습니다. 업무는 "프로젝트 없음"으로 남았습니다.`
-          : `태그 "${item.name}"을(를) 지웠습니다. 업무에서도 떨어졌습니다.`,
+          ? `프로젝트 "${item.name}"를 영구 삭제했습니다. 일정은 "프로젝트 없음"으로 남았습니다.`
+          : `태그 "${item.name}"을(를) 지웠습니다. 일정에서도 떨어졌습니다.`,
       );
       navigate({ kind: 'all' });
     } catch (err) {
@@ -129,7 +129,7 @@ export default function CategoryPage({ kind, id }) {
           }}
         >
           <p>
-            안의 업무 {usage.taskCount}건은 지우지 않고 남기며, &quot;프로젝트 없음&quot;이 됩니다.
+            안의 일정 {usage.taskCount}건은 지우지 않고 남기며, &quot;프로젝트 없음&quot;이 됩니다.
           </p>
         </ConfirmDialog>
       )}
@@ -143,7 +143,7 @@ export default function CategoryPage({ kind, id }) {
             await remove();
           }}
         >
-          <p>지우면 모든 업무에서 이 태그가 떨어집니다.</p>
+          <p>지우면 모든 일정에서 이 태그가 떨어집니다.</p>
         </ConfirmDialog>
       )}
     </>

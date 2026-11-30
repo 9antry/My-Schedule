@@ -1,4 +1,4 @@
-// 달력 계산 공용 함수 검사(메인 업무 캘린더·날짜 고르기 팝업이 같이 쓴다).
+// 달력 계산 공용 함수 검사(메인 일정 캘린더·날짜 고르기 팝업이 같이 쓴다).
 import { describe, expect, it } from 'vitest';
 import {
   addMonths,

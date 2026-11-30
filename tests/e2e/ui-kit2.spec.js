@@ -35,19 +35,19 @@ test('알림은 3개까지 쌓이고, 마우스가 있으면 멈추며, 닫기 �
   test.setTimeout(60000);
   const { app, page } = await openApp(dataDir);
   try {
-    await goTo(page, '전체 업무');
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await goTo(page, '전체 일정');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     await form.getByLabel('제목').fill('알림 쌓기');
     await form.getByRole('button', { name: '만들기' }).click();
-    const detail = page.getByRole('form', { name: '업무 상세' });
+    const detail = page.getByRole('form', { name: '일정 상세' });
     for (let i = 0; i < 3; i += 1) await detail.getByRole('button', { name: '저장' }).click();
 
-    // 4번 알렸지만 3개만 남는다(가장 오래된 "업무를 만들었습니다."가 정리됨)
+    // 4번 알렸지만 3개만 남는다(가장 오래된 "일정을 만들었습니다."가 정리됨)
     const status = page.getByRole('status').filter({ has: page.locator('.ui-toast') });
     const toasts = page.locator('.ui-toasts .ui-toast');
     await expect(toasts).toHaveCount(3);
-    await expect(status).not.toContainText('업무를 만들었습니다.');
+    await expect(status).not.toContainText('일정을 만들었습니다.');
     await expect(status).toContainText('저장했습니다.');
 
     // 마우스를 올려 두면 5초가 지나도 남는다
@@ -141,9 +141,9 @@ test('사이드바 프로젝트를 Alt+↑·↓로 옮기고 섹션에 넣고 �
 test('팝업 틀: 입력 칸 누름은 닫지 않고, 여는 버튼으로 닫으며, top layer에 뜬다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
-    await goTo(page, '전체 업무');
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
+    await goTo(page, '전체 일정');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
     const start = form.getByLabel('시작일', { exact: true });
     const openBtn = form.getByRole('button', { name: '달력 열기' }).first();
     const dialog = page.getByRole('dialog', { name: '시작일 고르기' });

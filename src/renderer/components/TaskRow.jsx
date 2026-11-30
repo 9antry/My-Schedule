@@ -1,4 +1,4 @@
-// 업무 목록 한 줄. 장부처럼 줄로 구분한다(프로토타입 A).
+// 일정 목록 한 줄. 장부처럼 줄로 구분한다(프로토타입 A).
 import { useState } from 'react';
 import { PRIORITY } from '../../shared/constants.js';
 import { diffDays, formatMonthDay } from '../../shared/dates.js';

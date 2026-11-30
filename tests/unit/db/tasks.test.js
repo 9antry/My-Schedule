@@ -1,4 +1,4 @@
-// 단계 3 검사: 업무 저장·수정·삭제(지운 표시)·되살리기·검색·걸러 보기·정렬.
+// 단계 3 검사: 일정 저장·수정·삭제(지운 표시)·되살리기·검색·걸러 보기·정렬.
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createProjectRepository,
@@ -115,7 +115,7 @@ describe('update', () => {
     );
   });
 
-  it('모르는 칸과 없는 업무는 거부한다', () => {
+  it('모르는 칸과 없는 일정은 거부한다', () => {
     const t = repo.create({ title: 'a' });
     expect(catchErr(() => repo.update(t.id, { createdAt: 'x' })).code).toBe('VALIDATION');
     expect(catchErr(() => repo.update('nope', { title: 'b' })).code).toBe('NOT_FOUND');
@@ -123,7 +123,7 @@ describe('update', () => {
 });
 
 describe('remove / restore (휴지통)', () => {
-  it('삭제는 행을 남기고 deleted_at만 채운다. 다른 업무는 그대로다', () => {
+  it('삭제는 행을 남기고 deleted_at만 채운다. 다른 일정은 그대로다', () => {
     const a = repo.create({ title: 'a', description: '내용' });
     const b = repo.create({ title: 'b' });
     repo.remove(a.id);
@@ -153,7 +153,7 @@ describe('remove / restore (휴지통)', () => {
     expect(repo.listDeleted()).toEqual([]);
   });
 
-  it('살아 있는 업무 되살리기와 이미 지운 업무 삭제는 거부한다', () => {
+  it('살아 있는 일정 되살리기와 이미 지운 일정 삭제는 거부한다', () => {
     const a = repo.create({ title: 'a' });
     expect(catchErr(() => repo.restore(a.id)).code).toBe('VALIDATION');
     repo.remove(a.id);
@@ -180,13 +180,13 @@ describe('list: 검색·걸러 보기·정렬', () => {
 
   const titles = (opts) => repo.list(opts).map((t) => t.title);
 
-  it('완료 업무는 기본으로 빼고, "완료 포함"이나 상태=완료일 때 보인다', () => {
+  it('완료 일정은 기본으로 빼고, "완료 포함"이나 상태=완료일 때 보인다', () => {
     expect(titles({})).not.toContain('Weekly Report');
     expect(titles({ includeDone: true })).toContain('Weekly Report');
     expect(titles({ status: 'done' })).toEqual(['Weekly Report']);
   });
 
-  it('제목 부분 일치로 찾고 지운 업무는 빼다', () => {
+  it('제목 부분 일치로 찾고 지운 일정은 빼다', () => {
     expect(titles({ query: '보고' }).sort()).toEqual(['월간 보고', '주간 보고서']);
   });
 
@@ -206,7 +206,7 @@ describe('list: 검색·걸러 보기·정렬', () => {
     expect(titles({ status: 'doing' })).toEqual(['file_name 정리']);
   });
 
-  it('마감일 빠른 순은 마감 없는 업무를 맨 뒤에 둔다', () => {
+  it('마감일 빠른 순은 마감 없는 일정을 맨 뒤에 둔다', () => {
     expect(titles({ sort: 'due-asc' })).toEqual([
       '월간 보고',
       'file_name 정리',
@@ -234,7 +234,7 @@ describe('list: 검색·걸러 보기·정렬', () => {
 });
 
 describe('counts', () => {
-  it('열린 업무·밀린 업무·휴지통 건수를 센다', () => {
+  it('열린 일정·밀린 일정·휴지통 건수를 센다', () => {
     repo.create({ title: 'a', dueDate: '2026-11-27' });
     repo.create({ title: 'b', dueDate: '2026-11-28' });
     repo.create({ title: 'c', status: 'done', dueDate: '2026-11-01' });
@@ -243,8 +243,8 @@ describe('counts', () => {
   });
 });
 
-describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이름', () => {
-  it('오늘 날짜를 주면 오늘 완료한 업무는 "완료 포함" 없이도 남고, 어제 완료한 업무는 빠진다', async () => {
+describe('검토 수정 1-1·4: 오늘 완료한 일정 유지, 프로젝트 이름', () => {
+  it('오늘 날짜를 주면 오늘 완료한 일정은 "완료 포함" 없이도 남고, 어제 완료한 일정은 빠진다', async () => {
     const { db } = await makeTestDb();
     // 완료 시각을 정하려고 시계를 직접 바꾼다.
     let iso = new Date(2026, 10, 27, 18, 0).toISOString();
@@ -264,12 +264,12 @@ describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이
     expect(titles({ today: '2026-11-28' })).toEqual(['아직 할 일', '오늘 끝낸 일']);
     expect(titles({})).toEqual(['아직 할 일']);
     expect(titles({ today: '2026-11-28', includeDone: true })).toHaveLength(3);
-    // 체크를 풀면 다시 열린 업무
+    // 체크를 풀면 다시 열린 일정
     repo.update(fresh.id, { status: 'todo' });
     expect(repo.get(fresh.id).completedAt).toBeNull();
   });
 
-  it('오늘 화면은 오늘 완료한 업무를 오늘 할 일 끝에 두고, 건수는 열린 업무만 센다', async () => {
+  it('오늘 화면은 오늘 완료한 일정을 오늘 할 일 끝에 두고, 건수는 열린 일정만 센다', async () => {
     const { db } = await makeTestDb();
     let iso = new Date(2026, 10, 28, 9, 0).toISOString();
     const repo = createTaskRepository(db, { now: () => iso });
@@ -287,7 +287,7 @@ describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이
     );
   });
 
-  it('업무에 프로젝트 이름과 색을 싣고, 프로젝트가 없으면 비운다', async () => {
+  it('일정에 프로젝트 이름과 색을 싣고, 프로젝트가 없으면 비운다', async () => {
     const { db } = await makeTestDb();
     const projects = createProjectRepository(db);
     const repo = createTaskRepository(db);
@@ -301,7 +301,7 @@ describe('검토 수정 1-1·4: 오늘 완료한 업무 유지, 프로젝트 이
 });
 
 describe('검토 수정 6: 휴지통 영구 삭제', () => {
-  it('고른 휴지통 업무와 태그 연결만 지운다', async () => {
+  it('고른 휴지통 일정과 태그 연결만 지운다', async () => {
     const { db: d } = await makeTestDb();
     const r = createTaskRepository(d);
     const tags = createTagRepository(d);
@@ -309,7 +309,7 @@ describe('검토 수정 6: 휴지통 영구 삭제', () => {
     const a = r.create({ title: '지울 1', tagIds: [g.id] });
     const b = r.create({ title: '지울 2' });
     const c = r.create({ title: '휴지통에 남길 것' });
-    const live = r.create({ title: '살아 있는 업무', tagIds: [g.id] });
+    const live = r.create({ title: '살아 있는 일정', tagIds: [g.id] });
     for (const t of [a, b, c]) r.remove(t.id);
 
     expect(r.purge([a.id, b.id, a.id])).toEqual({ purged: 2 });
@@ -318,21 +318,21 @@ describe('검토 수정 6: 휴지통 영구 삭제', () => {
     expect(r.get(live.id).tagIds).toEqual([g.id]);
   });
 
-  it('살아 있는 업무나 없는 id가 섞이면 아무것도 지우지 않는다', async () => {
+  it('살아 있는 일정이나 없는 id가 섞이면 아무것도 지우지 않는다', async () => {
     const { db: d } = await makeTestDb();
     const r = createTaskRepository(d);
-    const a = r.create({ title: '휴지통 업무' });
+    const a = r.create({ title: '휴지통 일정' });
     r.remove(a.id);
-    const live = r.create({ title: '살아 있는 업무' });
+    const live = r.create({ title: '살아 있는 일정' });
     for (const bad of [[a.id, live.id], [a.id, 'missing'], [], 'x', null]) {
       expect(() => r.purge(bad)).toThrow();
     }
     expect(r.listDeleted()).toHaveLength(1);
-    expect(r.get(live.id).title).toBe('살아 있는 업무');
+    expect(r.get(live.id).title).toBe('살아 있는 일정');
   });
 });
 
-describe('검토 수정 3: 업무 캘린더', () => {
+describe('검토 수정 3: 일정 캘린더', () => {
   it('날짜별 예정(그날 마감·미완료)과 종료(그날 로컬 완료) 건수를 센다', async () => {
     const { db: d } = await makeTestDb();
     let iso = new Date(2026, 10, 20, 9, 0).toISOString();
@@ -340,7 +340,7 @@ describe('검토 수정 3: 업무 캘린더', () => {
     r.create({ title: '28일 마감 1', dueDate: '2026-11-28' });
     r.create({ title: '28일 마감 2', dueDate: '2026-11-28' });
     const doneDue = r.create({ title: '28일 마감인데 끝냄', dueDate: '2026-11-28' });
-    const gone = r.create({ title: '지운 업무', dueDate: '2026-11-28' });
+    const gone = r.create({ title: '지운 일정', dueDate: '2026-11-28' });
     r.remove(gone.id);
     r.create({ title: '범위 밖', dueDate: '2027-01-15' });
     // 로컬 날짜 경계: 27일 23:59에 끝낸 일과 28일 00:01에 끝낸 일

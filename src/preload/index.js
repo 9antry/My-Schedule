@@ -17,13 +17,13 @@ const api = Object.freeze({
     getInfo: () => call(IPC.APP_GET_INFO),
   }),
   tasks: Object.freeze({
-    /** 업무 목록. 조건: status, priority, includeDone, query, sort, projectId, tagId */
+    /** 일정 목록. 조건: status, priority, includeDone, query, sort, projectId, tagId */
     list: (options) => call(IPC.TASKS_LIST, options),
-    /** 업무 하나 */
+    /** 일정 하나 */
     get: (id) => call(IPC.TASKS_GET, id),
-    /** 업무 만들기 */
+    /** 일정 만들기 */
     create: (input) => call(IPC.TASKS_CREATE, input),
-    /** 업무 고치기 */
+    /** 일정 고치기 */
     update: (id, patch) => call(IPC.TASKS_UPDATE, id, patch),
     /** 휴지통으로 옮기기 */
     remove: (id) => call(IPC.TASKS_REMOVE, id),
@@ -35,11 +35,11 @@ const api = Object.freeze({
     counts: (today) => call(IPC.TASKS_COUNTS, today),
     /** "오늘" 화면 칸 목록. today는 'YYYY-MM-DD' */
     today: (today) => call(IPC.TASKS_TODAY, today),
-    /** 휴지통 업무 영구 삭제(되돌릴 수 없음) */
+    /** 휴지통 일정 영구 삭제(되돌릴 수 없음) */
     purge: (ids) => call(IPC.TASKS_PURGE, ids),
     /** 캘린더 날짜별 건수 { 'YYYY-MM-DD': { planned, done } }. from·to는 포함 */
     calendar: (from, to) => call(IPC.TASKS_CALENDAR, from, to),
-    /** 캘린더에서 고른 날의 { planned, done } 업무 목록 */
+    /** 캘린더에서 고른 날의 { planned, done } 일정 목록 */
     day: (date) => call(IPC.TASKS_DAY, date),
   }),
   projects: Object.freeze({
@@ -49,9 +49,9 @@ const api = Object.freeze({
     create: (input) => call(IPC.PROJECTS_CREATE, input),
     /** 프로젝트 이름 바꾸기 { name } */
     update: (id, patch) => call(IPC.PROJECTS_UPDATE, id, patch),
-    /** 프로젝트 영구 삭제(업무는 남고 "프로젝트 없음"이 된다) */
+    /** 프로젝트 영구 삭제(일정은 남고 "프로젝트 없음"이 된다) */
     remove: (id) => call(IPC.PROJECTS_REMOVE, id),
-    /** 프로젝트 안 업무 수 { taskCount } */
+    /** 프로젝트 안 일정 수 { taskCount } */
     usage: (id) => call(IPC.PROJECTS_USAGE, id),
     /** 프로젝트 옮기기 { sectionId: 섹션 id 또는 null, beforeId: 이 프로젝트 앞(없으면 끝) } */
     move: (id, target) => call(IPC.PROJECTS_MOVE, id, target),
@@ -79,7 +79,7 @@ const api = Object.freeze({
     create: (input) => call(IPC.TAGS_CREATE, input),
     /** 태그 이름 바꾸기 { name } */
     update: (id, patch) => call(IPC.TAGS_UPDATE, id, patch),
-    /** 태그 지우기(업무에서도 떨어진다) */
+    /** 태그 지우기(일정에서도 떨어진다) */
     remove: (id) => call(IPC.TAGS_REMOVE, id),
   }),
   backup: Object.freeze({

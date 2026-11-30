@@ -110,7 +110,7 @@ function RestoreDialog({ info, running, onCancel, onConfirm }) {
           <dd>{info.name}</dd>
           <dt>백업 시점</dt>
           <dd>
-            {formatDateTime(info.backupAt)} · 업무 {info.taskCount}건
+            {formatDateTime(info.backupAt)} · 일정 {info.taskCount}건
           </dd>
           {info.needsMigration && (
             <>
@@ -122,7 +122,7 @@ function RestoreDialog({ info, running, onCancel, onConfirm }) {
       }
     >
       <p>
-        지금 있는 업무·프로젝트·태그가 백업 시점의 내용으로 바뀝니다. 바꾸기 전에 지금 데이터를
+        지금 있는 일정·프로젝트·태그가 백업 시점의 내용으로 바뀝니다. 바꾸기 전에 지금 데이터를
         자동으로 백업해 둡니다.
       </p>
     </ConfirmDialog>
@@ -217,7 +217,7 @@ function ExportBlock({ lastDir, onFolderUsed }) {
     <section className="block" aria-labelledby="h-export">
       <h2 id="h-export">백업 파일로 내보내기</h2>
       <p>
-        모든 업무·프로젝트·태그(휴지통 포함)를 파일 하나(.{BACKUP_EXT})로 저장합니다. 다른 PC나 새로
+        모든 일정·프로젝트·태그(휴지통 포함)를 파일 하나(.{BACKUP_EXT})로 저장합니다. 다른 PC나 새로
         설치한 앱에서 이 파일로 되살릴 수 있습니다.
       </p>
       <div className="actions">

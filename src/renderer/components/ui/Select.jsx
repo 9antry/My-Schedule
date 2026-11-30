@@ -15,7 +15,7 @@ import { useId } from 'react';
  *   [key: string]: unknown,
  * }} props
  * - labelMode
- *   - 'above'(기본): 이름을 칸 위에 두고 오류 문구를 아래에 보인다(업무 상세)
+ *   - 'above'(기본): 이름을 칸 위에 두고 오류 문구를 아래에 보인다(일정 상세)
  *   - 'inline': <label>이 이름 글자와 선택 상자를 감싼다(설정 줄, 프로젝트 화면 머리말). className은 label에 붙는다
  *   - 'hidden': 화면에 이름이 없고 aria-label만 둔다(목록 걸러보기 막대)
  * - 나머지(value, onChange, disabled 등)는 <select>에 그대로 넘긴다

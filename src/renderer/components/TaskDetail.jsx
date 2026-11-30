@@ -1,4 +1,4 @@
-// 업무 상세 패널(오른쪽). 새 업무 만들기와 고치기를 같이 한다.
+// 일정 상세 패널(오른쪽). 새 일정 만들기와 고치기를 같이 한다.
 import { useEffect, useState } from 'react';
 import { DEFAULT_PRIORITY, PRIORITY, TASK_STATUS } from '../../shared/constants.js';
 import { isValidDateString } from '../../shared/dates.js';
@@ -27,7 +27,7 @@ const EMPTY = {
 };
 
 /**
- * 저장된 업무를 입력칸 값으로 바꾼다.
+ * 저장된 일정을 입력칸 값으로 바꾼다.
  * @param {any} task
  */
 const toDraft = (task) => ({
@@ -115,7 +115,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
         : await window.api.tasks.update(task.id, input);
       setErrors({});
       dataChanged();
-      notify(isNew ? '업무를 만들었습니다.' : '저장했습니다.');
+      notify(isNew ? '일정을 만들었습니다.' : '저장했습니다.');
       onSaved(saved);
     } catch (err) {
       setErrors(err.fields || { _: err.message });
@@ -126,7 +126,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
 
   const dateError = errors.startDate || errors.dueDate;
   return (
-    <form onSubmit={submit} noValidate aria-label={isNew ? '새 업무' : '업무 상세'}>
+    <form onSubmit={submit} noValidate aria-label={isNew ? '새 일정' : '일정 상세'}>
       <TextField
         id="d-title"
         label="제목"
@@ -259,7 +259,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
 }
 
 /**
- * 상세 패널. 기존 업무는 불러오는 동안 스켈레톤을 보여 준다.
+ * 상세 패널. 기존 일정은 불러오는 동안 스켈레톤을 보여 준다.
  * @returns {import('react').JSX.Element | null}
  */
 export default function TaskDetail() {
@@ -317,9 +317,9 @@ export default function TaskDetail() {
   }
 
   return (
-    <aside className="detail" aria-label="업무 상세" aria-busy={showSkeleton}>
+    <aside className="detail" aria-label="일정 상세" aria-busy={showSkeleton}>
       <h2>
-        {isNew ? '새 업무' : '업무 상세'}
+        {isNew ? '새 일정' : '일정 상세'}
         <button type="button" className="ghost" onClick={() => selectTask(null)}>
           닫기
         </button>

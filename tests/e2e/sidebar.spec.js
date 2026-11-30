@@ -31,8 +31,8 @@ test('사이드바를 접고 펴며, 접힌 상태는 다시 켜도 유지된다
     await nav(page).getByRole('button', { name: '메뉴 접기' }).click();
     await expect(page.locator('.app')).toHaveClass(/sidebar-collapsed/);
     // 접혀도 메뉴 이름은 남아 있어 누를 수 있다
-    await nav(page).getByRole('button', { name: '전체 업무' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '전체 업무' })).toBeVisible();
+    await nav(page).getByRole('button', { name: '전체 일정' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: '전체 일정' })).toBeVisible();
     const width = await nav(page).evaluate((el) => el.getBoundingClientRect().width);
     expect(width).toBeLessThan(80);
   } finally {

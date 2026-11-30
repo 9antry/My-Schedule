@@ -21,7 +21,7 @@ const byDueThenPriority = (a, b) =>
 const byPriorityThenDue = (a, b) => a.priority - b.priority || byDueThenPriority(a, b);
 
 /**
- * 업무 하나가 어느 칸에 들어가는지 고른다. 완료·삭제된 업무와 어느 칸에도 안 맞는 업무는 null.
+ * 일정 하나가 어느 칸에 들어가는지 고른다. 완료·삭제된 일정과 어느 칸에도 안 맞는 일정은 null.
  * - 밀린 일: 마감일 < 오늘
  * - 오늘 할 일: 마감일 = 오늘, 또는 상태가 진행, 또는 시작일 ≤ 오늘이고 (마감일 없음 또는 마감일 > 오늘)
  * - 다가오는 마감: 오늘 < 마감일 ≤ 오늘 + 7일 (오늘 할 일과 겹치면 오늘 할 일에만)
@@ -46,11 +46,11 @@ export function classifyTask(task, today) {
 
 /**
  * "오늘" 화면 칸 목록을 만든다. 각 항목에는 종류(kind: 'task')를 단다.
- * 오늘 완료한 업무(doneToday)는 "오늘 할 일" 칸 끝에 완료 모양으로 남긴다(검토 수정 1-1).
+ * 오늘 완료한 일정(doneToday)는 "오늘 할 일" 칸 끝에 완료 모양으로 남긴다(검토 수정 1-1).
  * 칸의 openCount는 완료하지 않은 항목 수다.
- * @param {any[]} tasks 살아 있는 업무들
+ * @param {any[]} tasks 살아 있는 일정들
  * @param {string} today 'YYYY-MM-DD'
- * @param {any[]} [doneToday] 오늘 완료한 업무들
+ * @param {any[]} [doneToday] 오늘 완료한 일정들
  * @returns {{ key: string, title: string, items: any[], openCount: number }[]}
  */
 export function buildTodaySections(tasks, today, doneToday = []) {

@@ -1,4 +1,4 @@
-// 한 달 격자(요일 머리 + 6주 × 7칸). 메인 업무 캘린더와 날짜 고르기 팝업이 같이 쓴다.
+// 한 달 격자(요일 머리 + 6주 × 7칸). 메인 일정 캘린더와 날짜 고르기 팝업이 같이 쓴다.
 // 칸 안의 모양은 쓰는 쪽이 renderDay로 그리고, 이 부품은 날짜 계산과 표 구조(role grid/row/gridcell)만 맡는다.
 // 줄·칸 감싸개는 display: contents라서, 쓰는 쪽 CSS는 7칸 grid 하나로 배치한다.
 import { localDateString, monthGrid, WEEKDAYS } from '../../../shared/dates.js';

@@ -69,7 +69,7 @@ export default function DatePicker({ id, label, value, onChange, invalid, descri
   const [text, setText] = useState(value);
   const [prevValue, setPrevValue] = useState(value);
   if (value !== prevValue) {
-    // 바깥에서 값이 바뀌면(다른 업무를 열었을 때 등) 입력 칸도 따라간다
+    // 바깥에서 값이 바뀌면(다른 일정을 열었을 때 등) 입력 칸도 따라간다
     setPrevValue(value);
     setText(value);
   }

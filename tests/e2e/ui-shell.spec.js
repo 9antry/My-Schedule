@@ -16,7 +16,7 @@ test('사이드바 메뉴로 화면을 바꾼다', async () => {
   try {
     const nav = page.getByRole('navigation', { name: '메뉴' });
     await expect(nav.getByRole('button', { name: '오늘' })).toHaveAttribute('aria-current', 'page');
-    for (const name of ['전체 업무', '휴지통', '설정']) {
+    for (const name of ['전체 일정', '휴지통', '설정']) {
       await goTo(page, name);
       await expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
@@ -87,7 +87,7 @@ test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 �
     expect(await bg(nav)).toBe('rgb(255, 255, 255)');
 
     // 메뉴 줄: 기본 → 마우스 오버, 선택된 줄은 다른 색
-    const all = nav.getByRole('button', { name: /전체 업무/ });
+    const all = nav.getByRole('button', { name: /전체 일정/ });
     const before = await bg(all);
     await all.hover();
     await expect.poll(() => bg(all)).toBe('rgb(241, 244, 248)');
@@ -97,7 +97,7 @@ test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 �
 
     // 주 버튼
     await all.click();
-    const newTask = page.getByRole('button', { name: '새 업무' });
+    const newTask = page.getByRole('button', { name: '새 일정' });
     await newTask.hover();
     await expect.poll(() => bg(newTask)).toBe('rgb(40, 83, 185)');
   } finally {

@@ -9,10 +9,10 @@ import {
 
 const TODAY = '2026-11-28';
 let seq = 0;
-/** 검사용 업무 */
+/** 검사용 일정 */
 const task = (fields = {}) => ({
   id: `t${++seq}`,
-  title: `업무 ${seq}`,
+  title: `일정 ${seq}`,
   status: 'todo',
   priority: 2,
   startDate: null,
@@ -55,7 +55,7 @@ describe('classifyTask', () => {
       'upcoming',
     ],
     ['완료는 마감이 지나도 제외', { status: 'done', dueDate: '2026-11-01' }, null],
-    ['지운 업무는 제외', { deletedAt: '2026-11-27T00:00:00Z', dueDate: '2026-11-28' }, null],
+    ['지운 일정은 제외', { deletedAt: '2026-11-27T00:00:00Z', dueDate: '2026-11-28' }, null],
   ])('%s', (_name, fields, expected) => {
     expect(classifyTask(task(fields), TODAY)).toBe(expected);
   });
@@ -84,7 +84,7 @@ describe('buildTodaySections', () => {
     expect(sections.every((s) => Array.isArray(s.items) && s.items.length === 0)).toBe(true);
   });
 
-  it('한 업무는 한 칸에만 들어가고, 항목에 종류(kind)를 단다', () => {
+  it('한 일정은 한 칸에만 들어가고, 항목에 종류(kind)를 단다', () => {
     const tasks = [
       task({ dueDate: '2026-11-27' }),
       task({ dueDate: '2026-11-28' }),
@@ -116,8 +116,8 @@ describe('buildTodaySections', () => {
   });
 });
 
-describe('검토 수정 1-1: 오늘 완료한 업무', () => {
-  it('오늘 할 일 칸 끝에 붙고, openCount는 열린 업무만 센다', () => {
+describe('검토 수정 1-1: 오늘 완료한 일정', () => {
+  it('오늘 할 일 칸 끝에 붙고, openCount는 열린 일정만 센다', () => {
     const open = [task({ title: '열린 일', dueDate: TODAY })];
     const done = [task({ title: '끝낸 일', status: 'done', dueDate: '2026-11-20' })];
     const sections = buildTodaySections(open, TODAY, done);

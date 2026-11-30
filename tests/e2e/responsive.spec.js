@@ -41,10 +41,10 @@ test('창이 좁아지면 사이드바가 자동으로 접히고, 펴면 본문 
     await expect(page.locator('.app')).toHaveClass(/sidebar-overlay/);
     expect(await cssOf(nav(page), 'position')).toBe('absolute');
     await nav(page)
-      .getByRole('button', { name: /전체 업무/ })
+      .getByRole('button', { name: /전체 일정/ })
       .click();
     await expect(page.locator('.app')).toHaveClass(/sidebar-collapsed/);
-    await expect(page.getByRole('heading', { level: 1, name: '전체 업무' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '전체 일정' })).toBeVisible();
 
     // 자동 접힘은 저장된 접기 상태를 바꾸지 않는다: 넓히면 다시 펼쳐진다
     await resize(app, page, 1200);
@@ -59,13 +59,13 @@ test('중간 너비에서는 상세 패널이 겹치고, 좁으면 목록 줄의
   const { app, page } = await openApp(dataDir);
   try {
     await nav(page)
-      .getByRole('button', { name: /전체 업무/ })
+      .getByRole('button', { name: /전체 일정/ })
       .click();
-    await page.getByRole('button', { name: '새 업무' }).click();
-    const form = page.getByRole('form', { name: '새 업무' });
-    await form.getByLabel('제목').fill('반응형 확인 업무');
+    await page.getByRole('button', { name: '새 일정' }).click();
+    const form = page.getByRole('form', { name: '새 일정' });
+    await form.getByLabel('제목').fill('반응형 확인 일정');
     await form.getByRole('button', { name: '만들기' }).click();
-    const detail = page.getByRole('complementary', { name: '업무 상세' });
+    const detail = page.getByRole('complementary', { name: '일정 상세' });
     await expect(detail).toBeVisible();
 
     await resize(app, page, 1200);
@@ -74,7 +74,7 @@ test('중간 너비에서는 상세 패널이 겹치고, 좁으면 목록 줄의
     expect(await cssOf(detail, 'position')).toBe('absolute');
     await page.getByRole('button', { name: '닫기' }).click();
 
-    const row = page.getByRole('list', { name: '업무 목록' }).getByRole('listitem').first();
+    const row = page.getByRole('list', { name: '일정 목록' }).getByRole('listitem').first();
     await resize(app, page, 1000);
     await expect(row.locator('.prio')).toBeVisible();
     await resize(app, page, 820);
@@ -83,7 +83,7 @@ test('중간 너비에서는 상세 패널이 겹치고, 좁으면 목록 줄의
     expect(await cssOf(row.getByTestId('task-project'), 'display')).not.toBe('none');
     await resize(app, page, 660);
     expect(await cssOf(row.getByTestId('task-project'), 'display')).toBe('none');
-    await expect(row.getByText('반응형 확인 업무')).toBeVisible();
+    await expect(row.getByText('반응형 확인 일정')).toBeVisible();
   } finally {
     await app.close();
   }
