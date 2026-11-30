@@ -4,6 +4,7 @@ import { localDateTimeString } from '../../shared/time.js';
 import { TODAY_SECTION_KEYS } from '../../shared/today.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import EventRow from '../components/EventRow.jsx';
+import MissedReminders from '../components/MissedReminders.jsx';
 import { SkeletonList } from '../components/skeleton/Skeleton.jsx';
 import TaskRow from '../components/TaskRow.jsx';
 import { useCategories } from '../hooks/useCategories.js';
@@ -139,6 +140,7 @@ export default function TodayPage() {
         <h1 className="day">{formatLongDate(today)}</h1>
         <div className="sub">{total == null ? ' ' : `챙길 일정 ${total}건`}</div>
       </div>
+      <MissedReminders today={today} />
       {eventSection}
       {sections}
     </div>

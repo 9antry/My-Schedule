@@ -27,13 +27,14 @@ test('목록에서 완료하면 다음 회차를 알리고 만든다. 완료를 
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list).toContainText('3월 8일 마감');
 
+    // 체크 깜빡임을 고쳐(v0.2) check()가 누른 직후 상태를 확인해도 된다
     await list.getByRole('checkbox', { name: '주간 보고 완료로 표시' }).check();
     await expect(page.getByText('다음 회차를 만들었습니다(3월 15일 마감).')).toBeVisible();
     // 오늘 완료한 행은 목록에 남고(검토 수정 1-1), 다음 회차가 더해진다
     await expect(list.getByRole('listitem')).toHaveCount(2);
     await expect(list).toContainText('3월 15일 마감');
 
-    await list.getByRole('checkbox', { name: '주간 보고 완료로 표시' }).first().uncheck();
+    await list.getByRole('checkbox', { name: '주간 보고 완료로 표시' }).first().click();
     await expect(list.getByRole('listitem')).toHaveCount(1);
     await expect(list).toContainText('3월 8일 마감');
     const all = await page.evaluate(() => window.api.tasks.list({ includeDone: true }));

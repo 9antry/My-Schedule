@@ -50,7 +50,18 @@ test('화면에는 Node API가 없고 window.api만 열려 있다', async () => 
   expect(exposed).toEqual({
     require: 'undefined',
     process: 'undefined',
-    apiKeys: ['app', 'update', 'tasks', 'projects', 'sections', 'ui', 'tags', 'backup'],
+    apiKeys: [
+      'app',
+      'update',
+      'tasks',
+      'reminders',
+      'projects',
+      'sections',
+      'appWindow',
+      'ui',
+      'tags',
+      'backup',
+    ],
     // 업데이트는 좁은 API만 연다(확인·받기·취소·설치·릴리스 페이지·진행률 듣기)
     updateKeys: ['check', 'download', 'cancel', 'install', 'openReleasePage', 'onProgress'],
   });

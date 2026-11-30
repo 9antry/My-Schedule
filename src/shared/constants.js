@@ -23,6 +23,15 @@ export const IPC = Object.freeze({
   TASKS_OCCURRENCES: 'tasks:occurrences',
   TASKS_EDIT_OCCURRENCE: 'tasks:editOccurrence',
   TASKS_REMOVE_OCCURRENCE: 'tasks:removeOccurrence',
+  REMINDERS_GET_SETTINGS: 'reminders:getSettings',
+  REMINDERS_SET_SETTINGS: 'reminders:setSettings',
+  REMINDERS_LIST: 'reminders:list',
+  REMINDERS_MARK_SEEN: 'reminders:markSeen',
+  REMINDERS_NEXT: 'reminders:next',
+  REMINDERS_MISSED: 'reminders:missed',
+  REMINDERS_SNOOZE: 'reminders:snooze',
+  WINDOW_GET_PREFS: 'window:getPrefs',
+  WINDOW_SET_PREF: 'window:setPref',
   PROJECTS_LIST: 'projects:list',
   PROJECTS_CREATE: 'projects:create',
   PROJECTS_UPDATE: 'projects:update',
@@ -102,6 +111,13 @@ export const BACKUP_ERRORS = Object.freeze({
 
 /** 메인 → 화면 알림 채널(업데이트 받기 진행률). IPC 처리기가 아니라 이벤트다. */
 export const UPDATE_PROGRESS_EVENT = 'update:progress';
+
+/** 메인 → 화면: 알림을 눌러 일정(회차)을 연다 { taskId, occurrence } */
+export const REMINDER_OPEN_EVENT = 'reminder:open';
+/** 메인 → 화면: 지난 알림 요약을 눌렀다 { count } */
+export const REMINDER_MISSED_EVENT = 'reminder:missed';
+/** 메인 → 화면: 지난 알림 기록이 늘었다(켜 둔 동안 절전에서 깨어남 등). 화면은 목록·건수를 다시 읽는다 */
+export const REMINDER_CHANGED_EVENT = 'reminder:changed';
 
 /** 업데이트를 받는 공개 저장소(P10). 토큰 없이 읽는다. */
 export const UPDATE_REPO = Object.freeze({ owner: '9antry', repo: 'My-Schedule' });

@@ -443,6 +443,14 @@
   background: var(--primary-hover);
 }
 
+/* 바꿀 수 없는 스위치(예: 개발 실행의 자동 실행) */
+.ui-switch:disabled,
+.ui-switch:disabled:hover {
+  background: var(--control-border);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-switch,
   .ui-switch::after {

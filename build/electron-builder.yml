@@ -15,6 +15,10 @@ files:
   - '!node_modules/better-sqlite3/{deps,src}/**'
   - '!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*.node'
   - '!node_modules/better-sqlite3/prebuilds/win32-arm64.node'
+# 트레이 아이콘(v0.2). 앱 안 resources/icon.ico로 들어간다(process.resourcesPath).
+extraResources:
+  - from: build/icon.ico
+    to: icon.ico
 # 화면 언어 파일은 한국어·영어만 넣는다.
 electronLanguages:
   - ko

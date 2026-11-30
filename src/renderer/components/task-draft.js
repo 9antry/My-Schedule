@@ -49,6 +49,8 @@ export const EMPTY_DRAFT = Object.freeze({
   eventEndTime: '10:00',
   location: '',
   repeat: EMPTY_REPEAT,
+  // 미리 알림(v0.2): 'default'면 설정의 기본값(저장 값 null), 그 밖에는 분('-1'은 알림 없음)
+  reminder: 'default',
 });
 
 /**
@@ -98,6 +100,7 @@ export function toDraft(task, occurrence = null) {
     eventEndDate: timed ? dateOf(endAt) : '',
     eventEndTime: timed && !task.allDay ? timeOf(endAt) : '10:00',
     location: task.location || '',
+    reminder: task.reminderMinutes == null ? 'default' : String(task.reminderMinutes),
     // 반복 규칙은 원본의 것(회차로 열어도 원본 규칙을 보인다). 기준 날짜는 원본의 첫 회차
     repeat: toRepeat(task.rrule ?? null, task.startAt || task.dueDate || ''),
   };
@@ -149,6 +152,7 @@ export function draftToInput(draft) {
     projectId: draft.projectId || null,
     tagIds: draft.tagIds,
     priority: Number(draft.priority),
+    reminderMinutes: draft.reminder === 'default' ? null : Number(draft.reminder),
   };
   const errors = {};
   if (draft.timed) {
