@@ -18,10 +18,12 @@
   },
   "dependencies": {
     "better-sqlite3": "13.2.0",
+    "dayjs": "1.11.23",
     "electron-updater": "6.8.11",
     "lucide-react": "1.82.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "rrule": "2.8.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

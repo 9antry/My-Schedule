@@ -8,8 +8,9 @@ import globals from 'globals';
 // 외부 라이브러리는 감싸는 한 곳에서만 부른다(화면 부품 원칙, 작업 계획 6.5).
 // 라이브러리를 바꾸거나 뺄 때 고칠 곳이 한 파일이 되게 한다. 새 라이브러리를 들이면 아래 목록에 이름을 더한다.
 // - 화면 부품(UI) 라이브러리: src/renderer/components/ui/ 안에서만
-// - 날짜 계산 라이브러리: src/shared/dates.js 안에서만(dayjs는 v0.2에서 들인다)
-// 지금은 둘 다 설치된 것이 없다. 반복 규칙(rrule)은 v0.2 프로토타입에서 정한다.
+// - 날짜 계산 라이브러리(dayjs): src/shared/dates.js·time.js 안에서만(time.js가 dayjs를 감싼다)
+// - 반복 규칙 라이브러리(rrule): src/shared/recurrence.js 안에서만
+// 계획: docs/plans/9antry/2026-11-30-calendar-events.md 5.4·5.5
 const UI_LIBS = {
   group: [
     'radix-ui',
@@ -31,7 +32,12 @@ const UI_LIBS = {
 };
 const DATE_LIBS = {
   group: ['dayjs', 'dayjs/*', 'date-fns', 'date-fns/*', '@date-fns/*', 'luxon', 'moment'],
-  message: '날짜 라이브러리는 src/shared/dates.js 안에서만 부른다. 그 파일의 함수를 쓴다.',
+  message: '날짜 라이브러리는 src/shared/dates.js·time.js 안에서만 부른다. 그 파일의 함수를 쓴다.',
+};
+const RRULE_LIBS = {
+  group: ['rrule', 'rrule/*'],
+  message:
+    '반복 규칙 라이브러리는 src/shared/recurrence.js 안에서만 부른다. 그 파일의 함수를 쓴다.',
 };
 /** @param {object[]} groups */
 const onlyInWrapper = (groups) => ({ 'no-restricted-imports': ['error', { patterns: groups }] });
@@ -85,18 +91,27 @@ export default [
     ...reactHooks.configs.flat['recommended-latest'],
   },
   {
-    // 감싸는 파일 밖에서 외부 라이브러리를 직접 부르지 않는다(위 UI_LIBS·DATE_LIBS)
+    // 감싸는 파일 밖에서 외부 라이브러리를 직접 부르지 않는다(위 UI_LIBS·DATE_LIBS·RRULE_LIBS)
     files: ['src/**/*.{js,jsx}'],
-    ignores: ['src/renderer/components/ui/**', 'src/shared/dates.js'],
-    rules: onlyInWrapper([UI_LIBS, DATE_LIBS]),
+    ignores: [
+      'src/renderer/components/ui/**',
+      'src/shared/dates.js',
+      'src/shared/time.js',
+      'src/shared/recurrence.js',
+    ],
+    rules: onlyInWrapper([UI_LIBS, DATE_LIBS, RRULE_LIBS]),
   },
   {
     files: ['src/renderer/components/ui/**/*.{js,jsx}'],
-    rules: onlyInWrapper([DATE_LIBS]),
+    rules: onlyInWrapper([DATE_LIBS, RRULE_LIBS]),
   },
   {
-    files: ['src/shared/dates.js'],
-    rules: onlyInWrapper([UI_LIBS]),
+    files: ['src/shared/dates.js', 'src/shared/time.js'],
+    rules: onlyInWrapper([UI_LIBS, RRULE_LIBS]),
+  },
+  {
+    files: ['src/shared/recurrence.js'],
+    rules: onlyInWrapper([UI_LIBS, DATE_LIBS]),
   },
   {
     rules: {
