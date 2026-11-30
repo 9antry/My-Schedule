@@ -30,7 +30,11 @@
 ## 4. 배포 절차 (저장소 관리자가 직접)
 
 1. 배포할 코드를 `integration` → `release` → `main` 순서로 병합한다(GIT.md "4. 여러 사용자 협업").
-2. `main`을 받은 깨끗한 작업 폴더에서 설치 파일을 만든다.
+2. 배포 전용 폴더(`../My-Schedule-release/`, P11)에서 최신 `main`을 받아 설치 파일을 만든다. 폴더가 없으면 저장소 폴더에서 `git worktree add ../My-Schedule-release main`으로 한 번 만든다. 작업 폴더(`user/*`)에서는 브랜치를 바꾸지 않는다.
+   ```
+   cd ../My-Schedule-release
+   git pull origin main
+   ```
    ```
    npm ci
    npm run dist:win
