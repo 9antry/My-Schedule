@@ -20,6 +20,9 @@ export const IPC = Object.freeze({
   TASKS_PURGE: 'tasks:purge',
   TASKS_CALENDAR: 'tasks:calendar',
   TASKS_DAY: 'tasks:day',
+  TASKS_OCCURRENCES: 'tasks:occurrences',
+  TASKS_EDIT_OCCURRENCE: 'tasks:editOccurrence',
+  TASKS_REMOVE_OCCURRENCE: 'tasks:removeOccurrence',
   PROJECTS_LIST: 'projects:list',
   PROJECTS_CREATE: 'projects:create',
   PROJECTS_UPDATE: 'projects:update',
@@ -61,6 +64,9 @@ export const TASK_SORTS = Object.freeze({
 });
 export const DEFAULT_TASK_SORT = 'due-asc';
 
+/** 반복 일정 회차를 고치거나 지울 때의 범위: 이번만 / 이후 모두 / 모든 회차 */
+export const OCCURRENCE_SCOPES = Object.freeze(['this', 'following', 'all']);
+
 /** 입력 길이 제한 */
 export const LIMITS = Object.freeze({
   title: 200,
@@ -68,6 +74,7 @@ export const LIMITS = Object.freeze({
   query: 100,
   categoryName: 50,
   tagsPerTask: 20,
+  location: 200,
 });
 
 /** 새 프로젝트에 차례로 붙이는 색(v0.1은 색 고르기 없음) */

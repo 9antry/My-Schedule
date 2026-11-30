@@ -40,8 +40,10 @@ function makeFixedClock(start = new Date(2026, 10, 28, 9, 0, 0)) {
  * @param {{ migrations?: any[], hooks?: object, now?: () => Date }} [options]
  */
 async function setup({ migrations = MIGRATIONS, hooks, now = makeFixedClock() } = {}) {
-  const { db, dir, dbFile, backupDir } = await makeTestDb();
-  if (migrations !== MIGRATIONS) await migrate(db, { migrations, backupDir });
+  // 옛 스키마(앞부분만)면 그 버전 DB를, 더 긴 목록이면 최신 DB에 나머지를 더 적용한다
+  const older = migrations.length < MIGRATIONS.length;
+  const { db, dir, dbFile, backupDir } = await makeTestDb(older ? migrations : MIGRATIONS);
+  if (!older && migrations !== MIGRATIONS) await migrate(db, { migrations, backupDir });
   const store = { db };
   stores.push(store);
   const service = createBackupService({
@@ -439,5 +441,57 @@ describe('저장·열기 창의 처음 폴더(검토 수정 7)', () => {
     expect(startDir(dir, 'DOCS')).toBe(dir);
     expect(startDir(null, 'DOCS')).toBe('DOCS');
     expect(startDir(path.join(dir, '없는 폴더'), 'DOCS')).toBe('DOCS');
+  });
+});
+
+describe('스키마 2 백업(시간 일정·반복 이전, D15)', () => {
+  it('새 앱에서 되살리면 4로 올라가고 할 일·태그·섹션이 그대로 남는다', async () => {
+    // 개발 설치본(스키마 2)에서 만든 백업을 흉내 낸다
+    const old = await setup({ migrations: MIGRATIONS.slice(0, 2) });
+    const db = old.store.db;
+    db.prepare(
+      "INSERT INTO project_sections (id, name, created_at, updated_at) VALUES ('s1', '총무', 'T', 'T')",
+    ).run();
+    db.prepare(
+      "INSERT INTO projects (id, name, section_id, created_at, updated_at) VALUES ('p1', '연말 결산', 's1', 'T', 'T')",
+    ).run();
+    db.prepare(
+      "INSERT INTO tags (id, name, created_at, updated_at) VALUES ('g1', '보고', 'T', 'T')",
+    ).run();
+    db.prepare(
+      `INSERT INTO tasks (id, title, due_date, project_id, created_at, updated_at)
+       VALUES ('t1', '월간 보고', '2026-12-31', 'p1', 'T', 'T')`,
+    ).run();
+    db.prepare(
+      "INSERT INTO task_tags (id, task_id, tag_id, created_at, updated_at) VALUES ('l1', 't1', 'g1', 'T', 'T')",
+    ).run();
+    const file = path.join(makeTempDir(), 'v2.msbackup');
+    await old.service.exportTo(file);
+
+    const ctx = await setup();
+    expect(ctx.service.inspect(file)).toMatchObject({ taskCount: 1, needsMigration: true });
+    const result = await ctx.service.restore(file);
+    expect(result.restored).toBe(true);
+    expect(getSchemaVersion(ctx.store.db)).toBe(MIGRATIONS.length);
+    expect(ctx.tasks().get('t1')).toMatchObject({
+      title: '월간 보고',
+      dueDate: '2026-12-31',
+      projectId: 'p1',
+      tagIds: ['g1'],
+      startAt: null,
+      allDay: false,
+      rrule: null,
+    });
+    expect(
+      ctx.store.db.prepare('SELECT section_id FROM projects WHERE id = ?').get('p1').section_id,
+    ).toBe('s1');
+    // 되살린 데이터에 시간 일정을 바로 더할 수 있다
+    const e = ctx.tasks().create({ title: '회의', startAt: '2026-12-01T10:00' });
+    expect(
+      ctx
+        .tasks()
+        .occurrences('2026-12-01', '2026-12-01')
+        .map((o) => o.id),
+    ).toEqual([e.id]);
   });
 });

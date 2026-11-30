@@ -64,6 +64,14 @@ const api = Object.freeze({
     calendar: (from, to) => call(IPC.TASKS_CALENDAR, from, to),
     /** 캘린더에서 고른 날의 { planned, done } 일정 목록 */
     day: (date) => call(IPC.TASKS_DAY, date),
+    /** 시간 일정 회차 목록(반복 펼침, 시작 순서). from·to는 'YYYY-MM-DD', 포함 */
+    occurrences: (from, to) => call(IPC.TASKS_OCCURRENCES, from, to),
+    /** 반복 일정 회차 고치기. scope: 'this' | 'following' | 'all' */
+    editOccurrence: (id, recurrenceId, scope, patch) =>
+      call(IPC.TASKS_EDIT_OCCURRENCE, id, recurrenceId, scope, patch),
+    /** 반복 일정 회차 지우기(지운 표시만). scope: 'this' | 'following' | 'all' */
+    removeOccurrence: (id, recurrenceId, scope) =>
+      call(IPC.TASKS_REMOVE_OCCURRENCE, id, recurrenceId, scope),
   }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */

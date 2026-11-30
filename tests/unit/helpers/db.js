@@ -15,15 +15,16 @@ afterEach(() => {
 });
 
 /**
+ * @param {import('../../../src/main/db/migrations.js').Migration[]} [migrations] 옛 스키마 DB가 필요하면 앞부분만 준다
  * @returns {Promise<{ db: import('better-sqlite3').Database, dir: string, dbFile: string, backupDir: string }>}
  */
-export async function makeTestDb() {
+export async function makeTestDb(migrations = MIGRATIONS) {
   const dir = makeTempDir();
   const dbFile = path.join(dir, 'data', 'test.db');
   const backupDir = path.join(dir, 'backups');
   const db = openDatabase(dbFile);
   opened.push(db);
-  await migrate(db, { migrations: MIGRATIONS, backupDir });
+  await migrate(db, { migrations, backupDir });
   return { db, dir, dbFile, backupDir };
 }
 

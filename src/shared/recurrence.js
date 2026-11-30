@@ -9,7 +9,8 @@ import { addDays } from './dates.js';
 import { addMinutes, compareEvents, dateOf, diffMinutes, overlapsDates } from './time.js';
 
 // 메인(Node ESM이 CommonJS를 읽음)은 default 안에, 화면 번들(ES 모듈)은 바로 내보낸다.
-const lib = rruleModule.RRule ? rruleModule : rruleModule.default;
+// default는 Reflect로 읽는다(화면 번들러가 "없는 default" 경고를 내지 않게).
+const lib = rruleModule.RRule ? rruleModule : Reflect.get(rruleModule, 'default');
 const { RRule } = lib;
 
 /** 한 번에 펼치는 회차 수 상한(끝없는 규칙·아주 넓은 범위 대비) */

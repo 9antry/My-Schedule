@@ -185,3 +185,76 @@ describe('실제 마이그레이션 0001 → 0002(검토 수정 2)', () => {
     expect(db.prepare('SELECT count(*) AS n FROM project_sections').get().n).toBe(0);
   });
 });
+
+describe('실제 마이그레이션 0002 → 0004(시간 일정·반복, D15)', () => {
+  it('v2 데이터가 그대로 남고, 적용 전 백업이 생기며, 새 칸은 기본값이다', async () => {
+    const { db, backupDir } = setup();
+    await migrate(db, { migrations: MIGRATIONS.slice(0, 2), backupDir, now: FIXED_NOW });
+    db.prepare(
+      "INSERT INTO project_sections (id, name, created_at, updated_at) VALUES ('s1', '총무', 'T', 'T')",
+    ).run();
+    db.prepare(
+      "INSERT INTO projects (id, name, section_id, created_at, updated_at) VALUES ('p1', '연말 결산', 's1', 'T', 'T')",
+    ).run();
+    db.prepare(
+      "INSERT INTO tags (id, name, created_at, updated_at) VALUES ('g1', '회의', 'T', 'T')",
+    ).run();
+    db.prepare(
+      `INSERT INTO tasks (id, title, status, priority, start_date, due_date, completed_at, project_id, created_at, updated_at, deleted_at)
+       VALUES ('t1', '보고서', 'done', 1, '2026-11-01', '2026-11-30', 'C', 'p1', 'T', 'U', NULL),
+              ('t2', '지운 일정', 'todo', 2, NULL, NULL, NULL, NULL, 'T', 'T', 'D')`,
+    ).run();
+    db.prepare(
+      "INSERT INTO task_tags (id, task_id, tag_id, created_at, updated_at) VALUES ('l1', 't1', 'g1', 'T', 'T')",
+    ).run();
+    const before = db.prepare('SELECT * FROM tasks ORDER BY id').all();
+
+    const result = await migrate(db, { migrations: MIGRATIONS, backupDir, now: FIXED_NOW });
+
+    expect(result).toMatchObject({ from: 2, to: 4 });
+    expect(path.basename(result.backupFile)).toBe('pre-migration-v2-to-v4-20261128-093015.db');
+    const backup = openBackup(result.backupFile);
+    expect(getSchemaVersion(backup)).toBe(2);
+    expect(backup.prepare('SELECT count(*) AS n FROM tasks').get().n).toBe(2);
+
+    const after = db.prepare('SELECT * FROM tasks ORDER BY id').all();
+    expect(after).toHaveLength(2);
+    after.forEach((row, i) => {
+      expect(row).toMatchObject(before[i]);
+      expect(row).toMatchObject({
+        start_at: null,
+        end_at: null,
+        all_day: 0,
+        location: null,
+        rrule: null,
+        series_id: null,
+        recurrence_parent_id: null,
+        recurrence_id: null,
+      });
+    });
+    expect(db.prepare('SELECT task_id, tag_id FROM task_tags').all()).toEqual([
+      { task_id: 't1', tag_id: 'g1' },
+    ]);
+    expect(db.prepare('SELECT count(*) AS n FROM task_recurrence_exceptions').get().n).toBe(0);
+  });
+
+  it('0004가 실패하면 0003까지 모두 되돌린다(v2 그대로)', async () => {
+    const { db, backupDir } = setup();
+    await migrate(db, { migrations: MIGRATIONS.slice(0, 2), backupDir });
+    db.prepare(
+      "INSERT INTO tasks (id, title, created_at, updated_at) VALUES ('t1', 'x', 'T', 'T')",
+    ).run();
+    const broken = [
+      ...MIGRATIONS.slice(0, 3),
+      { ...MIGRATIONS[3], sql: `${MIGRATIONS[3].sql}\nNOT SQL;` },
+    ];
+    await expect(migrate(db, { migrations: broken, backupDir })).rejects.toThrow();
+    expect(getSchemaVersion(db)).toBe(2);
+    const cols = db
+      .prepare('PRAGMA table_info(tasks)')
+      .all()
+      .map((c) => c.name);
+    expect(cols).not.toContain('start_at');
+    expect(db.prepare('SELECT title FROM tasks').all()).toEqual([{ title: 'x' }]);
+  });
+});

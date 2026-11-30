@@ -91,6 +91,16 @@ export function createHandlers({ store, appInfo, backup, dialogs, onThemeChange 
       return tasks().calendar(a, b);
     },
     [IPC.TASKS_DAY]: (date) => tasks().day(assertToday(date)),
+    [IPC.TASKS_OCCURRENCES]: (from, to) => {
+      const [a, b] = [assertToday(from), assertToday(to)];
+      if (a > b || b > addDays(a, 62))
+        throw new ValidationError({ to: '기간이 올바르지 않습니다.' });
+      return tasks().occurrences(a, b);
+    },
+    [IPC.TASKS_EDIT_OCCURRENCE]: (id, recurrenceId, scope, patch) =>
+      tasks().editOccurrence(id, recurrenceId, scope, patch),
+    [IPC.TASKS_REMOVE_OCCURRENCE]: (id, recurrenceId, scope) =>
+      tasks().removeOccurrence(id, recurrenceId, scope),
     [IPC.PROJECTS_LIST]: () => projects().list(),
     [IPC.PROJECTS_CREATE]: (input) => projects().create(input),
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),

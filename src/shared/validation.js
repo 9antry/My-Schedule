@@ -2,6 +2,8 @@
 import { LIMITS, PRIORITY, TASK_SORTS, TASK_STATUS } from './constants.js';
 import { isValidDateString } from './dates.js';
 import { ValidationError } from './ipc-result.js';
+import { ruleError } from './recurrence.js';
+import { isValidDateTime } from './time.js';
 
 /** 일정에 넣을 수 있는 칸 */
 export const TASK_FIELDS = Object.freeze([
@@ -13,6 +15,13 @@ export const TASK_FIELDS = Object.freeze([
   'dueDate',
   'projectId',
   'tagIds',
+  // 시간 일정(D15, 계획 2026-11-30-calendar-events 5.3)
+  'startAt',
+  'endAt',
+  'allDay',
+  'location',
+  // 반복(원본 행에만)
+  'rrule',
 ]);
 
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -81,8 +90,75 @@ export function normalizeTaskInput(input, { partial = false, fields = TASK_FIELD
       errors.tagIds = `태그는 ${LIMITS.tagsPerTask}개까지 붙일 수 있습니다.`;
     else out.tagIds = [...new Set(v)];
   }
+  for (const key of ['startAt', 'endAt']) {
+    if (!has(key)) continue;
+    const v = input[key];
+    // 형식(시각 또는 종일 날짜)은 여기서, 종일 여부와 맞는지는 assertTaskShape에서 본다
+    if (v == null || v === '') out[key] = null;
+    else if (!isValidDateTime(v) && !isValidDateString(v))
+      errors[key] = '시각 형식이 올바르지 않습니다.';
+    else out[key] = v;
+  }
+  if (has('allDay')) {
+    if (typeof input.allDay !== 'boolean') errors.allDay = '종일 값이 올바르지 않습니다.';
+    else out.allDay = input.allDay;
+  }
+  if (has('location')) {
+    const v = input.location;
+    if (v != null && typeof v !== 'string') errors.location = '장소가 올바르지 않습니다.';
+    else if (v && v.trim().length > LIMITS.location)
+      errors.location = `장소는 ${LIMITS.location}자까지 쓸 수 있습니다.`;
+    else out.location = v && v.trim() ? v.trim() : null;
+  }
+  if (has('rrule')) {
+    const v = input.rrule;
+    if (v == null || v === '') out.rrule = null;
+    else {
+      const error = ruleError(v);
+      if (error) errors.rrule = error;
+      else out.rrule = v;
+    }
+  }
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return out;
+}
+
+/**
+ * 저장할 일정 전체(새로 만들 값, 또는 기존 값 + 고칠 값)가 맞는 모양인지 검사한다.
+ * - 할 일 일정: 시작일 ≤ 마감일. 반복하려면 마감일이 있어야 한다(첫 회차, D5)
+ * - 시간 일정(startAt 있음, D13): 시작일·마감일을 쓰지 않는다. 상태는 대기 그대로(Q1).
+ *   종일이면 시작·종료가 날짜, 아니면 시각. 종료 ≥ 시작
+ * - 장소는 시간 일정에만 쓴다
+ * @param {{ startDate?: string | null, dueDate?: string | null, startAt?: string | null, endAt?: string | null, allDay?: boolean, location?: string | null, rrule?: string | null, status?: string }} task
+ */
+export function assertTaskShape(task) {
+  assertDateOrder(task);
+  const errors = {};
+  if (task.startAt) {
+    if (task.startDate || task.dueDate) {
+      errors.startAt = '시간 일정에는 시작일·마감일을 함께 쓸 수 없습니다.';
+    }
+    if (task.status && task.status !== 'todo') {
+      errors.status = '시간 일정에는 상태를 쓰지 않습니다.';
+    }
+    const allDay = Boolean(task.allDay);
+    const okFormat = allDay ? isValidDateString : isValidDateTime;
+    const kind = allDay ? '날짜' : '시각';
+    if (!okFormat(task.startAt)) errors.startAt = `종일 여부에 맞는 시작 ${kind}을 적어 주세요.`;
+    if (task.endAt) {
+      if (!okFormat(task.endAt)) errors.endAt = `종일 여부에 맞는 종료 ${kind}을 적어 주세요.`;
+      else if (task.endAt < task.startAt)
+        errors.endAt = '종료가 시작보다 이릅니다. 시각을 고쳐야 저장할 수 있습니다.';
+    }
+  } else {
+    if (task.endAt) errors.endAt = '시작 시각 없이 종료 시각만 쓸 수 없습니다.';
+    if (task.allDay) errors.allDay = '종일은 시간 일정에만 씁니다.';
+    if (task.location) errors.location = '장소는 시간 일정에만 씁니다.';
+    if (task.rrule && !task.dueDate) {
+      errors.rrule = '반복하는 할 일 일정에는 마감일이 있어야 합니다.';
+    }
+  }
+  if (Object.keys(errors).length) throw new ValidationError(errors);
 }
 
 /**
