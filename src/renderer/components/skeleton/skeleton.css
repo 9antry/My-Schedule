@@ -1,0 +1,55 @@
+/* 공용 스켈레톤. 실제 목록 줄과 같은 높이·간격을 써서 데이터가 들어올 때 화면이 튀지 않게 한다. */
+.sk {
+  display: inline-block;
+  background: var(--skeleton);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+}
+
+.sk::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent);
+  transform: translateX(-100%);
+  animation: sk-shine 1.2s infinite;
+}
+
+@keyframes sk-shine {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk::after {
+    animation: none;
+  }
+}
+
+.sk-line {
+  height: 12px;
+  width: 100%;
+}
+
+.sk-box {
+  width: 16px;
+  height: 16px;
+}
+
+.sk-circle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+
+.sk-row {
+  display: grid;
+  grid-template-columns: 16px 1fr 60px 72px;
+  gap: 12px;
+  align-items: center;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rule);
+  min-height: 44px;
+}

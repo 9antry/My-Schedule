@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 — 라이트·다크 화면 모드와 스타일 다듬기 프로토타입</title>
+<style>
+  /* 방향: 책상 위 업무 수첩과 날짜 도장. 차분하고 정확하게, 약간 따뜻하게.
+     공을 들이는 곳은 메인 캘린더(오늘 칸·건수)와 오늘 화면 날짜 제목 두 곳뿐이고, 나머지 틀은 조용하게 둔다.
+     같은 화면을 라이트(위)·다크(아래)로 나란히 보인다. 실제 앱은 :root와 prefers-color-scheme(nativeTheme)으로 바꾼다.
+     글자 6단계 12·13·14·16·20·32, 굵기 400·500(600은 제목 몇 곳), 간격 4px 배수, 둥글기 4·8·12·14. */
+  .theme-light {
+    --paper: #ffffff; --sheet: #ffffff; --raise: #f6f7f9;
+    --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e;
+    --rule: #e0e4e9; --rule-strong: #1d2733;
+    --action: #2f5fd0; --action-soft: #eaf0fc; --on-action: #ffffff;
+    --stamp: #b3342c; --stamp-soft: #fbeeed; --soon: #85571a; --soon-soft: #f8f1e4; --done: #2b6b4f; --done-soft: #e7f2ec;
+    --hover-bg: #f1f4f8; --hover-border: #b9c2ce; --selected-bg: #e8eefb; --selected-hover-bg: #dce5f8; --pressed-bg: #e3e8ef;
+    --primary-bg: #2f5fd0; --primary-hover: #2853b9; --primary-pressed: #2047a0;
+    --danger-bg: #b3342c; --danger-hover: #992c25; --danger-hover-bg: #fbeeed;
+    --skeleton: #e4e8ed; --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+  }
+  .theme-dark {
+    --paper: #17191c; --sheet: #1e2125; --raise: #24282d;
+    --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3;
+    --rule: #30353c; --rule-strong: #4a515a;
+    --action: #7ea4f6; --action-soft: #1f2a40; --on-action: #ffffff;
+    --stamp: #ec7a72; --stamp-soft: #3a2323; --soon: #d6a45c; --soon-soft: #33291b; --done: #6dc19a; --done-soft: #1b3128;
+    --hover-bg: #242830; --hover-border: #4c545e; --selected-bg: #1f2a40; --selected-hover-bg: #26344f; --pressed-bg: #2b3038;
+    --primary-bg: #3a68cc; --primary-hover: #3361c4; --primary-pressed: #2c55ad;
+    --danger-bg: #b3342c; --danger-hover: #c4433a; --danger-hover-bg: #3a2323;
+    --skeleton: #2a2e34; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; background: #8a919a; }
+  .review-bar { padding: 8px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .frame { font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper); font-variant-numeric: tabular-nums;
+    display: grid; grid-template-columns: 232px 1fr; margin: 16px; border-radius: 14px; overflow: hidden; min-height: 600px; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; transition: background-color 120ms ease-out, color 120ms ease-out, border-color 120ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  .sidebar { border-right: 1px solid var(--rule); padding: 16px 12px; display: grid; align-content: start; gap: 2px; }
+  .brand-row { display: flex; justify-content: space-between; align-items: center; height: 32px; padding: 0 4px 0 12px; margin-bottom: 12px; }
+  .brand { font-size: 16px; font-weight: 600; }
+  .icon-button { display: inline-grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); }
+  .icon-button:hover { background: var(--hover-bg); color: var(--ink); }
+  .nav-item { display: flex; align-items: center; gap: 12px; height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); text-align: left; }
+  .nav-item .count { margin-left: auto; font-size: 12px; color: var(--ink-3); }
+  .nav-item:hover { background: var(--hover-bg); color: var(--ink); }
+  .nav-item[aria-current='page'] { background: var(--selected-bg); color: var(--action); font-weight: 500; }
+  .nav-item[aria-current='page']:hover { background: var(--selected-hover-bg); }
+  .nav-item .dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 4px; }
+  .group-head { display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 4px 0 12px; margin-top: 16px; font-size: 12px; color: var(--ink-3); font-weight: 500; }
+
+  .content { padding: 28px 36px 40px; min-width: 0; }
+  .today-date { margin-bottom: 24px; }
+  .today-date h1 { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin: 0; }
+  .today-date .sub { color: var(--ink-3); margin-top: 4px; }
+  .section { margin-bottom: 24px; }
+  .section h2 { font-size: 16px; font-weight: 500; margin: 0 0 8px; display: flex; gap: 8px; align-items: baseline; }
+  .section h2 .n { font-size: 13px; color: var(--ink-3); font-weight: 400; }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+  .row { display: grid; grid-template-columns: 16px minmax(0, 1fr) 128px 40px 88px; gap: 12px; align-items: center; min-height: 44px; padding: 0 8px; border-bottom: 1px solid var(--rule); }
+  .row:hover { background: var(--hover-bg); }
+  .row.is-done .title { color: var(--ink-3); text-decoration: line-through; }
+  .proj { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); min-width: 0; }
+  .meta { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+  .prio { font-size: 12px; color: var(--ink-2); }
+  .check { width: 16px; height: 16px; accent-color: var(--done); }
+  /* 도장: 마감 지난 업무에만 */
+  .stamp { justify-self: start; font-size: 12px; font-weight: 500; color: var(--stamp); border: 1px solid var(--stamp); border-radius: 4px; padding: 0 4px; line-height: 20px; }
+  .soon { color: var(--soon); }
+
+  .two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px; }
+  .cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .cal-head h2 { font-size: 20px; font-weight: 600; margin: 0 8px 0 0; }
+  .ghost { height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); color: var(--ink); display: inline-flex; align-items: center; gap: 8px; }
+  .ghost:hover { background: var(--hover-bg); border-color: var(--hover-border); }
+  .primary { height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--primary-bg); color: var(--on-action); font-weight: 500; }
+  .primary:hover { background: var(--primary-hover); }
+  .danger-ghost { height: 32px; padding: 0 12px; border: 1px solid var(--stamp); border-radius: 8px; background: var(--sheet); color: var(--stamp); font-weight: 500; }
+  .danger-ghost:hover { background: var(--danger-hover-bg); }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--rule); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+  .cal-dow { background: var(--sheet); font-size: 12px; color: var(--ink-3); padding: 4px 8px; }
+  .cal-day { background: var(--sheet); min-height: 64px; border: 0; padding: 4px 8px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; }
+  .cal-day:hover { background: var(--hover-bg); }
+  .cal-day.out { color: var(--ink-3); }
+  .cal-day[aria-pressed='true'] { background: var(--selected-bg); box-shadow: inset 0 0 0 2px var(--action); }
+  .cal-num { font-size: 13px; font-weight: 500; }
+  .cal-day.today .cal-num { background: var(--ink); color: var(--paper); border-radius: 4px; padding: 0 4px; }
+  .chip { font-size: 12px; line-height: 20px; padding: 0 4px; border-radius: 4px; }
+  .chip.plan { background: var(--action-soft); color: var(--action); }
+  .chip.done { background: var(--done-soft); color: var(--done); }
+
+  .card { border: 1px solid var(--rule); border-radius: 12px; padding: 16px 20px; margin-top: 24px; }
+  .card h3 { font-size: 16px; font-weight: 500; margin: 0 0 4px; }
+  .card p { color: var(--ink-2); margin: 0 0 12px; font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg label { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 6px; cursor: pointer; color: var(--ink-2); }
+  .seg label:hover { background: var(--hover-bg); color: var(--ink); }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label:has(input:checked) { background: var(--selected-bg); color: var(--action); font-weight: 500; }
+  .row-actions { display: flex; gap: 8px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="review-bar">검수용 · 위는 라이트, 아래는 다크입니다. 같은 화면(사이드바, 오늘 화면, 메인 캘린더, 설정의 화면 모드)을 두 모드로 보입니다. 마우스를 올려 상태 색도 확인하세요.</div>
+<div id="root"></div>
+<template id="screen">
+  <nav class="sidebar" aria-label="메뉴">
+    <div class="brand-row"><span class="brand">My-Schedule</span><button class="icon-button" aria-label="메뉴 접기"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 10l-2 2 2 2"/></svg></button></div>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>메인</button>
+    <button class="nav-item" aria-current="page"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/></svg>오늘<span class="count">밀림 1</span></button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M13 5h8M13 12h8M13 19h8M3 17l2 2 4-4M3 7l2 2 4-4"/></svg>전체 업무<span class="count">6</span></button>
+    <div class="group-head">프로젝트 <span><button class="icon-button" aria-label="섹션 추가"><svg viewBox="0 0 24 24"><path d="M4 20h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-8l-2-3H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1zM12 10v6M9 13h6"/></svg></button><button class="icon-button" aria-label="프로젝트 추가"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></span></div>
+    <button class="nav-item"><span class="dot" style="background:#2f5fd0"></span>연말 결산<span class="count">3</span></button>
+    <button class="nav-item"><span class="dot" style="background:#2e7d5b"></span>신입 교육 준비<span class="count">2</span></button>
+    <div class="group-head">태그</div>
+    <button class="nav-item">#긴급<span class="count">1</span></button>
+    <div style="height:16px"></div>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>휴지통<span class="count">0</span></button>
+    <button class="nav-item"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>설정</button>
+  </nav>
+  <main class="content">
+    <div class="two">
+      <div>
+        <div class="today-date"><h1>11월 28일 토요일</h1><div class="sub">챙길 업무 4건</div></div>
+        <section class="section"><h2>밀린 일 <span class="n">1건</span></h2>
+          <ul class="rows"><li class="row"><input type="checkbox" class="check" aria-label="완료"/><span>부서 예산 집행 내역 정리</span><span class="proj"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:#2f5fd0"></span>연말 결산</span><span class="prio">높음</span><span class="stamp">2일 지남</span></li></ul></section>
+        <section class="section"><h2>오늘 할 일 <span class="n">2건</span></h2>
+          <ul class="rows">
+            <li class="row"><input type="checkbox" class="check" aria-label="완료"/><span>거래처 계약서 검토</span><span class="proj"></span><span class="prio">보통</span><span class="meta soon">오늘 마감</span></li>
+            <li class="row"><input type="checkbox" class="check" aria-label="완료"/><span>교육 자료 초안 만들기</span><span class="proj"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:#2e7d5b"></span>신입 교육 준비</span><span class="prio">보통</span><span class="meta">12월 2일 마감</span></li>
+            <li class="row is-done"><input type="checkbox" class="check" checked aria-label="완료"/><span class="title">월간 보고서 제출</span><span class="proj"></span><span class="prio">보통</span><span class="meta">오늘 완료</span></li>
+          </ul></section>
+      </div>
+      <div>
+        <div class="cal-head"><h2>2026년 11월</h2><button class="ghost" aria-label="이전 달"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><button class="ghost" aria-label="다음 달"><svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button><button class="ghost">오늘</button></div>
+        <div class="cal-grid" data-cal></div>
+        <div class="card"><h3>화면 모드</h3><p>라이트·다크를 고르거나 Windows 설정을 따릅니다.</p>
+          <div class="seg" role="radiogroup" aria-label="화면 모드">
+            <label><input type="radio" name="m-NAME" value="light"/><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg>라이트</label>
+            <label><input type="radio" name="m-NAME" value="dark"/><svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>다크</label>
+            <label><input type="radio" name="m-NAME" value="system" checked/><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>시스템 따르기</label>
+          </div>
+          <div class="row-actions"><button class="primary">새 업무</button><button class="ghost">이름 바꾸기</button><button class="danger-ghost">프로젝트 영구 삭제</button></div>
+        </div>
+      </div>
+    </div>
+  </main>
+</template>
+<script>
+'use strict';
+const tpl = document.getElementById('screen').innerHTML;
+const counts = { 26: [1, 0], 28: [2, 1], 30: [1, 0], 2: [2, 0] };
+function cal() {
+  const head = ['일', '월', '화', '수', '목', '금', '토'].map((d) => `<div class="cal-dow">${d}</div>`).join('');
+  const days = [];
+  for (let i = 0; i < 35; i += 1) {
+    const d = i + 1 <= 30 ? i + 1 : i - 29;
+    const out = i >= 30;
+    const [p, dn] = (!out && counts[d]) || (out && d === 2 ? counts[2] : [0, 0]);
+    days.push(`<button class="cal-day${out ? ' out' : ''}${!out && d === 28 ? ' today' : ''}" ${!out && d === 28 ? 'aria-pressed="true"' : ''}><span class="cal-num">${d}</span>${p ? `<span class="chip plan">예정 ${p}</span>` : ''}${dn ? `<span class="chip done">종료 ${dn}</span>` : ''}</button>`);
+  }
+  return head + days.join('');
+}
+for (const theme of ['light', 'dark']) {
+  const frame = document.createElement('div');
+  frame.className = `frame theme-${theme}`;
+  frame.setAttribute('aria-label', theme === 'light' ? '라이트 모드 화면' : '다크 모드 화면');
+  frame.innerHTML = tpl.replaceAll('m-NAME', `m-${theme}`);
+  frame.querySelector('[data-cal]').innerHTML = cal();
+  document.getElementById('root').append(frame);
+}
+</script>
+</body>
+</html>

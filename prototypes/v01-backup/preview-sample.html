@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 백업·복원 프로토타입</title>
+<style>
+  /* 프로토타입 B: 설정 화면의 백업·복원·자동 백업 흐름. 파일 대화상자와 결과는 흉내만 낸다. */
+  :root {
+    --paper: #f6f7f5; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb;
+    --stamp: #c3352b; --stamp-soft: #fbeceb; --done: #2e7d5b; --done-soft: #e7f3ed;
+    --skeleton: #e6e9ed; --skeleton-shine: #f2f4f6;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+  .review-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .review-bar select { background: #3a4556; color: #fff; border: 0; padding: 2px 6px; border-radius: 3px; }
+
+  .app { flex: 1; display: grid; grid-template-columns: 216px 1fr; }
+  .sidebar { border-right: 1px solid var(--rule); padding: 18px 10px; }
+  .brand { font-weight: 700; font-size: 15px; padding: 0 10px 16px; }
+  .nav-item { display: block; width: 100%; border: 0; background: none; padding: 6px 10px; border-radius: 4px; text-align: left; color: var(--muted); }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+
+  .content { padding: 28px 36px 64px; max-width: 860px; }
+  h1 { font-size: 22px; margin: 0 0 22px; letter-spacing: -0.02em; }
+  .block { border-top: 1px solid var(--ink); padding: 16px 0 26px; }
+  .block h2 { font-size: 15px; margin: 0 0 4px; }
+  .block > p { color: var(--muted); margin: 0 0 14px; max-width: 62ch; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .primary { background: var(--action); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600; }
+  .ghost { background: none; border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; background: var(--sheet); }
+  .ghost:hover { background: var(--rule-soft); }
+  .small { padding: 4px 10px; font-size: 13px; }
+  .danger-button { background: var(--stamp); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600; }
+
+  /* 결과 안내: 성공은 초록 줄, 실패는 빨간 줄 */
+  .result { margin-top: 14px; padding: 10px 12px; border-left: 3px solid; background: var(--sheet); max-width: 62ch; }
+  .result.ok { border-color: var(--done); }
+  .result.fail { border-color: var(--stamp); }
+  .result strong { display: block; margin-bottom: 2px; }
+  .result .path { color: var(--muted); font-size: 12px; word-break: break-all; }
+
+  .settings-row { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .settings-row label { display: flex; gap: 6px; align-items: center; }
+  .settings-row select { padding: 4px 6px; border: 1px solid var(--rule); border-radius: 4px; background: var(--sheet); }
+
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .row { display: grid; grid-template-columns: 1fr 90px auto; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); min-height: 42px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .empty { color: var(--muted); padding: 10px 0; border-top: 1px solid var(--rule); }
+
+  .sk { display: inline-block; background: var(--skeleton); border-radius: 3px; height: 12px; position: relative; overflow: hidden; }
+  .sk::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent); transform: translateX(-100%); animation: shine 1.2s infinite; }
+  @keyframes shine { to { transform: translateX(100%); } }
+  @media (prefers-reduced-motion: reduce) { .sk::after { animation: none; } }
+
+  /* 확인 창 */
+  .backdrop { position: fixed; inset: 0; background: rgba(30, 42, 58, 0.35); display: grid; place-items: center; }
+  .dialog { background: var(--sheet); width: min(460px, 92vw); padding: 22px 24px; border-radius: 6px; border-top: 4px solid var(--stamp); }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 10px; }
+  .dialog dl { display: grid; grid-template-columns: 90px 1fr; gap: 4px 10px; margin: 0 0 16px; font-size: 13px; }
+  .dialog dt { color: var(--muted); }
+  .dialog dd { margin: 0; word-break: break-all; }
+  .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; }
+  .progress { color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="review-bar" role="region" aria-label="검수용 설정">
+  <strong>검수용</strong>
+  <label>되살리기에 고를 파일
+    <select id="pick">
+      <option value="ok">정상 백업 파일</option>
+      <option value="old">옛 버전에서 만든 백업(자동으로 최신 구조로 맞춤)</option>
+      <option value="broken">깨진 파일</option>
+      <option value="other">My-Schedule 백업이 아닌 파일</option>
+      <option value="newer">더 새 버전 앱의 백업</option>
+      <option value="fail">교체 도중 실패</option>
+      <option value="cancel">파일을 고르지 않고 취소</option>
+    </select>
+  </label>
+  <label>불러오기 지연
+    <select id="delay"><option value="0">없음</option><option value="1000" selected>1초</option></select>
+  </label>
+  <span>파일 대화상자는 Windows 기본 창이 뜹니다. 여기서는 결과만 흉내 냅니다.</span>
+</div>
+
+<div class="app">
+  <nav class="sidebar" aria-label="메뉴">
+    <div class="brand">My-Schedule</div>
+    <button class="nav-item">오늘</button>
+    <button class="nav-item">전체 업무</button>
+    <button class="nav-item">휴지통</button>
+    <button class="nav-item" aria-current="page">설정</button>
+  </nav>
+  <main class="content">
+    <h1>설정</h1>
+
+    <section class="block" aria-labelledby="h-export">
+      <h2 id="h-export">백업 파일로 내보내기</h2>
+      <p>모든 업무·프로젝트·태그(휴지통 포함)를 파일 하나(.msbackup)로 저장합니다. 다른 PC나 새로 설치한 앱에서 이 파일로 되살릴 수 있습니다.</p>
+      <div class="actions"><button class="primary" id="btn-export">백업 파일 저장</button></div>
+      <div id="export-result" aria-live="polite"></div>
+    </section>
+
+    <section class="block" aria-labelledby="h-restore">
+      <h2 id="h-restore">백업 파일로 되살리기</h2>
+      <p>고른 백업 파일의 내용으로 지금 데이터를 바꿉니다. 바꾸기 전에 지금 데이터를 자동으로 백업해 두므로, 잘못 골랐을 때 그 백업으로 돌아갈 수 있습니다.</p>
+      <div class="actions"><button class="ghost" id="btn-restore">백업 파일 고르기…</button></div>
+      <div id="restore-result" aria-live="polite"></div>
+    </section>
+
+    <section class="block" aria-labelledby="h-auto">
+      <h2 id="h-auto">자동 백업</h2>
+      <p>앱을 켤 때와 켜 둔 동안 하루에 한 번 자동으로 백업합니다. 정한 개수를 넘으면 가장 오래된 자동 백업부터 지웁니다. 직접 저장한 백업 파일과 되살리기·업데이트 전 백업은 지우지 않습니다.</p>
+      <div class="settings-row">
+        <label><input type="checkbox" id="auto-on" checked /> 자동 백업 켜기</label>
+        <label>보관 개수
+          <select id="keep"></select>
+        </label>
+      </div>
+      <h2 style="font-size:13px;color:var(--muted);font-weight:600;margin:8px 0 4px">자동 백업 목록</h2>
+      <div id="auto-list" aria-live="polite"></div>
+    </section>
+
+    <section class="block" aria-labelledby="h-info">
+      <h2 id="h-info">앱 정보</h2>
+      <p>버전 0.1.0 · 데이터 위치 C:\Users\사용자\AppData\Roaming\My-Schedule</p>
+    </section>
+  </main>
+</div>
+<div id="dialog-root"></div>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const DATA_DIR = 'C:\\Users\\사용자\\AppData\\Roaming\\My-Schedule';
+
+let keep = 7;
+let autoOn = true;
+let autoBackups = [
+  { name: 'auto-20261128-090012.msbackup', at: '11월 28일 오전 9:00', size: '84KB' },
+  { name: 'auto-20261127-083945.msbackup', at: '11월 27일 오전 8:39', size: '83KB' },
+  { name: 'auto-20261126-091502.msbackup', at: '11월 26일 오전 9:15', size: '80KB' },
+  { name: 'auto-20261125-084410.msbackup', at: '11월 25일 오전 8:44', size: '79KB' },
+];
+
+// 보관 개수 1~30, 기본 7 (확정 9절 9번)
+$('#keep').innerHTML = Array.from({ length: 30 }, (_, i) => i + 1)
+  .map((n) => `<option value="${n}" ${n === keep ? 'selected' : ''}>${n}개</option>`).join('');
+
+function renderAuto(loading) {
+  const el = $('#auto-list');
+  el.setAttribute('aria-busy', loading ? 'true' : 'false');
+  if (loading) {
+    el.innerHTML = `<ul class="rows" aria-hidden="true">${[0, 1, 2].map(() => `<li class="row"><span class="sk" style="width:60%"></span><span class="sk" style="width:60%"></span><span class="sk" style="width:70px"></span></li>`).join('')}</ul>`;
+    return;
+  }
+  if (!autoOn) { el.innerHTML = `<div class="empty">자동 백업이 꺼져 있습니다. 이미 만든 자동 백업은 그대로 남아 있습니다.</div>${listHtml()}`; return; }
+  el.innerHTML = autoBackups.length ? listHtml() : `<div class="empty">아직 자동 백업이 없습니다. 앱을 다시 켜면 처음 자동 백업을 만듭니다.</div>`;
+}
+const listHtml = () => autoBackups.length ? `<ul class="rows">${autoBackups.map((b, i) => `
+  <li class="row"><span>${b.at}<span class="meta"> · ${esc(b.name)}</span></span><span class="meta">${b.size}</span>
+  <button class="ghost small" data-auto-restore="${i}">이 백업으로 되살리기</button></li>`).join('')}</ul>` : '';
+
+function load(fn) {
+  const delay = Number($('#delay').value);
+  let shown = false;
+  const t = setTimeout(() => { shown = true; fn(true); }, 150);
+  setTimeout(() => { clearTimeout(t); setTimeout(() => fn(false), shown ? 300 : 0); }, delay);
+}
+
+// ── 내보내기 ─────────────────────────────────────────────
+$('#btn-export').onclick = () => {
+  const file = `C:\\Users\\사용자\\Documents\\My-Schedule-백업-20261128.msbackup`;
+  $('#btn-export').disabled = true;
+  $('#export-result').innerHTML = `<div class="result"><span class="progress">저장하는 중…</span></div>`;
+  setTimeout(() => {
+    $('#btn-export').disabled = false;
+    $('#export-result').innerHTML = `<div class="result ok" role="status"><strong>백업 파일을 저장했습니다.</strong><span class="path">${esc(file)}</span></div>`;
+  }, 600);
+};
+
+// ── 되살리기 ─────────────────────────────────────────────
+const FAIL = {
+  broken: ['이 파일은 열 수 없습니다.', '파일이 깨졌거나 저장이 끝나지 않은 파일입니다. 지금 데이터는 바꾸지 않았습니다. 다른 백업 파일을 골라 주세요.'],
+  other: ['My-Schedule 백업 파일이 아닙니다.', '지금 데이터는 바꾸지 않았습니다. .msbackup 파일을 골라 주세요.'],
+  newer: ['더 새 버전 앱에서 만든 백업입니다.', '이 앱으로는 되살릴 수 없습니다. 앱을 새 버전으로 설치한 뒤 다시 시도해 주세요. 지금 데이터는 바꾸지 않았습니다.'],
+};
+
+function startRestore(source) {
+  const pick = $('#pick').value;
+  if (pick === 'cancel' && !source) { $('#restore-result').innerHTML = ''; return; }
+  const name = source || 'My-Schedule-백업-20261120.msbackup';
+  $('#restore-result').innerHTML = `<div class="result"><span class="progress">파일을 확인하는 중…</span></div>`;
+  setTimeout(() => {
+    if (!source && FAIL[pick]) {
+      const [title, body] = FAIL[pick];
+      $('#restore-result').innerHTML = `<div class="result fail" role="alert"><strong>${title}</strong>${body}</div>`;
+      return;
+    }
+    $('#restore-result').innerHTML = '';
+    confirmDialog(name, pick === 'old' && !source);
+  }, 500);
+}
+
+function confirmDialog(name, old) {
+  $('#dialog-root').innerHTML = `<div class="backdrop"><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-d">
+    <h3 id="dlg-t">지금 데이터를 이 백업으로 바꿀까요?</h3>
+    <p id="dlg-d">지금 있는 업무·프로젝트·태그가 백업 시점의 내용으로 바뀝니다. 바꾸기 전에 지금 데이터를 자동으로 백업해 둡니다.</p>
+    <dl><dt>고른 파일</dt><dd>${esc(name)}</dd><dt>백업 시점</dt><dd>11월 20일 오후 6:12 · 업무 42건</dd>${old ? '<dt>안내</dt><dd>옛 버전 백업이라 되살린 뒤 최신 구조로 맞춥니다.</dd>' : ''}</dl>
+    <div class="buttons"><button class="ghost" data-cancel>취소</button><button class="danger-button" data-confirm>되살리기</button></div>
+  </div></div>`;
+  $('[data-cancel]').focus();
+  $('[data-cancel]').onclick = () => { $('#dialog-root').innerHTML = ''; };
+  $('[data-confirm]').onclick = () => runRestore();
+}
+
+function runRestore() {
+  const fail = $('#pick').value === 'fail';
+  $('#dialog-root').innerHTML = `<div class="backdrop"><div class="dialog" role="alertdialog" aria-modal="true" aria-label="되살리는 중"><h3>되살리는 중…</h3><p class="progress">지금 데이터를 백업하고 파일을 바꾸고 있습니다. 앱을 끄지 마세요.</p></div></div>`;
+  setTimeout(() => {
+    $('#dialog-root').innerHTML = '';
+    const pre = `${DATA_DIR}\\backups\\pre-restore-20261128-101530.db`;
+    $('#restore-result').innerHTML = fail
+      ? `<div class="result fail" role="alert"><strong>되살리지 못했습니다.</strong>파일을 바꾸는 중에 문제가 생겨 되살리기 전 데이터로 돌려놓았습니다. 데이터는 그대로입니다.<span class="path">되살리기 전 백업: ${esc(pre)}</span></div>`
+      : `<div class="result ok" role="status"><strong>백업 파일로 되살렸습니다.</strong>화면을 새로 불러왔습니다. 되살리기 전 데이터는 따로 보관했습니다.<span class="path">되살리기 전 백업: ${esc(pre)}</span></div>`;
+  }, 900);
+}
+
+$('#btn-restore').onclick = () => startRestore();
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-auto-restore]');
+  if (b) { const item = autoBackups[Number(b.dataset.autoRestore)]; document.getElementById('h-restore').scrollIntoView(); startRestore(item.name); }
+});
+// 확인 창만 Esc로 닫는다. 되살리는 중에는 닫지 않는다.
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('[data-cancel]')) $('#dialog-root').innerHTML = ''; });
+
+// ── 자동 백업 설정 ──────────────────────────────────────
+$('#auto-on').onchange = (e) => { autoOn = e.target.checked; renderAuto(false); };
+$('#keep').onchange = (e) => {
+  keep = Number(e.target.value);
+  const over = Math.max(0, autoBackups.length - keep);
+  renderAuto(false);
+  // 계획 단계 6: 보관 개수를 줄이면 바로 지우지 않고, 다음 자동 백업 때 정리한다.
+  $('#auto-list').insertAdjacentHTML('afterbegin', `<div class="result" role="status">보관 개수를 ${keep}개로 바꿨습니다.${over ? ` 다음 자동 백업 때 가장 오래된 자동 백업 ${over + 1}개를 정리합니다.` : ''}</div>`);
+};
+
+load(renderAuto);
+</script>
+</body>
+</html>

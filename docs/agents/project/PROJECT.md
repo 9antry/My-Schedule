@@ -23,14 +23,14 @@
 | 항목 | 값 |
 | :--- | :--- |
 | 프로젝트 이름 | My-Schedule |
-| 목적 | 사내 직원이 개인 업무(할 일)와 일정(캘린더)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 업무관리·일정관리이고, 공유·보고 기능은 2차 후보로 보류한다 |
+| 목적 | 사내 직원이 개인 일정(할 일 일정과 회의·외근 같은 시간 일정)을 한곳에서 관리하는 데스크톱 앱. 엑셀·메모·메일로 흩어진 관리를 대신한다. 1차 범위는 개인 일정 관리(할 일·시간 일정·캘린더)이고, 공유·보고 기능은 2차 후보로 보류한다 |
 | 대상 OS | Windows, Mac |
-| 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다 |
+| 기술 스택 | Electron + React + JavaScript(ES 모듈). 빌드는 Vite, 설치 파일은 electron-builder로 만든다. 데이터를 불러오는 동안은 스켈레톤 UI로 표시한다(P9) |
 | 데이터 저장 | DB 서버 없이 각 PC의 SQLite 파일 하나에 저장한다(better-sqlite3, 앱에 포함) |
-| 외부 패키지 | Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다 |
+| 외부 패키지 | **적용 여부 미정(보류, 2026-11-28)**. 후보: Editor 프로젝트(Office Studio) release v0.5의 Editor·Notes 서비스를 주로 쓰고, Sheets는 필요할 때만 쓴다. Docs는 쓰지 않는다. 적용이 결정될 때까지 Editor 관련 작업(`vendor/editor-packages/`, P9 "Editor 패키지")은 진행하지 않는다 |
 | 작업 폴더 | 저장소 루트(`.`). 모든 경로는 여기를 기준으로 한다 |
 | 기준 브랜치 | `main` (브랜치 구성 전체는 P11) |
-| 현재 버전 | 이 문서에 적지 않는다. `README.md`를 참고한다 |
+| 현재 버전 | 이 문서에 적지 않는다. `README.md`의 "현재 버전"을 참고한다. 내부 진행 상황은 [STATUS.md](STATUS.md)에 있다 |
 
 ## P2. 세션 이름
 
@@ -70,7 +70,7 @@
 
 | 파일·디렉터리 | 담당 역할 |
 | :--- | :--- |
-| `AGENTS.md`, `CLAUDE.md`, `docs/agents/common/`, `docs/agents/project/PROJECT.md`, `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
+| `AGENTS.md`, `CLAUDE.md`, `docs/agents/common/`, `docs/agents/project/PROJECT.md`, `docs/agents/project/RELEASE.md`(배포 가이드), `docs/agents/project/STATUS.md`(진행 상황), `README.md`(배포 안내 제외), `docs/README.md` | 관리자 (등급 3: 사용자 승인 필요) |
 | `docs/ROADMAP.md` (우선순위·버전 범위) | 로드맵 |
 | P3의 개발 소스·프로토타입·테스트, 작업 문서(`docs/process/`, `docs/plans/`), 아키텍처 문서, 매뉴얼 | 개발 |
 | 패치노트·배포 이력, `README.md`의 배포 안내 | 개발 (등급 3: 사용자 승인 필요) |
@@ -78,7 +78,8 @@
 | 모든 브랜치 푸시: `user/*`, `integration` (파일 아님) | 사용자(사람). 에이전트는 푸시하지 않는다 |
 | `integration` → `release` → `main` 병합·푸시, 버전 태그, 배포 진행 (파일 아님) | 저장소 관리자(사람, P11) |
 
-- `docs/ROADMAP.md`는 아직 없다. 로드맵 역할이 처음 작업할 때 만든다. 그 전까지 버전 계획 후보는 `README.md`의 "버전 계획"에 있다.
+- `README.md`는 외부 이용자가 보는 문서다. 소개, 설치, 업데이트, 사용 방법, 데이터처럼 이용자에게 필요한 내용만 적는다. 개발 계획(버전 계획·로드맵), 개발 참여 안내(명령·규칙 문서), 진행 상황, 결정 기록, 역할·브랜치 같은 프로젝트 내부 정보는 적지 않는다. 진행 상황은 `docs/agents/project/STATUS.md`에, 버전 범위는 `docs/ROADMAP.md`에 둔다.
+- 기능이 바뀌어 사용 방법이 달라지면, 그 기능을 고친 개발이 관리자에게 알리고 관리자가 `README.md`의 사용 방법을 갱신한다.
 
 ## P5. 커밋 메시지 값
 
@@ -88,7 +89,7 @@
 | :--- | :--- | :--- | :--- |
 | `common` | `workflow`, `policy`, `tooling` | 저장소 공통 작업: 작업 절차, 운영 규칙(에이전트 문서 등), 개발 도구·설정 | `docs/process/common-process.md` |
 | `docs` | `manual`, `guide`, `roadmap` | 문서 작업: 사용 설명서, 개발 안내, 로드맵 | `docs/process/docs-process.md` |
-| `app` | `task`, `calendar`, `reminder`, `category`, `backup`, `editor`, `db`, `ui`, `build` | 앱 본체. 순서대로 업무, 일정·캘린더, 알림·트레이, 프로젝트·태그 분류, 백업·복원, Editor 패키지 연동, DB·스키마, 공통 화면, 설치 파일 | `docs/process/app-process.md` |
+| `app` | `task`, `calendar`, `reminder`, `category`, `backup`, `editor`, `db`, `ui`, `build` | 앱 본체. 순서대로 일정(할 일 일정. 코드 이름은 `task`), 시간 일정·캘린더, 알림·트레이, 프로젝트·태그 분류, 백업·복원, Editor 패키지 연동, DB·스키마, 공통 화면, 설치 파일 | `docs/process/app-process.md` |
 
 ## P6. (비움)
 
@@ -99,7 +100,7 @@
 | 항목 | 값 |
 | :--- | :--- |
 | 프로토타입 경로 | `prototypes/<후보>/preview-sample.html` |
-| 검수 서버 | `127.0.0.1:18080` (실행 설정은 `.claude/launch.json`) |
+| 검수 서버 | `127.0.0.1:18080`. 저장소 루트에서 `python -m http.server 18080 --bind 127.0.0.1`로 띄운다. 에이전트 도구별 실행 설정(예: `.claude/launch.json`)은 각자 로컬에 두고 Git에 올리지 않는다(`.claude/`는 `.gitignore` 대상) |
 | 형식 검사·전체 회귀 시점 | ① 개발: "푸시 준비 완료"를 보고하기 전 ② 병합 세션: `integration`에 병합한 직후, "푸시 준비 완료"를 보고하기 전 ③ 병합 세션: 저장소 관리자가 `release` 병합 전에 요청할 때. 사용자 브랜치의 작업 단위에서는 그 작업의 대상 검사만 실행한다 |
 | 형식 검사 명령 | `npm run lint` (ESLint + Prettier 검사) |
 | 단위 검사 명령 | `npm test` (Vitest) |
@@ -125,6 +126,7 @@
 - Electron 창은 `contextIsolation`과 `sandbox`를 켜고, `nodeIntegration`은 끈다.
 - 화면(renderer)은 DB나 파일에 직접 접근하지 않는다. `src/preload/`가 여는 IPC API로만 접근한다.
 - 외부 네트워크는 호출하지 않는다. 네트워크가 없어도 모든 기능이 동작해야 한다.
+  - 예외(2026-11-30): 사용자가 설정의 "업데이트 확인"을 누를 때만 메인 프로세스가 GitHub Release(`9antry/My-Schedule`)에 접속해 버전을 확인하고, "예"를 누르면 설치 파일을 받는다(P10). 사용자 데이터는 보내지 않는다. 네트워크가 없으면 확인만 실패하고 다른 기능은 그대로 동작한다.
 
 **데이터**
 - DB는 메인 프로세스만 연다.
@@ -140,6 +142,10 @@
 - 가벼운 구성을 유지한다. 새 라이브러리를 더하기 전에 계획 문서에 이유를 적는다.
 - 기본으로 쓸 라이브러리: React, Vite, Electron, electron-builder, better-sqlite3, dayjs, rrule. 캘린더 화면은 프로토타입 단계에서 직접 구현할지, 무료 캘린더 라이브러리를 쓸지 정한다.
 - 상태 관리는 React 기본 기능(Context + hooks)으로 시작한다.
+
+**화면**
+- 데이터를 불러오는 동안은 빈 화면이나 회전 아이콘 대신 스켈레톤 UI(실제 화면 모양의 회색 자리 표시)를 보여 준다. 목록, "오늘" 화면, 캘린더처럼 데이터를 읽어 그리는 화면에 적용한다.
+- 스켈레톤은 별도 라이브러리 없이 React 컴포넌트와 CSS로 만들어 공용 컴포넌트로 같이 쓴다(가벼운 구성 유지). 라이브러리가 필요해지면 계획 문서에 이유를 적는다.
 
 **Editor 패키지**
 - `vendor/editor-packages/`의 파일은 고치지 않는다.
@@ -168,10 +174,14 @@
   | Windows | `.exe` (설치 프로그램) | Windows PC |
   | Mac | `.dmg` | Mac (better-sqlite3가 OS마다 따로 빌드되기 때문) |
 
-- **배포 방식**: 설치 파일을 사내에 직접 나눠 준다. 자동 업데이트는 넣지 않고, 업데이트도 새 설치 파일로 한다.
+- **배포 방식**: 첫 설치 파일은 사내에 직접 나눠 준다. 그 뒤 업데이트는 앱 안에서 한다(2026-11-30 변경).
+  - 설정의 "업데이트 확인" 버튼을 누르면 공개 저장소(`9antry/My-Schedule`)의 최신 GitHub Release 버전과 설치된 버전을 비교한다. 최신이 아니면 "최신버전이 아닙니다. 업데이트를 진행하시겠습니까?"를 묻고, "예"를 누르면 새 설치 파일을 받아 설치하고 다시 실행한다. 앱이 스스로 확인하거나 받지 않는다(사용자가 버튼을 누를 때만).
+  - 업데이트 확인에 쓰는 버전 정보 파일(`latest.yml`)과 설치 파일을 같은 버전 태그의 GitHub Release에 함께 올린다.
+  - Mac은 코드 서명이 없으면 앱 안 설치가 안 되므로, 새 버전 안내와 받기 링크까지만 한다.
 - **코드 서명**: 1차에서는 하지 않는다. 설치할 때 뜨는 보안 경고(Windows SmartScreen, Mac Gatekeeper)를 넘기는 방법을 `README.md`에 안내한다.
 - **업데이트 시 데이터 보호**: 새 버전이 처음 실행되면 마이그레이션을 적용하기 전에 DB를 자동으로 백업한다(P9).
-- **배포 이력**: 패치노트는 `docs/RELEASE_LOG.md`에 버전별로 추가한다. 설치 파일은 같은 버전 태그의 GitHub Release에 첨부한다.
+- **배포 이력**: 패치노트는 `docs/RELEASE_LOG.md`에 버전별로 추가한다. 새 버전은 맨 위에 쌓고(오래된 버전이 아래), RELEASE_LOG에는 사용자가 읽을 패치노트만 둔다. 설치 파일은 같은 버전 태그의 GitHub Release에 첨부한다.
+- **배포 가이드**: 패치노트 작성 규칙, 배포 전 준비, 저장소 관리자의 배포 절차는 [RELEASE.md](RELEASE.md)에 있다. 배포 관련 일을 하기 전에 읽는다.
 - TODO(미정: 설치 파일을 만드는 `npm run` 명령 이름은 개발을 시작할 때 정한다)
 - `release`·`main` 병합, 태그, 배포는 저장소 관리자(사람)가 직접 한다. 에이전트는 하지 않는다. 패치노트와 배포 이력은 개발이 사용자 브랜치에서 작성해 같은 경로로 올린다. 커밋 안 된 파일은 배포에 넣지 않는다. 기존 배포 버전은 임의로 덮어쓰지 않는다.
 
@@ -190,6 +200,7 @@
 | 사용자 → `integration` | 병합 세션이 병합·회귀하고(사용자 승인 후), 푸시는 사용자가 직접 한다 |
 | `integration` → `release` → `main` | 저장소 관리자가 직접 병합·푸시한다 |
 | 병합 전용 폴더 | `../My-Schedule-merge/` (저장소 폴더 옆에 둔다. 저장소 관리자 PC에서 `git worktree add ../My-Schedule-merge integration`으로 한 번 만든다) |
+| 배포 전용 폴더 | `../My-Schedule-release/` (저장소 폴더 옆에 둔다. `main`을 받아 설치 파일을 만드는 데만 쓴다. 저장소 관리자 PC에서 `git worktree add ../My-Schedule-release main`으로 한 번 만든다. 에이전트는 이 폴더에서 작업하지 않는다) |
 
 - GitHub 브랜치 보호 규칙을 쓰려면, `integration`·`release`·`main`에 "Require a pull request"는 켜지 않는다(로컬 병합 후 푸시하는 방식이라). 대신 강제 푸시·삭제 금지만 켠다. 비공개 저장소는 유료 플랜이 필요할 수 있다.
 
@@ -208,3 +219,9 @@
 | 2026-11-27 | 공통 문서 v1.2: 이 문서를 `docs/agents/project/PROJECT.md`로 옮기고 공통 문서의 참조를 고침. 로드맵 문서 경로를 `docs/ROADMAP.md`로 정함(P4) |
 | 2026-11-27 | 공통 문서 v1.3: GitHub PR 대신 로컬 병합으로 변경. 사용자 → `integration`은 병합 세션(새 역할)이, `release`·`main`과 태그는 저장소 관리자(@9antry)가 직접 병합·푸시(P2, P4, P7, P10, P11) |
 | 2026-11-27 | 공통 문서 v1.4: 에이전트는 어떤 브랜치도 푸시하지 않고 "푸시 준비 완료"까지만 보고, 푸시는 사용자가 직접 함(P4, P7, P11) |
+| 2026-11-30 | P1·P5 용어를 "업무"에서 "일정"으로 통일. P10 배포 방식 변경: 저장소 공개 전환, 설정의 "업데이트 확인"으로 GitHub Release 최신 버전과 비교해 앱 안에서 업데이트. P9 네트워크 원칙에 업데이트 확인 예외 추가. P7 검수 서버 실행 명령을 직접 적고, 에이전트 도구 설정 폴더 `.claude/`는 Git에서 뺌 |
+| 2026-11-30 | 배포 전용 폴더 `../My-Schedule-release/`(main 작업 트리) 추가(P11) |
+| 2026-11-30 | `README.md`를 외부 이용자용 안내(설치·업데이트·사용 방법)로 바꾸고, 내부 진행 상황은 `STATUS.md`로 옮김(P1, P4) |
+| 2026-11-30 | 배포 절차와 패치노트 작성 규칙을 `docs/RELEASE_LOG.md`에서 배포 가이드 `RELEASE.md`로 옮김. 패치노트는 새 버전을 맨 위에 쌓음(P4, P10) |
+| 2026-11-28 | 기술 스택에 스켈레톤 UI 추가: 데이터 로딩 중 표시 방식, 라이브러리 없이 공용 컴포넌트로 구현(P1, P9) |
+| 2026-11-28 | Editor 패키지 적용 여부를 미정(보류)으로 표시(P1) |

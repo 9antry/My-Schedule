@@ -1,0 +1,8 @@
+{
+  "name": "v01-calendar-events-lib-compare",
+  "private": true,
+  "description": "3단계 프로토타입 전용: 캘린더 라이브러리 비교용 후보 패키지(정식 package.json에는 넣지 않는다)",
+  "dependencies": {
+    "fullcalendar": "7.1.5"
+  }
+}

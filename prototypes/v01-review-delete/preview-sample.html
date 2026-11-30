@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.1 검토 수정 5·6 — 프로젝트 영구 삭제·휴지통 선택 영구 삭제 프로토타입</title>
+<style>
+  /* 검토 수정 5: 프로젝트 지우기는 영구 삭제, 확인 창(기본 포커스 취소).
+     검토 수정 6: 휴지통에서 체크·전체 선택 후 선택한 업무 영구 삭제(확인 창, 되돌릴 수 없음). */
+  :root {
+    --paper: #f6f7f5; --sheet: #ffffff; --ink: #1e2a3a; --muted: #5b6b7f;
+    --rule: #d8dde3; --rule-soft: #eceff2; --action: #2f5fd0; --action-soft: #e8eefb;
+    --stamp: #c3352b; --done: #2e7d5b;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .5; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .review-bar { padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .app { display: grid; grid-template-columns: 216px 1fr; min-height: calc(100vh - 30px); }
+  .sidebar { border-right: 1px solid var(--rule); padding: 18px 10px; }
+  .brand { font-weight: 700; font-size: 15px; padding: 0 10px 16px; }
+  .nav-item { display: flex; justify-content: space-between; width: 100%; border: 0; background: none; padding: 6px 10px; border-radius: 4px; text-align: left; color: var(--muted); }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .group { margin-top: 14px; font-size: 12px; color: var(--muted); padding: 0 10px 4px; }
+  .content { padding: 28px 36px; max-width: 900px; }
+  .page-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .ghost { background: var(--sheet); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 12px; }
+  .danger-button { background: var(--stamp); color: #fff; border: 0; border-radius: 4px; padding: 7px 14px; font-weight: 600; }
+  .danger-ghost { background: var(--sheet); color: var(--stamp); border: 1px solid var(--stamp); border-radius: 4px; padding: 6px 12px; font-weight: 600; }
+  .note { color: var(--muted); margin: -6px 0 12px; }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+  .row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--rule); min-height: 42px; }
+  .row.checked { background: var(--action-soft); }
+  .meta { color: var(--muted); font-size: 12px; }
+  .select-bar { display: flex; gap: 14px; align-items: center; padding: 8px 4px; }
+  .empty { color: var(--muted); padding: 10px 0; border-top: 1px solid var(--rule); }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 9px 14px; border-radius: 4px; }
+  .backdrop { position: fixed; inset: 0; background: rgba(30, 42, 58, .35); display: grid; place-items: center; }
+  .dialog { background: var(--sheet); width: min(460px, 92vw); padding: 22px 24px; border-radius: 6px; border-top: 4px solid var(--stamp); }
+  .dialog h3 { margin: 0 0 8px; font-size: 16px; }
+  .dialog p { margin: 0 0 10px; }
+  .dialog .warn { color: var(--stamp); font-weight: 600; }
+  .dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="review-bar">검수용 · 왼쪽에서 "연말 결산" 프로젝트 화면과 휴지통을 오가며 지우기 흐름을 확인합니다.</div>
+<div class="app">
+  <nav class="sidebar" aria-label="메뉴">
+    <div class="brand">My-Schedule</div>
+    <div class="group">프로젝트</div>
+    <div id="projects"></div>
+    <div class="group"></div>
+    <button class="nav-item" data-view="trash">휴지통 <span id="trash-n"></span></button>
+  </nav>
+  <main class="content" id="main"></main>
+</div>
+<div id="dialog-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+let projects = [{ id: 'p1', name: '연말 결산', tasks: 3 }, { id: 'p2', name: '신입 교육 준비', tasks: 2 }];
+let trash = [
+  { id: 't1', title: '지난 분기 보고서 초안', deleted: '11월 27일' },
+  { id: 't2', title: '사내 행사 장소 알아보기', deleted: '11월 27일' },
+  { id: 't3', title: '중복으로 만든 업무', deleted: '11월 26일' },
+  { id: 't4', title: '취소된 출장 준비', deleted: '11월 20일' },
+];
+let view = 'p1';
+const selected = new Set();
+
+function toast(msg) { $('#toast-root').innerHTML = `<div class="toast" role="status">${esc(msg)}</div>`; setTimeout(() => ($('#toast-root').innerHTML = ''), 3000); }
+
+/** 확인 창: 기본 포커스는 취소, Esc로 닫는다. */
+function confirmDialog({ title, body, warn, okLabel, onOk }) {
+  $('#dialog-root').innerHTML = `<div class="backdrop"><div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dlg-t" aria-describedby="dlg-d">
+    <h3 id="dlg-t">${esc(title)}</h3><div id="dlg-d"><p class="warn">${esc(warn)}</p><p>${esc(body)}</p></div>
+    <div class="buttons"><button class="ghost" data-cancel>취소</button><button class="danger-button" data-ok>${esc(okLabel)}</button></div></div></div>`;
+  const close = () => { $('#dialog-root').innerHTML = ''; };
+  $('[data-cancel]').focus();
+  $('[data-cancel]').onclick = close;
+  $('[data-ok]').onclick = () => { close(); onOk(); };
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('[data-cancel]')) $('#dialog-root').innerHTML = ''; });
+
+function render() {
+  $('#projects').innerHTML = projects.map((p) => `<button class="nav-item" data-view="${p.id}" ${view === p.id ? 'aria-current="page"' : ''}>${esc(p.name)} <span>${p.tasks}</span></button>`).join('');
+  $('[data-view=trash]').toggleAttribute('aria-current', view === 'trash');
+  $('#trash-n').textContent = trash.length;
+  if (view === 'trash') return renderTrash();
+  const p = projects.find((x) => x.id === view);
+  if (!p) { $('#main').innerHTML = '<div class="empty">프로젝트를 고르세요.</div>'; return; }
+  $('#main').innerHTML = `<div class="page-head"><h1>${esc(p.name)}</h1><div class="actions"><button class="ghost">이름 바꾸기</button><button class="danger-ghost" id="del">프로젝트 영구 삭제</button></div></div>
+    <p class="note">이 프로젝트의 업무 ${p.tasks}건</p>`;
+  $('#del').onclick = () => confirmDialog({
+    title: `"${p.name}" 프로젝트를 영구 삭제할까요?`,
+    warn: '프로젝트는 보존되지 않고 영구 삭제됩니다. 되돌릴 수 없습니다.',
+    body: `안의 업무 ${p.tasks}건은 지우지 않고 남기며, "프로젝트 없음"이 됩니다.`,
+    okLabel: '영구 삭제',
+    onOk: () => { projects = projects.filter((x) => x.id !== p.id); view = 'trash'; toast(`프로젝트 "${p.name}"을 영구 삭제했습니다. 업무 ${p.tasks}건은 "프로젝트 없음"으로 남았습니다.`); render(); },
+  });
+}
+
+function renderTrash() {
+  for (const id of [...selected]) if (!trash.some((t) => t.id === id)) selected.delete(id);
+  const all = trash.length > 0 && selected.size === trash.length;
+  $('#main').innerHTML = `<div class="page-head"><h1>휴지통</h1></div>
+    <p class="note">지운 업무는 여기에 남습니다. 되살리면 원래 내용 그대로 돌아갑니다. 영구 삭제한 업무는 되돌릴 수 없습니다.</p>
+    ${trash.length ? `<div class="select-bar"><label><input type="checkbox" id="all" ${all ? 'checked' : ''} /> 전체 선택</label>
+      <span class="meta">${selected.size}건 선택</span>
+      <button class="danger-ghost" id="purge" ${selected.size ? '' : 'disabled'}>선택한 ${selected.size}건 영구 삭제</button></div>
+    <ul class="rows" aria-label="휴지통 목록">${trash.map((t) => `<li class="row${selected.has(t.id) ? ' checked' : ''}">
+      <input type="checkbox" data-pick="${t.id}" ${selected.has(t.id) ? 'checked' : ''} aria-label="${esc(t.title)} 고르기" />
+      <span>${esc(t.title)}</span><span class="meta">${t.deleted} 지움</span><button class="ghost" data-restore="${t.id}">되살리기</button></li>`).join('')}</ul>`
+    : '<div class="empty">휴지통이 비어 있습니다.</div>'}`;
+  const allBox = $('#all');
+  if (allBox) { allBox.indeterminate = selected.size > 0 && !all; allBox.onchange = () => { if (allBox.checked) trash.forEach((t) => selected.add(t.id)); else selected.clear(); renderTrash(); }; }
+  const purge = $('#purge');
+  if (purge) purge.onclick = () => confirmDialog({
+    title: `선택한 업무 ${selected.size}건을 영구 삭제할까요?`,
+    warn: '영구 삭제한 업무는 되돌릴 수 없습니다.',
+    body: '업무에 붙은 태그 연결도 함께 지웁니다. 남겨 둘 업무가 있으면 취소하고 되살리세요.',
+    okLabel: `${selected.size}건 영구 삭제`,
+    onOk: () => { const n = selected.size; trash = trash.filter((t) => !selected.has(t.id)); selected.clear(); toast(`업무 ${n}건을 영구 삭제했습니다.`); render(); },
+  });
+}
+document.addEventListener('change', (e) => {
+  const id = e.target.dataset.pick;
+  if (!id) return;
+  if (e.target.checked) selected.add(id); else selected.delete(id);
+  renderTrash();
+});
+document.addEventListener('click', (e) => {
+  const nav = e.target.closest('[data-view]');
+  if (nav) { view = nav.dataset.view; render(); return; }
+  const r = e.target.closest('[data-restore]');
+  if (r) { trash = trash.filter((t) => t.id !== r.dataset.restore); selected.delete(r.dataset.restore); toast('되살렸습니다.'); render(); }
+});
+render();
+</script>
+</body>
+</html>
