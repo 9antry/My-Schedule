@@ -3,7 +3,7 @@ docs/PROMPT.md
 # vscode
 .vscode/
 # 에이전트 도구 설정(Claude Code의 권한 허용 목록, 검수 서버 실행 설정 등)은 사용자마다 달라 공유하지 않는다
-.claude/
+.claude/*
 
 # 빌드·검사 산출물
 node_modules/
