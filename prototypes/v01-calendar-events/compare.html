@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>D15 3단계 — 주·일 보기 비교: 직접 구현 vs FullCalendar</title>
+<style>
+  :root { font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif; font-size: 14px; color: #1d2733; }
+  body { margin: 0; background: #f6f7f9; }
+  .review-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .review-bar a { color: #a9c1ff; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; }
+  figure { margin: 0; background: #fff; border: 1px solid #e0e4e9; border-radius: 12px; overflow: hidden; }
+  figcaption { padding: 8px 12px; font-weight: 600; border-bottom: 1px solid #e0e4e9; display: flex; gap: 8px; align-items: baseline; }
+  figcaption small { font-weight: 400; color: #66717e; }
+  iframe { width: 100%; height: 640px; border: 0; display: block; }
+  table { border-collapse: collapse; margin: 0 12px 24px; background: #fff; font-size: 13px; width: calc(100% - 24px); }
+  th, td { border: 1px solid #e0e4e9; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #f6f7f9; font-weight: 600; }
+  h2 { font-size: 16px; margin: 8px 12px; }
+  .win { color: #2b6b4f; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="review-bar">
+  <b>주·일 보기 비교</b>
+  <label><input type="checkbox" id="dark" /> 다크</label>
+  <label>보기 <select id="view"><option value="week">주</option><option value="day">일</option></select></label>
+  <span>양쪽 모두 같은 견본(2026-12-02 수 14:20 기준). 끌어 옮기기·길이 바꾸기·빈 칸 누르기를 해 보세요.</span>
+  <a href="preview-sample.html">← 전체 프로토타입</a>
+</div>
+<div class="pair">
+  <figure><figcaption>직접 구현 <small>앱 공용 부품·색 규칙 그대로 · 추가 크기 0</small></figcaption><iframe id="mine" title="직접 구현 주 보기"></iframe></figure>
+  <figure><figcaption>FullCalendar 7.1.5 <small>MIT · classic 테마 + 색 변수 덮어쓰기</small></figcaption><iframe id="lib" title="FullCalendar 주 보기"></iframe></figure>
+</div>
+<h2>비교 결과</h2>
+<table>
+  <thead><tr><th>기준</th><th>직접 구현</th><th>FullCalendar 7.1.5</th></tr></thead>
+  <tbody>
+    <tr><td>라이선스</td><td>-</td><td>MIT (끌기·길이 바꾸기 포함. 리소스·타임라인 보기는 유료 Premium이라 쓰지 않음)</td></tr>
+    <tr><td>더해지는 크기</td><td class="win">0 (공용 시각·회차 모듈 재사용)</td><td>전체 번들 957KB(gzip 201KB) + 필수 Temporal 폴리필 184KB(gzip 33KB) + 테마 CSS·JS 약 40KB. npm 설치 기준 fullcalendar 2.6MB + 의존(preact, @full-ui/headless-calendar, temporal-polyfill)</td></tr>
+    <tr><td>앱 모양(라이트·다크)</td><td class="win">앱 색 변수 그대로. 다크도 같은 규칙</td><td>팔레트 변수 덮어쓰기로 색은 맞지만 버튼·머리·간격·글자 크기가 앱과 다르다. 세부를 맞추려면 내부 클래스 덮어쓰기가 필요(업데이트 때 깨질 위험)</td></tr>
+    <tr><td>월 보기와의 통일</td><td class="win">기존 월 보기(건수 칩·예정/종료)를 그대로 두고 주·일만 더한다</td><td>월 보기를 라이브러리로 바꾸면 기존 건수 칩 화면과 다르고, 안 바꾸면 두 모양이 섞인다</td></tr>
+    <tr><td>겹치는 일정·자정 넘김·종일</td><td>열 나누기 직접 구현(단위 검사로 고정). 자정 넘김은 두 날에 나눠 그림</td><td class="win">내장. 겹침 배치가 다듬어져 있다</td></tr>
+    <tr><td>끌어서 옮기기</td><td>포인터 직접 구현 + 키보드 대안(Alt+방향키). 반복 회차는 놓을 때 범위 선택 창</td><td>interaction 플러그인으로 바로 됨. 기본 설정에서 키보드로 시각을 옮기는 방법은 찾지 못했다(직접 더해야 함). 반복 범위 선택은 놓은 뒤 콜백에서 직접 묻고, 취소면 되돌린다</td></tr>
+    <tr><td>키보드·낭독기</td><td class="win">일정마다 버튼 + 전체 문장 이름(제목·시각·장소·반복). 빈 칸 만들기는 "새 일정" 버튼으로도</td><td>누르기 처리(eventClick)를 주면 일정이 role=button으로 Tab 이동된다. 다만 이름은 제목뿐(시각·장소 없음). 빈 시간 칸은 Tab으로 갈 수 없어 새 일정은 마우스로만 고른다(브라우저로 확인)</td></tr>
+    <tr><td>반복 회차</td><td class="win">src/shared/recurrence.js 결과를 그대로 그린다</td><td>자체 rrule 플러그인과 겹치지 않게, 우리가 펼친 회차만 넘겨야 한다(같은 계산을 두 번 하지 않게)</td></tr>
+    <tr><td>최소 창(640 × 480)</td><td>주 보기 7열이 좁아 제목이 잘린다. 일 보기로 바꾸기를 권할 수 있다</td><td>같은 문제. 머리 막대 버튼이 두 줄로 넘친다</td></tr>
+    <tr><td>작업량·유지보수</td><td>큼(격자·배치·끌기). 대신 업데이트 영향 없음</td><td class="win">작음(설정). 대신 메이저 버전마다 API·CSS가 바뀌었다(v6 → v7)</td></tr>
+    <tr><td>오프라인</td><td>문제없음</td><td>문제없음(번들에 포함)</td></tr>
+  </tbody>
+</table>
+<p style="margin: 0 12px 24px"><b>개발 권장: 직접 구현.</b> 크기가 늘지 않고, 월 보기·오늘 화면과 같은 모양과 키보드 사용을 지킬 수 있다. 라이브러리의 장점(겹침 배치·끌기)은 프로토타입 수준으로 직접 구현해도 충분히 동작했다.</p>
+<script>
+const mine = document.getElementById('mine'), lib = document.getElementById('lib');
+const load = () => {
+  const dark = document.getElementById('dark').checked ? '1' : '0';
+  const view = document.getElementById('view').value;
+  mine.src = `preview-sample.html?view=${view}&embed=1&dark=${dark}`;
+  lib.src = `lib-fullcalendar.html?view=${view}&embed=1&dark=${dark}`;
+};
+document.getElementById('dark').addEventListener('change', load);
+document.getElementById('view').addEventListener('change', load);
+load();
+</script>
+</body>
+</html>
