@@ -150,14 +150,16 @@ test('빈 칸을 누르면 그 시각(30분 단위)에 새 일정, 이전·다�
   }
 });
 
-test('최소 창(640 × 480)에서도 주 보기가 그려진다(캡처)', async () => {
+test('최소 창(640 × 480)에서 직접 고른 주 보기도 그려진다(캡처)', async () => {
   const { app, page } = await openApp(dataDir);
   try {
     await seed(page);
     await page.reload();
+    // 좁은 창은 처음에 일 보기다(narrow-calendar.spec.js). 여기서는 사용자가 주 보기를 직접 고른다
+    await resize(app, page, 640, 480);
+    await page.getByRole('button', { name: '메뉴 펴기' }).click();
     await goTo(page, '메인');
     await page.getByRole('button', { name: '주 보기', exact: true }).click();
-    await resize(app, page, 640, 480);
     await expect(grid(page).getByRole('button', { name: /이날만 보기$/ })).toHaveCount(7);
     for (const theme of ['light', 'dark']) {
       await setTheme(app, page, theme);

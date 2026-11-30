@@ -108,10 +108,28 @@ function useNow() {
  * @returns {import('react').JSX.Element}
  */
 export default function MainPage() {
-  const { dataVersion, dataChanged, notify, selectedTaskId, selectTask } = useAppState();
+  const { dataVersion, dataChanged, notify, selectedTaskId, selectTask, narrow } = useAppState();
   const { tagNames } = useCategories();
   const today = useToday();
-  const [mode, setMode] = useState(/** @type {'month' | 'week' | 'day'} */ ('month'));
+  // 좁은 창(900px 미만, 사이드바가 자동으로 접히는 기준)에서는 처음 열 때 일 보기다(사용자 요청).
+  // 넓은 창에서 좁아지면 일 보기로 바꾸고, 다시 넓어지면 바꾸기 전 보기로 돌린다.
+  // 좁은 창에서도 사용자가 직접 고른 보기(월·주·일)는 그대로 둔다(다음에 좁아질 때까지).
+  const [mode, setMode] = useState(
+    /** @type {'month' | 'week' | 'day'} */ (narrow ? 'day' : 'month'),
+  );
+  // 좁아져서 자동으로 바꾸기 전 보기(사용자가 그 뒤 직접 고르면 비운다)
+  const [autoFrom, setAutoFrom] = useState(/** @type {'month' | 'week' | null} */ (null));
+  const [seenNarrow, setSeenNarrow] = useState(narrow);
+  if (narrow !== seenNarrow) {
+    setSeenNarrow(narrow);
+    if (narrow && mode !== 'day') {
+      setAutoFrom(mode);
+      setMode('day');
+    } else if (!narrow && autoFrom) {
+      setMode(autoFrom);
+      setAutoFrom(null);
+    }
+  }
   const [month, setMonth] = useState(today.slice(0, 7));
   const [selected, setSelected] = useState(today);
   const days = monthGrid(month);
@@ -238,6 +256,8 @@ export default function MainPage() {
               aria-pressed={mode === k}
               aria-label={`${l} 보기`}
               onClick={() => {
+                // 직접 고른 보기는 넓어져도 되돌리지 않는다
+                setAutoFrom(null);
                 setMode(/** @type {any} */ (k));
                 if (k === 'month') setMonth(selected.slice(0, 7));
               }}
@@ -308,6 +328,7 @@ export default function MainPage() {
                 onOpen={selectTask}
                 onCreateAt={newAt}
                 onPickDay={(d) => {
+                  setAutoFrom(null);
                   setSelected(d);
                   setMode('day');
                 }}

@@ -124,6 +124,7 @@ export function AppStateProvider({ children }) {
       sidebarCollapsed,
       sidebarOverlay,
       toggleSidebar,
+      narrow,
     }),
     [
       view,
@@ -139,6 +140,7 @@ export function AppStateProvider({ children }) {
       sidebarCollapsed,
       sidebarOverlay,
       toggleSidebar,
+      narrow,
     ],
   );
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
@@ -146,7 +148,7 @@ export function AppStateProvider({ children }) {
 
 /**
  * 앱 상태를 쓴다.
- * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toasts: ToastItem[], notify: (message: string, options?: (() => void) | NotifyOptions) => void, closeToast: (id: number) => void, selectedTaskId: string | null, selection: Selection | null, selectTask: (id: string | null, extra?: Selection | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void }}
+ * @returns {{ view: View, navigate: (v: View) => void, dataVersion: number, dataChanged: () => void, toasts: ToastItem[], notify: (message: string, options?: (() => void) | NotifyOptions) => void, closeToast: (id: number) => void, selectedTaskId: string | null, selection: Selection | null, selectTask: (id: string | null, extra?: Selection | null) => void, sidebarCollapsed: boolean, sidebarOverlay: boolean, toggleSidebar: () => void, narrow: boolean }}
  */
 export function useAppState() {
   const ctx = useContext(AppStateContext);
