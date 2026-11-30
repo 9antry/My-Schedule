@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule 사이드바 하단 메뉴 고정 프로토타입</title>
+<style>
+  /* 사이드바에서 휴지통·설정을 스크롤 영역 밖(아래)에 고정한다.
+     위(브랜드 줄)는 고정, 가운데(메인·오늘·전체 일정·프로젝트·태그)만 스크롤, 아래(휴지통·설정)는 항상 보인다.
+     가운데가 넘칠 때만 아래 묶음 위에 구분선을 긋고, 아래에 더 있으면 그림자를 더한다. */
+  :root {
+    --paper: #ffffff; --raise: #f6f7f9; --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e;
+    --rule: #e0e4e9; --action: #2f5fd0; --action-soft: #eaf0fc; --hover-bg: #f1f4f8;
+    --scroll-thumb: #c5ccd5; --edge-shadow: rgba(29, 39, 51, 0.12);
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+  }
+  .dark {
+    --paper: #17191c; --raise: #1d2024; --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3;
+    --rule: #30353c; --action: #7ea4f6; --action-soft: #1f2a40; --hover-bg: #242830;
+    --scroll-thumb: #3a4049; --edge-shadow: rgba(0, 0, 0, 0.45);
+    color: var(--ink); background: var(--paper);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+
+  .review-bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .review-bar label { display: inline-flex; gap: 4px; align-items: center; }
+  .stage { padding: 16px; background: #8a94a0; min-height: calc(100vh - 34px); }
+  /* 창 하나를 흉내낸다(높이는 위에서 고른다) */
+  .window { width: 760px; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+
+  .app { height: 100%; display: grid; grid-template-columns: 232px 1fr; background: var(--paper); color: var(--ink); }
+  .app.collapsed { grid-template-columns: 56px 1fr; }
+
+  /* 사이드바: 위·가운데·아래 세 칸. 가운데만 스크롤한다 */
+  .sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+  .brand-row { flex: none; display: flex; align-items: center; justify-content: space-between; height: 32px; margin: 16px 12px 12px; }
+  .brand { padding: 0 12px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+  .sidebar-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 4px; scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
+  .sidebar-foot { flex: none; padding: 8px 12px 12px; border-top: 1px solid transparent; transition: border-color 120ms, box-shadow 120ms; }
+  .sidebar[data-scrollable] .sidebar-foot { border-top-color: var(--rule); }
+  .sidebar[data-more-below] .sidebar-foot { box-shadow: 0 -6px 8px -6px var(--edge-shadow); }
+  @media (prefers-reduced-motion: reduce) { .sidebar-foot { transition: none; } }
+
+  .nav-group { display: grid; gap: 2px; margin-bottom: 16px; }
+  .sidebar-foot .nav-group { margin: 0; }
+  .nav-group h2 { margin: 0; height: 28px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+  .nav-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 32px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); text-align: left; }
+  .nav-item:hover { background: var(--hover-bg); color: var(--ink); }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .nav-item .label { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .nav-item .label-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nav-item .count { font-size: 12px; color: var(--ink-3); }
+  .icon { width: 16px; height: 16px; flex: none; display: grid; place-items: center; font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; margin: 0 4px; flex: none; }
+  .icon-button { border: 0; background: none; width: 32px; height: 32px; border-radius: 8px; color: var(--ink-3); }
+  .icon-button:hover { background: var(--hover-bg); }
+
+  .collapsed .brand, .collapsed .label-text, .collapsed .count, .collapsed h2 { display: none; }
+  .collapsed .brand-row { justify-content: center; margin-inline: 8px; }
+  .collapsed .sidebar-scroll { padding-inline: 8px; overflow-x: hidden; }
+  .collapsed .sidebar-foot { padding-inline: 8px; }
+  .collapsed .nav-item { justify-content: center; padding: 0; }
+
+  .content { padding: 28px 36px; }
+  .content h1 { margin: 0 0 8px; font-size: 20px; }
+  .content p { color: var(--ink-2); margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="review-bar">
+  <span>검수용 · 휴지통·설정은 아래에 고정됩니다. 프로젝트 수와 창 높이를 바꿔 보세요.</span>
+  <label>프로젝트 <select id="count"><option>3</option><option selected>14</option><option>30</option></select></label>
+  <label>창 높이 <select id="height"><option value="480" selected>480(최소)</option><option value="640">640</option><option value="860">860</option></select></label>
+  <label><input type="checkbox" id="collapse" /> 접기</label>
+  <label><input type="checkbox" id="dark" /> 다크</label>
+</div>
+<div class="stage">
+  <div class="window" id="win" style="height:480px">
+    <div class="app" id="app">
+      <nav class="sidebar" aria-label="메뉴" id="sidebar">
+        <div class="brand-row">
+          <span class="brand">My-Schedule</span>
+          <button class="icon-button" id="toggle" aria-label="메뉴 접기" aria-expanded="true">«</button>
+        </div>
+        <div class="sidebar-scroll" id="scroll">
+          <div class="nav-group">
+            <button class="nav-item"><span class="label"><span class="icon">▦</span><span class="label-text">메인</span></span></button>
+            <button class="nav-item"><span class="label"><span class="icon">✓</span><span class="label-text">오늘</span></span><span class="count">밀림 2</span></button>
+            <button class="nav-item" aria-current="page"><span class="label"><span class="icon">≡</span><span class="label-text">전체 일정</span></span><span class="count">18</span></button>
+          </div>
+          <div class="nav-group" id="projects"><h2>프로젝트</h2></div>
+          <div class="nav-group"><h2>태그</h2>
+            <button class="nav-item"><span class="label"><span class="icon">#</span><span class="label-text">#회의</span></span><span class="count">3</span></button>
+            <button class="nav-item"><span class="label"><span class="icon">#</span><span class="label-text">#보고</span></span><span class="count">1</span></button>
+          </div>
+        </div>
+        <div class="sidebar-foot">
+          <div class="nav-group">
+            <button class="nav-item"><span class="label"><span class="icon">🗑</span><span class="label-text">휴지통</span></span><span class="count">4</span></button>
+            <button class="nav-item"><span class="label"><span class="icon">⚙</span><span class="label-text">설정</span></span></button>
+          </div>
+        </div>
+      </nav>
+      <main class="content">
+        <h1>전체 일정</h1>
+        <p>가운데(메뉴·프로젝트·태그)만 스크롤됩니다.</p>
+        <p>넘칠 때만 아래 묶음 위에 구분선이 생기고, 아래로 더 있으면 그림자가 더해집니다.</p>
+        <p>Tab 순서는 그대로입니다: 접기 → 메인 … 태그 → 휴지통 → 설정.</p>
+      </main>
+    </div>
+  </div>
+</div>
+<script>
+  const NAMES = ['연말 결산', '사무실 이전', '자격증 공부', '신입 교육', '분기 보고', '장비 교체', '보안 점검', '워크숍 준비', '예산 편성', '고객 설문', '홈페이지 개편', '계약 갱신', '재고 조사', '세미나'];
+  const COLORS = ['#2f5fd0', '#2b6b4f', '#b3342c', '#85571a', '#7a4fc0'];
+  const $ = (id) => document.getElementById(id);
+  const sidebar = $('sidebar'), scroll = $('scroll');
+
+  function renderProjects(n) {
+    const group = $('projects');
+    group.querySelectorAll('.nav-item').forEach((e) => e.remove());
+    for (let i = 0; i < n; i++) {
+      const b = document.createElement('button');
+      b.className = 'nav-item';
+      b.innerHTML = `<span class="label"><span class="dot" style="background:${COLORS[i % 5]}"></span><span class="label-text">${NAMES[i % NAMES.length]}${i >= NAMES.length ? ' ' + (i + 1) : ''}</span></span><span class="count">${(i * 3) % 7}</span>`;
+      group.append(b);
+    }
+    edge();
+  }
+  // 넘침·아래 남음 표시(정식 코드는 같은 일을 ResizeObserver와 scroll 이벤트로 한다)
+  function edge() {
+    const scrollable = scroll.scrollHeight > scroll.clientHeight + 1;
+    const below = scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1;
+    sidebar.toggleAttribute('data-scrollable', scrollable);
+    sidebar.toggleAttribute('data-more-below', scrollable && below);
+  }
+  scroll.addEventListener('scroll', edge);
+  new ResizeObserver(edge).observe(scroll);
+
+  $('count').onchange = (e) => renderProjects(+e.target.value);
+  $('height').onchange = (e) => { $('win').style.height = e.target.value + 'px'; };
+  $('dark').onchange = (e) => document.body.classList.toggle('dark', e.target.checked);
+  const setCollapsed = (on) => {
+    $('app').classList.toggle('collapsed', on);
+    $('collapse').checked = on;
+    $('toggle').textContent = on ? '»' : '«';
+    $('toggle').setAttribute('aria-label', on ? '메뉴 펴기' : '메뉴 접기');
+    $('toggle').setAttribute('aria-expanded', String(!on));
+  };
+  $('collapse').onchange = (e) => setCollapsed(e.target.checked);
+  $('toggle').onclick = () => setCollapsed(!$('app').classList.contains('collapsed'));
+  renderProjects(14);
+</script>
+</body>
+</html>

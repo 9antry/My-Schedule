@@ -213,3 +213,11 @@
 | 크기 | 설치 파일 +약 222KB(115,558,112 → 115,785,971바이트). 의존성: builder-util-runtime, fs-extra, js-yaml, semver, lazy-val, lodash.isequal, lodash.escaperegexp, tiny-typed-emitter |
 | 감싸는 파일 | `src/main/index.js`에서만 import하고 `src/main/updater.js`에 넣어 준다. 빼거나 바꿀 때 이 두 파일만 고친다 |
 | 검사 영향 | 단위 검사는 가짜 autoUpdater로, 화면 검사는 검사 전용 환경 변수 `MY_SCHEDULE_TEST_UPDATE`(설치본에서는 무시)로 한다. 실제 받기·설치는 검증용 가짜 서버로 한 번 확인한다(저장소에 넣지 않음) |
+
+### 6.9 사이드바 휴지통·설정 하단 고정 (`app : ui`, 2026-11-30)
+
+- 사용자 요청: 왼쪽 사이드바의 휴지통·설정 메뉴가 스크롤되지 않게 분리한다(관리자 지시, 등급 1).
+- 배치: 사이드바를 위(브랜드 줄·접기 버튼)·가운데(메인·오늘·전체 일정·프로젝트·태그)·아래(휴지통·설정) 세 칸으로 나누고 가운데만 스크롤한다. 위 브랜드 줄도 고정해 접기 버튼이 늘 보이게 한다.
+- 경계: 가운데가 넘칠 때만 아래 묶음 위에 구분선(`--rule`)을 긋고, 아래로 더 남았으면 위쪽 그림자(`--edge-shadow`, 라이트·다크 각각)를 더한다. 넘치지 않으면 선 없이 지금과 같다. 판단은 `useScrollEdge`(ResizeObserver·scroll)가 `nav`의 `data-scrollable`·`data-more-below`로 넘긴다.
+- 키보드 순서·접힘·좁은 창 겹침은 그대로다(DOM 순서를 바꾸지 않음).
+- 프로토타입: `prototypes/v01-sidebar-footer/preview-sample.html`(프로젝트 수·창 높이·접기·다크를 바꿔 볼 수 있다).

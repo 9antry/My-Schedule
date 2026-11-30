@@ -70,6 +70,7 @@
   --toast-danger: #ff9b93;
   --backdrop: rgba(29, 39, 51, 0.32);
   --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+  --edge-shadow: rgba(29, 39, 51, 0.12);
   --done-row-bg: #fafbfb;
   /* 스켈레톤 */
   --skeleton: #e4e8ed;
@@ -134,6 +135,7 @@
     --toast-danger: #b3342c;
     --backdrop: rgba(0, 0, 0, 0.5);
     --shadow: none;
+    --edge-shadow: rgba(0, 0, 0, 0.45);
     --done-row-bg: #1a1c20;
     --skeleton: #2a2e34;
     --skeleton-shine: #33383f;
@@ -229,14 +231,52 @@ textarea,
 }
 
 /* ── 사이드바 ─────────────────────────────────────── */
+/* 위(브랜드 줄)·가운데(스크롤)·아래(휴지통·설정 고정) 세 칸. 가운데만 스크롤한다 */
 .sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   border-right: 1px solid var(--rule);
-  padding: 16px 12px;
-  overflow-y: auto;
+  padding: 16px 0 0;
+  overflow: hidden;
   background: var(--paper);
 }
 
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 12px;
+}
+
+.sidebar .nav-group.sidebar-foot {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border-top: 1px solid transparent;
+  transition:
+    border-color var(--speed) var(--ease),
+    box-shadow var(--speed) var(--ease);
+}
+
+/* 가운데가 넘칠 때만 구분선, 아래로 더 있으면 그림자를 더한다 */
+.sidebar[data-scrollable] .sidebar-foot {
+  border-top-color: var(--rule);
+}
+
+.sidebar[data-more-below] .sidebar-foot {
+  box-shadow: 0 -6px 8px -6px var(--edge-shadow);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-group.sidebar-foot {
+    transition: none;
+  }
+}
+
 .brand-row {
+  flex: none;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -447,8 +487,13 @@ textarea,
   grid-template-columns: 56px 1fr;
 }
 
-.sidebar-collapsed .sidebar {
-  padding: 16px 8px;
+.sidebar-collapsed .brand-row,
+.sidebar-collapsed .sidebar-scroll,
+.sidebar-collapsed .sidebar .nav-group.sidebar-foot {
+  padding-inline: 8px;
+}
+
+.sidebar-collapsed .sidebar-scroll {
   overflow-x: hidden;
 }
 

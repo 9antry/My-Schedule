@@ -1,6 +1,8 @@
 // 왼쪽 메뉴. 건수와 프로젝트·섹션·태그 목록은 데이터가 바뀔 때마다 다시 불러온다.
 // 검토 수정 2: 접기(다시 켜도 유지), 프로젝트 섹션(폴더), 프로젝트를 끌어서 순서 바꾸기·섹션에 넣기.
 // 끌기의 키보드 대안: 프로젝트에 포커스하고 Alt+↑·↓로 한 칸씩 옮긴다(섹션 넣고 빼기 포함). 결과는 aria-live로 알린다.
+// 하단 고정(prototypes/v01-sidebar-footer/): 위 브랜드 줄과 아래 휴지통·설정은 고정, 가운데만 스크롤한다.
+// 가운데가 넘치면 아래 묶음 위에 구분선(data-scrollable), 아래로 더 있으면 그림자(data-more-below)를 보인다.
 import {
   CalendarCheck,
   CalendarDays,
@@ -423,6 +425,38 @@ function ProjectGroup({ projects, sections, counts, loading }) {
 }
 
 /**
+ * 스크롤 영역이 넘치는지, 아래로 더 남았는지 지켜본다(크기 변화·내용 변화·스크롤).
+ * @param {import('react').RefObject<HTMLElement | null>} ref 스크롤 영역(첫 자식이 내용 묶음)
+ * @returns {{ scrollable: boolean, moreBelow: boolean }}
+ */
+function useScrollEdge(ref) {
+  const [edge, setEdge] = useState({ scrollable: false, moreBelow: false });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const update = () => {
+      const scrollable = el.scrollHeight > el.clientHeight + 1;
+      const moreBelow = scrollable && el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      setEdge((old) =>
+        old.scrollable === scrollable && old.moreBelow === moreBelow
+          ? old
+          : { scrollable, moreBelow },
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener('scroll', update, { passive: true });
+    update();
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('scroll', update);
+    };
+  }, [ref]);
+  return edge;
+}
+
+/**
  * @returns {import('react').JSX.Element}
  */
 export default function Sidebar() {
@@ -433,9 +467,16 @@ export default function Sidebar() {
     [today, dataVersion],
   );
   const { projects, tags, sections, showSkeleton } = useCategories();
+  const scrollRef = useRef(null);
+  const { scrollable, moreBelow } = useScrollEdge(scrollRef);
 
   return (
-    <nav className="sidebar" aria-label="메뉴">
+    <nav
+      className="sidebar"
+      aria-label="메뉴"
+      data-scrollable={scrollable || undefined}
+      data-more-below={moreBelow || undefined}
+    >
       <div className="brand-row">
         <span className="brand">My-Schedule</span>
         <button
@@ -449,24 +490,28 @@ export default function Sidebar() {
           {sidebarCollapsed ? <PanelLeftOpen {...ICON} /> : <PanelLeftClose {...ICON} />}
         </button>
       </div>
-      <div className="nav-group">
-        <NavItem kind="main" label="메인" icon={CalendarDays} />
-        <NavItem
-          kind="today"
-          label="오늘"
-          icon={CalendarCheck}
-          count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
-        />
-        <NavItem kind="all" label="전체 일정" icon={ListTodo} count={counts?.open} />
+      <div className="sidebar-scroll" ref={scrollRef} data-testid="sidebar-scroll">
+        <div className="sidebar-scroll-body">
+          <div className="nav-group">
+            <NavItem kind="main" label="메인" icon={CalendarDays} />
+            <NavItem
+              kind="today"
+              label="오늘"
+              icon={CalendarCheck}
+              count={counts?.overdue ? `밀림 ${counts.overdue}` : null}
+            />
+            <NavItem kind="all" label="전체 일정" icon={ListTodo} count={counts?.open} />
+          </div>
+          <ProjectGroup
+            projects={projects}
+            sections={sections}
+            counts={counts?.byProject || {}}
+            loading={showSkeleton}
+          />
+          <TagGroup items={tags} counts={counts?.byTag || {}} loading={showSkeleton} />
+        </div>
       </div>
-      <ProjectGroup
-        projects={projects}
-        sections={sections}
-        counts={counts?.byProject || {}}
-        loading={showSkeleton}
-      />
-      <TagGroup items={tags} counts={counts?.byTag || {}} loading={showSkeleton} />
-      <div className="nav-group">
+      <div className="nav-group sidebar-foot" data-testid="sidebar-foot">
         <NavItem kind="trash" label="휴지통" icon={Trash2} count={counts?.trash} />
         <NavItem kind="settings" label="설정" icon={Settings} />
       </div>
