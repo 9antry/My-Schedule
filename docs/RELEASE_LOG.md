@@ -1,12 +1,8 @@
 # 배포 이력 (RELEASE_LOG)
 
-버전별 패치노트를 위에서부터 새 버전 순으로 적는다(P10). 설치 파일은 같은 버전 태그의 GitHub Release에 첨부한다. 배포 순서는 [배포 절차](#배포-절차)를 따른다.
+My-Schedule의 버전별 변경 내용입니다. 새 버전이 맨 위에 쌓이고, 오래된 버전이 아래에 있습니다. 설치 파일은 각 버전의 GitHub Release에서 받습니다.
 
-## v0.1.0 — 미배포 초안
-
-> 상태: **미배포 초안**. 기능을 더 추가한 뒤 배포한다. **배포 전에 이 내용을 갱신해야 한다**(추가 기능, 배포 날짜, 설치 파일 크기).
->
-> 준비해 둔 것: `package.json` 버전 0.1.0, 설치 파일 `My-Schedule-Setup-0.1.0.exe`와 `latest.yml`·`.blockmap` 생성 확인(2026-11-30, 커밋하지 않는 `dist/`).
+## v0.1.0
 
 사내 직원이 개인 일정을 한곳에서 관리하는 첫 버전입니다(Windows).
 
@@ -36,34 +32,3 @@
 **알아 둘 점**
 - 코드 서명을 하지 않아 설치할 때 Windows 보안 경고가 뜹니다(README "설치" 참고).
 - Mac 설치 파일은 아직 없습니다.
-
-## 배포 절차
-
-배포는 저장소 관리자(사람)가 한다(P10·P11). 에이전트는 태그·병합·푸시·업로드를 하지 않는다.
-
-1. 배포할 코드가 `main`에 병합되어 있는지 확인한다(`user/*` → `integration` → `release` → `main`, GIT.md "4. 여러 사용자 협업").
-2. 이 문서의 해당 버전 패치노트를 마무리한다("미배포 초안" 표시를 지우고 배포 날짜를 적는다). `package.json`의 `version`이 배포할 버전과 같은지 확인한다(예: `0.1.0`).
-3. `main`을 받은 깨끗한 작업 폴더에서 설치 파일을 만든다.
-   ```
-   npm ci
-   npm run dist:win
-   ```
-   `dist/`에 아래 세 파일이 생긴다. 다른 파일(`win-unpacked/`, `builder-debug.yml`)은 올리지 않는다.
-
-   | 파일 | 쓰임 |
-   | :--- | :--- |
-   | `My-Schedule-Setup-<버전>.exe` | 설치 파일 |
-   | `latest.yml` | 앱의 "업데이트 확인"이 읽는 버전 정보(버전·파일 이름·크기·sha512) |
-   | `My-Schedule-Setup-<버전>.exe.blockmap` | 바뀐 부분만 받기(다음 업데이트부터 쓰임) |
-
-4. 주석 태그를 달고 올린다(P10). 예: `git tag -a v0.1.0 origin/main -m "v0.1.0 배포: 일정 관리 첫 버전"` → `git push origin v0.1.0`
-5. GitHub에서 Release를 만든다: https://github.com/9antry/My-Schedule/releases/new
-   - 태그: 방금 올린 `v0.1.0`
-   - 제목: `v0.1.0`, 본문: 이 문서의 패치노트
-   - 3번의 세 파일을 첨부한다. **파일 이름을 바꾸지 않는다**(`latest.yml` 안의 파일 이름과 같아야 한다)
-   - "Set as a pre-release"는 켜지 않는다(앱은 정식 Release만 본다). "Set as the latest release"를 켠다
-   - 발행(Publish release). 초안(Draft)으로 두면 앱이 찾지 못한다
-6. 확인: 이전 버전이 설치된 PC에서 설정 → "업데이트 확인"을 눌러 새 버전 안내가 뜨는지 본다. 첫 배포(v0.1.0)는 "최신 버전입니다(v0.1.0)."가 나오면 된다.
-
-- 한 번 올린 태그와 Release 파일은 지우거나 바꾸지 않는다. 고칠 것이 있으면 다음 번호로 새로 배포한다(P10).
-- `electron-builder --publish always`(자동 업로드)는 쓰지 않는다. `npm run dist:win`은 `--publish never`로 만들기만 한다.
