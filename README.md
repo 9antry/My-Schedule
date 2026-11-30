@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 | :--- | :--- |
-| 현재 버전 | 아직 배포한 버전이 없습니다. 첫 버전 `v0.1.0`을 준비하고 있습니다 |
+| 현재 버전 | `v0.1.0` (2026-11-30) · [내려받기](https://github.com/9antry/My-Schedule/releases/latest) |
 | 지원 OS | Windows (Mac은 준비 중) |
 | 변경 내용 | [패치노트](docs/RELEASE_LOG.md) |
 
