@@ -591,11 +591,12 @@ export function createTaskRepository(
     },
 
     /**
-     * 캘린더 날짜별 건수(검토 수정 3, v0.2 표시 변경 프로토타입 prototypes/v02-calendar-labels/).
-     * - 예정 = 시작일이 그날인 할 일 일정. 마감일도 같은 날이면 예정에서 빼고 마감에만 센다
-     * - 마감 = 마감일이 그날인 일정
-     * - 완료 = 그날(로컬) 완료한 일정
-     * 완료한 일정도 예정·마감에 센다. 지운 일정은 세지 않는다. 시간 일정은 시작일·마감일이 없어 세지 않는다.
+     * 캘린더 날짜별 건수(검토 수정 3, v0.2 표시 규칙 프로토타입 prototypes/v02-calendar-labels/).
+     * - 예정 = 시작일이 그날인 미완료 할 일 일정. 마감일도 같은 날이면 예정에서 빼고 마감에만 센다
+     * - 마감 = 마감일이 그날인 미완료 일정
+     * - 완료 = 완료한 일정을 마감일에 센다(실제로 완료한 날과 상관없다, 사용자 요청).
+     *   마감일이 없으면 완료한 날(로컬)에 센다(관리자 기본값)
+     * 지운 일정은 세지 않는다. 시간 일정은 시작일·마감일이 없고 완료하지 않아 세지 않는다.
      * @param {string} from 'YYYY-MM-DD' (포함)
      * @param {string} to 'YYYY-MM-DD' (포함)
      * @returns {Record<string, { planned: number, due: number, done: number }>}
@@ -603,55 +604,69 @@ export function createTaskRepository(
     calendar(from, to) {
       const days = {};
       const at = (d) => (days[d] ??= { planned: 0, due: 0, done: 0 });
-      const planned = db
-        .prepare(
-          `SELECT start_date AS d, count(*) AS n FROM tasks
-           WHERE deleted_at IS NULL AND start_date BETWEEN ? AND ?
-           AND (due_date IS NULL OR due_date <> start_date)
-           GROUP BY start_date`,
-        )
-        .all(from, to);
-      for (const r of planned) at(r.d).planned = r.n;
-      const due = db
-        .prepare(
-          `SELECT due_date AS d, count(*) AS n FROM tasks
-           WHERE deleted_at IS NULL AND due_date BETWEEN ? AND ?
-           GROUP BY due_date`,
-        )
-        .all(from, to);
-      for (const r of due) at(r.d).due = r.n;
-      const done = db
-        .prepare(
-          `SELECT completed_at FROM tasks
-           WHERE deleted_at IS NULL AND status = 'done' AND completed_at >= ? AND completed_at < ?`,
-        )
-        .all(localDayStartIso(from), localDayStartIso(addDays(to, 1)));
-      for (const r of done) at(localDateOf(r.completed_at)).done += 1;
+      const count = (sql, ...args) => db.prepare(sql).all(...args);
+      const live = `deleted_at IS NULL`;
+      for (const r of count(
+        `SELECT start_date AS d, count(*) AS n FROM tasks
+         WHERE ${live} AND status <> 'done' AND start_date BETWEEN ? AND ?
+         AND (due_date IS NULL OR due_date <> start_date)
+         GROUP BY start_date`,
+        from,
+        to,
+      ))
+        at(r.d).planned = r.n;
+      for (const r of count(
+        `SELECT due_date AS d, count(*) AS n FROM tasks
+         WHERE ${live} AND status <> 'done' AND due_date BETWEEN ? AND ?
+         GROUP BY due_date`,
+        from,
+        to,
+      ))
+        at(r.d).due = r.n;
+      for (const r of count(
+        `SELECT due_date AS d, count(*) AS n FROM tasks
+         WHERE ${live} AND status = 'done' AND due_date BETWEEN ? AND ?
+         GROUP BY due_date`,
+        from,
+        to,
+      ))
+        at(r.d).done += r.n;
+      for (const r of count(
+        `SELECT completed_at FROM tasks
+         WHERE ${live} AND status = 'done' AND due_date IS NULL
+         AND completed_at >= ? AND completed_at < ?`,
+        localDayStartIso(from),
+        localDayStartIso(addDays(to, 1)),
+      ))
+        at(localDateOf(r.completed_at)).done += 1;
       return days;
     },
 
     /**
-     * 캘린더에서 고른 날의 예정·마감 일정(미완료 먼저 우선순위 순, 완료는 맨 아래)과 완료 일정(완료 시각 순).
+     * 캘린더에서 고른 날의 예정·마감 일정(미완료, 우선순위 순)과 완료 일정(완료 시각 순).
      * 묶음 규칙은 calendar()와 같다.
      * @param {string} date 'YYYY-MM-DD'
      */
     day(date) {
-      const order = `ORDER BY (t.status = 'done') ASC, t.priority ASC, t.created_at ASC`;
+      const open = `t.deleted_at IS NULL AND t.status <> 'done'`;
+      const byPriority = `ORDER BY t.priority ASC, t.created_at ASC`;
       const planned = db
         .prepare(
-          `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.start_date = ?
-           AND (t.due_date IS NULL OR t.due_date <> t.start_date) ${order}`,
+          `${SELECT_TASK} WHERE ${open} AND t.start_date = ?
+           AND (t.due_date IS NULL OR t.due_date <> t.start_date) ${byPriority}`,
         )
         .all(date);
       const due = db
-        .prepare(`${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.due_date = ? ${order}`)
+        .prepare(`${SELECT_TASK} WHERE ${open} AND t.due_date = ? ${byPriority}`)
         .all(date);
+      // 완료: 마감일이 그날이거나, 마감일 없이 그날(로컬) 완료한 일정
       const done = db
         .prepare(
           `${SELECT_TASK} WHERE t.deleted_at IS NULL AND t.status = 'done'
-           AND t.completed_at >= ? AND t.completed_at < ? ORDER BY t.completed_at ASC`,
+           AND (t.due_date = ? OR (t.due_date IS NULL AND t.completed_at >= ? AND t.completed_at < ?))
+           ORDER BY t.completed_at ASC`,
         )
-        .all(localDayStartIso(date), localDayStartIso(addDays(date, 1)));
+        .all(date, localDayStartIso(date), localDayStartIso(addDays(date, 1)));
       return {
         planned: withTags(planned.map(toTask)),
         due: withTags(due.map(toTask)),
