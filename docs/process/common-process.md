@@ -55,3 +55,13 @@
 - 검증: 문서만 바뀌어 검사 대상 없음
 - 다음에 이어서 진행할 작업 (Next TODOs):
   - [ ] 요청 7(`app : backup`)부터 차례로 구현
+
+### 2026-11-30 · tooling · 9antry
+- 작업: `.claude/` 폴더를 Git에서 빼기(관리자 지시, 사용자 "개발 사용자마다 쓰는 에이전트나 환경이 다르기 때문에 .gitignore에 포함")
+  - `.gitignore`: `.claude/settings.local.json` 줄을 `.claude/` 한 줄로 바꿨다(에이전트 도구 설정은 사용자마다 달라 공유하지 않는다)
+  - `git rm --cached .claude/launch.json`: Git 추적에서만 뺐다. 이 PC의 파일은 남아 있어 검수 서버 실행 설정은 그대로 쓴다. 검수 서버 명령은 PROJECT.md P7에 적혀 있다(관리자)
+  - 루트 `CLAUDE.md`는 그대로 둔다
+  - `.claude/launch.json`을 공유 설정처럼 가리키는 문장: `docs/plans/9antry/2026-11-28-workflow.md` 68행, `docs/process/common-process.md`의 지난 항목(29행). 둘 다 지난 기록이라 고치지 않았다
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `git ls-files .claude` 결과 없음, 로컬 `.claude/launch.json`·`.claude/settings.local.json` 그대로, `npm run lint` 통과
+- 남은 일·한계: 다른 사용자가 이 커밋을 받으면 그 사용자의 로컬 `.claude/launch.json`이 지워진다(Git이 추적을 그만둔 파일을 지움). 필요하면 각자 다시 만들어야 한다(내용은 PROJECT.md P7의 검수 서버 명령)
