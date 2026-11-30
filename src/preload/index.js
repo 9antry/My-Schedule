@@ -4,7 +4,8 @@ import { IPC, UPDATE_PROGRESS_EVENT } from '../shared/constants.js';
 import { unwrapResult } from '../shared/ipc-result.js';
 
 /**
- * 메인에 요청하고 봉투를 풀어 돌려준다. 실패하면 code·fields가 붙은 Error를 던진다.
+ * 메인에 요청하고 봉투를 풀어 돌려준다. 실패하면 { name, code, message, fields } 보통 객체를 던진다
+ * (Error를 던지면 contextBridge가 code·fields를 버린다. src/shared/ipc-result.js toIpcError)
  * @param {string} channel
  * @param {...unknown} args
  * @returns {Promise<any>}

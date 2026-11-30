@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { readTestOptions } from '../../src/main/ipc/register.js';
 import {
+  fromIpcError,
   NotFoundError,
+  toIpcError,
   unwrapResult,
   ValidationError,
   wrapResult,
@@ -36,6 +38,10 @@ describe('wrapResult / unwrapResult', () => {
     })();
     expect(err.code).toBe('VALIDATION');
     expect(err.fields).toEqual({ title: '제목을 적어 주세요.' });
+    // contextBridge가 속성을 버리지 않도록 Error가 아닌 보통 객체로 던진다
+    expect(err).not.toBeInstanceOf(Error);
+    expect(err.name).toBe('IpcError');
+    expect(structuredClone(err)).toEqual(err);
   });
 
   it('비동기 오류와 일반 오류도 봉투에 담는다', async () => {
@@ -47,6 +53,39 @@ describe('wrapResult / unwrapResult', () => {
       throw new Error('x');
     });
     expect(r2.error).toEqual({ code: 'INTERNAL', message: 'x' });
+  });
+});
+
+describe('toIpcError / fromIpcError', () => {
+  it('봉투 오류를 화면으로 넘길 보통 객체로 만든다(빠진 값은 채운다)', () => {
+    expect(toIpcError({ code: 'BACKUP_FOREIGN', message: '백업 파일이 아닙니다.' })).toEqual({
+      name: 'IpcError',
+      code: 'BACKUP_FOREIGN',
+      message: '백업 파일이 아닙니다.',
+    });
+    expect(toIpcError(undefined)).toEqual({
+      name: 'IpcError',
+      code: 'INTERNAL',
+      message: '응답이 올바르지 않습니다.',
+    });
+    const withFields = toIpcError({ code: 'VALIDATION', message: 'm', fields: { projectId: 'p' } });
+    expect(withFields.fields).toEqual({ projectId: 'p' });
+  });
+
+  it('화면 쪽에서 code·fields가 붙은 Error로 되돌린다', () => {
+    const e = fromIpcError(toIpcError({ code: 'VALIDATION', message: 'm', fields: { a: 'b' } }));
+    expect(e).toBeInstanceOf(Error);
+    expect(e).toMatchObject({
+      name: 'IpcError',
+      code: 'VALIDATION',
+      message: 'm',
+      fields: { a: 'b' },
+    });
+    // 이미 code가 있는 Error는 그대로, 그 밖의 값은 INTERNAL
+    const own = Object.assign(new Error('x'), { code: 'NOT_FOUND' });
+    expect(fromIpcError(own)).toBe(own);
+    expect(fromIpcError(new Error('y'))).toMatchObject({ code: 'INTERNAL', message: 'y' });
+    expect(fromIpcError('글자')).toMatchObject({ code: 'INTERNAL', message: '글자' });
   });
 });
 

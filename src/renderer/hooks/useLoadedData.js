@@ -1,5 +1,6 @@
 // 데이터를 불러오며 스켈레톤 표시 여부를 함께 관리하는 훅.
 import { useCallback, useEffect, useState } from 'react';
+import { fromIpcError } from '../../shared/ipc-result.js';
 import { createLoadingController } from './loading-controller.js';
 
 /**
@@ -31,7 +32,7 @@ export function useLoadedData(fetcher, deps) {
       (err) =>
         controller.finish(() => {
           if (!alive) return;
-          setError(err instanceof Error ? err : new Error(String(err)));
+          setError(fromIpcError(err));
           setLoaded(true);
         }),
     );

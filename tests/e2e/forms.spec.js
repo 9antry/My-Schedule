@@ -77,7 +77,10 @@ test('체크 상자는 일정 완료만 초록, 나머지는 파랑이다(라이
     const done = page.getByLabel('체크 상자 색 보기 완료로 표시');
     const includeDone = page.getByLabel('완료 포함');
     expect(await done.evaluate((e) => getComputedStyle(e).appearance)).toBe('none');
-    await done.check();
+    // 만들기 직후 목록이 다시 불러와지는 동안 누르면 줄이 새로 그려져 체크가 풀릴 수 있어, 체크될 때까지 다시 누른다
+    await expect(async () => {
+      await done.check({ timeout: 1000 });
+    }).toPass();
     await includeDone.check();
     await expect.poll(() => bg(done)).toBe('rgb(43, 107, 79)');
     await expect.poll(() => bg(includeDone)).toBe('rgb(47, 95, 208)');

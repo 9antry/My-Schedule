@@ -42,6 +42,37 @@ const toDraft = (task) => ({
   tagIds: task.tagIds,
 });
 
+/** 상세 양식에 칸이 있는 오류 이름. 나머지(id 등)는 양식 아래 일반 오류로 모은다. */
+const FORM_FIELDS = new Set([
+  'title',
+  'status',
+  'priority',
+  'startDate',
+  'dueDate',
+  'projectId',
+  'tagIds',
+  'description',
+]);
+
+/**
+ * 오류(화면 검사·메인 검사 모두)를 칸별 오류로 나눈다. 칸이 없는 오류는 `_`(양식 아래)로 모은다.
+ * 메인 오류는 preload가 { code, message, fields } 그대로 넘겨 준다(src/shared/ipc-result.js toIpcError).
+ * @param {{ message?: string, fields?: Record<string, string> }} err
+ * @returns {Record<string, string>}
+ */
+export function formErrors(err) {
+  if (!err?.fields || !Object.keys(err.fields).length)
+    return { _: err?.message || '저장하지 못했습니다.' };
+  const out = {};
+  const rest = [];
+  for (const [key, text] of Object.entries(err.fields)) {
+    if (FORM_FIELDS.has(key)) out[key] = text;
+    else rest.push(text);
+  }
+  if (rest.length) out._ = rest.join(' ');
+  return out;
+}
+
 /**
  * 입력칸 값을 저장할 값으로 바꾼다. 문제가 있으면 칸별 안내를 던진다.
  * @param {typeof EMPTY} draft
@@ -105,7 +136,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
     try {
       input = draftToInput(draft);
     } catch (err) {
-      setErrors(err.fields || { _: err.message });
+      setErrors(formErrors(err));
       return;
     }
     setSaving(true);
@@ -118,7 +149,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
       notify(isNew ? '일정을 만들었습니다.' : '저장했습니다.');
       onSaved(saved);
     } catch (err) {
-      setErrors(err.fields || { _: err.message });
+      setErrors(formErrors(err));
     } finally {
       setSaving(false);
     }
@@ -138,7 +169,13 @@ function TaskForm({ initial, isNew, task, onSaved }) {
       />
       <div className="field">
         <div className="row2">
-          <Select id="d-status" label="상태" value={draft.status} onChange={set('status')}>
+          <Select
+            id="d-status"
+            label="상태"
+            value={draft.status}
+            onChange={set('status')}
+            error={errors.status}
+          >
             {Object.entries(TASK_STATUS).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
@@ -150,6 +187,7 @@ function TaskForm({ initial, isNew, task, onSaved }) {
             label="우선순위"
             value={draft.priority}
             onChange={set('priority')}
+            error={errors.priority}
           >
             {Object.entries(PRIORITY).map(([k, l]) => (
               <option key={k} value={k}>

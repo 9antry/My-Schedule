@@ -45,15 +45,45 @@ export async function wrapResult(fn) {
 }
 
 /**
- * 봉투를 풀어 데이터를 돌려주거나 오류를 던진다.
+ * 봉투의 오류 정보를 화면으로 넘길 모양으로 만든다.
+ * contextBridge는 Error 객체를 건널 때 message만 남기고 code·fields 같은 추가 속성을 버린다.
+ * 그래서 preload는 Error 대신 이 보통 객체를 던진다(보통 객체는 속성째 복사된다).
+ * 화면은 catch에서 err.message·err.code·err.fields를 그대로 쓰면 되고, Error가 꼭 필요하면 fromIpcError로 바꾼다.
+ * @param {{ code?: string, message?: string, fields?: Record<string, string> } | undefined} info
+ * @returns {{ name: 'IpcError', code: string, message: string, fields?: Record<string, string> }}
+ */
+export function toIpcError(info) {
+  return {
+    name: 'IpcError',
+    code: typeof info?.code === 'string' ? info.code : 'INTERNAL',
+    message: typeof info?.message === 'string' ? info.message : '응답이 올바르지 않습니다.',
+    ...(info?.fields && typeof info.fields === 'object' ? { fields: { ...info.fields } } : {}),
+  };
+}
+
+/**
+ * 화면 쪽: 넘어온 오류(toIpcError 모양·Error·그 밖)를 code가 붙은 Error로 바꾼다.
+ * @param {unknown} err
+ * @returns {Error & { code: string, fields?: Record<string, string> }}
+ */
+export function fromIpcError(err) {
+  const e = /** @type {any} */ (err);
+  if (err instanceof Error && typeof e.code === 'string') return /** @type {any} */ (err);
+  const out = /** @type {any} */ (
+    new Error(typeof e?.message === 'string' ? e.message : String(err))
+  );
+  out.name = typeof e?.name === 'string' ? e.name : 'Error';
+  out.code = typeof e?.code === 'string' ? e.code : 'INTERNAL';
+  if (e?.fields && typeof e.fields === 'object') out.fields = { ...e.fields };
+  return out;
+}
+
+/**
+ * 봉투를 풀어 데이터를 돌려주거나 오류(toIpcError 모양)를 던진다. preload가 쓴다.
  * @param {{ ok: boolean, data?: unknown, error?: { code: string, message: string, fields?: Record<string, string> } }} result
  * @returns {unknown}
  */
 export function unwrapResult(result) {
   if (result?.ok) return result.data;
-  const info = result?.error || { code: 'INTERNAL', message: '응답이 올바르지 않습니다.' };
-  const err = new Error(info.message);
-  err.code = info.code;
-  if (info.fields) err.fields = info.fields;
-  throw err;
+  throw toIpcError(result?.error);
 }

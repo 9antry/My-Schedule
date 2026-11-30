@@ -161,7 +161,7 @@ export function createUpdateHandlers({
         return { status: 'downloaded', version: displayVersion(available) };
       } catch (err) {
         const error = toUpdateError(err, 'download');
-        // 취소는 실패가 아니므로 결과로 돌려준다(오류의 code는 contextBridge를 건너며 사라져 화면이 구분할 수 없다)
+        // 취소는 실패가 아니라 사용자가 고른 결과라서 오류가 아닌 결과로 돌려준다(화면은 일반 알림으로 안내)
         if (error.code === 'UPDATE_CANCELLED')
           return { status: 'cancelled', message: error.message };
         throw error;
