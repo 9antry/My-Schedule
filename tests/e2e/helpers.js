@@ -1,5 +1,5 @@
 // 화면 검사 공용 도구. 앱은 항상 임시 데이터 폴더로 실행한다(실제 데이터 보호).
-import { _electron as electron } from '@playwright/test';
+import { _electron as electron, expect } from '@playwright/test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -66,4 +66,34 @@ export function readUserVersion(dbFile) {
   } finally {
     fs.closeSync(fd);
   }
+}
+
+/**
+ * 화면 모드를 바꾸고, 앱(nativeTheme)에 적용되고 색 전환(120ms)이 끝날 때까지 기다린다.
+ * 바로 색을 읽으면 바뀌는 도중 값을 읽는다.
+ * @param {import('@playwright/test').ElectronApplication} app
+ * @param {import('@playwright/test').Page} page
+ * @param {'light' | 'dark'} theme
+ */
+export async function applyTheme(app, page, theme) {
+  await page.evaluate((t) => window.api.ui.setPref('theme', t), theme);
+  await expect
+    .poll(() => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors))
+    .toBe(theme === 'dark');
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+}
+
+/**
+ * 마우스를 올렸을 때의 배경색을 기다린다. 기다리는 동안 매번 다시 올린다.
+ * 한 번만 올리면, 그 사이 다시 그려지거나 위치가 바뀐 요소에서 오버 상태가 풀려 기본 색을 읽는다.
+ * @param {import('@playwright/test').Locator} locator
+ * @param {string} color 'rgb(…)'
+ */
+export async function expectHoverBackground(locator, color) {
+  await expect
+    .poll(async () => {
+      await locator.hover();
+      return locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+    })
+    .toBe(color);
 }

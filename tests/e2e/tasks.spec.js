@@ -1,7 +1,7 @@
 // 단계 3 화면 검사: 일정 추가·수정·삭제·되살리기, 검색, 완료 표시, 다시 켜도 유지, 스켈레톤.
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
-import { goTo, makeDataDir, openApp } from './helpers.js';
+import { applyTheme, expectHoverBackground, goTo, makeDataDir, openApp } from './helpers.js';
 
 let dataDir;
 test.beforeEach(() => {
@@ -214,15 +214,14 @@ test('휴지통에서 골라 영구 삭제한다(전체 선택·확인 창)', as
 test('일정 줄과 위험 버튼은 마우스를 올리면 색이 바뀌고, 사용 불가 버튼은 그대로다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
-    // 색 값은 라이트 모드 기준이다(검사 PC가 다크 모드여도 같게).
-    await page.evaluate(() => window.api.ui.setPref('theme', 'light'));
+    // 색 값은 라이트 모드 기준이다(검사 PC가 다크 모드여도 같게). 적용과 색 전환이 끝난 뒤 읽는다
+    await applyTheme(app, page, 'light');
     const bg = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
     await goTo(page, '전체 일정');
     await createTask(page, { title: '마우스 오버 확인' });
     await page.getByRole('button', { name: '닫기' }).click();
     const row = list(page).getByRole('listitem').first();
-    await row.hover();
-    await expect.poll(() => bg(row)).toBe('rgb(241, 244, 248)');
+    await expectHoverBackground(row, 'rgb(241, 244, 248)');
 
     await row.getByRole('button', { name: '마우스 오버 확인' }).click();
     await page
@@ -237,8 +236,7 @@ test('일정 줄과 위험 버튼은 마우스를 올리면 색이 바뀌고, �
     expect(await bg(purge)).toBe(disabledBg);
 
     await page.getByLabel('전체 선택').check();
-    await purge.hover();
-    await expect.poll(() => bg(purge)).toBe('rgb(251, 238, 237)');
+    await expectHoverBackground(purge, 'rgb(251, 238, 237)');
   } finally {
     await app.close();
   }

@@ -35,6 +35,9 @@ test('알림은 3개까지 쌓이고, 마우스가 있으면 멈추며, 닫기 �
   test.setTimeout(60000);
   const { app, page } = await openApp(dataDir);
   try {
+    // 알림 시간(5초)은 화면 시계로 다룬다. 실제 시간에 기대면, 느린 PC에서 저장을 여러 번 하는 사이
+    // 첫 알림이 마우스를 올리기 전에 닫혀 버린다(전체 검사에서 가끔 실패하던 원인).
+    await page.clock.install();
     await goTo(page, '전체 일정');
     await page.getByRole('button', { name: '새 일정' }).click();
     const form = page.getByRole('form', { name: '새 일정' });
@@ -46,14 +49,16 @@ test('알림은 3개까지 쌓이고, 마우스가 있으면 멈추며, 닫기 �
     // 4번 알렸지만 3개만 남는다(가장 오래된 "일정을 만들었습니다."가 정리됨)
     const status = page.getByRole('status').filter({ has: page.locator('.ui-toast') });
     const toasts = page.locator('.ui-toasts .ui-toast');
-    await expect(toasts).toHaveCount(3);
     await expect(status).not.toContainText('일정을 만들었습니다.');
     await expect(status).toContainText('저장했습니다.');
+    await expect(toasts).toHaveCount(3);
+    // 여기서 화면 시계를 멈춘다. 이제 알림은 시계를 돌릴 때만 시간이 흐른다
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1));
 
     // 마우스를 올려 두면 5초가 지나도 남는다
     await toasts.first().hover();
     await expect(page.locator('.ui-toasts')).toHaveAttribute('data-paused', 'true');
-    await page.waitForTimeout(5600);
+    await page.clock.runFor(5600);
     await expect(toasts).toHaveCount(3);
 
     // 닫기 버튼으로 하나 닫기
@@ -62,7 +67,9 @@ test('알림은 3개까지 쌓이고, 마우스가 있으면 멈추며, 닫기 �
 
     // 마우스를 치우면 다시 흘러 닫힌다
     await page.mouse.move(5, 5);
-    await expect(toasts).toHaveCount(0, { timeout: 8000 });
+    await expect(page.locator('.ui-toasts')).not.toHaveAttribute('data-paused', 'true');
+    await page.clock.runFor(5600);
+    await expect(toasts).toHaveCount(0);
   } finally {
     await app.close();
   }

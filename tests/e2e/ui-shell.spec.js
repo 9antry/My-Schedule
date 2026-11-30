@@ -1,7 +1,7 @@
 // 단계 2 화면 검사: 메뉴 전환, 스켈레톤 표시·교체, 불러오기 실패 안내.
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
-import { goTo, makeDataDir, openApp } from './helpers.js';
+import { applyTheme, expectHoverBackground, goTo, makeDataDir, openApp } from './helpers.js';
 
 let dataDir;
 test.beforeEach(() => {
@@ -77,8 +77,8 @@ test('불러오기에 실패하면 스켈레톤 대신 오류 안내를 보인�
 test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 색이 바뀐다', async () => {
   const { app, page } = await openApp(dataDir);
   try {
-    // 색 값은 라이트 모드 기준이다(검사 PC가 다크 모드여도 같게).
-    await page.evaluate(() => window.api.ui.setPref('theme', 'light'));
+    // 색 값은 라이트 모드 기준이다(검사 PC가 다크 모드여도 같게). 적용과 색 전환이 끝난 뒤 읽는다
+    await applyTheme(app, page, 'light');
     const bg = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
     const nav = page.getByRole('navigation', { name: '메뉴' });
     expect(
@@ -89,17 +89,18 @@ test('배경은 흰색이고, 메뉴 줄·주 버튼은 마우스를 올리면 �
     // 메뉴 줄: 기본 → 마우스 오버, 선택된 줄은 다른 색
     const all = nav.getByRole('button', { name: /전체 일정/ });
     const before = await bg(all);
-    await all.hover();
-    await expect.poll(() => bg(all)).toBe('rgb(241, 244, 248)');
+    await expectHoverBackground(all, 'rgb(241, 244, 248)');
     expect(before).not.toBe('rgb(241, 244, 248)');
     await page.mouse.move(600, 500);
-    expect(await bg(nav.getByRole('button', { name: '오늘' }))).toBe('rgb(232, 238, 251)');
+    // 선택된 줄 색(마우스를 치운 뒤 전환이 끝나기를 기다린다)
+    await expect
+      .poll(() => bg(nav.getByRole('button', { name: '오늘' })))
+      .toBe('rgb(232, 238, 251)');
 
     // 주 버튼
     await all.click();
     const newTask = page.getByRole('button', { name: '새 일정' });
-    await newTask.hover();
-    await expect.poll(() => bg(newTask)).toBe('rgb(40, 83, 185)');
+    await expectHoverBackground(newTask, 'rgb(40, 83, 185)');
   } finally {
     await app.close();
   }
