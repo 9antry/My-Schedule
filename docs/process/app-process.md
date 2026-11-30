@@ -1045,3 +1045,39 @@
     - 할 일: 당일·1일 전·진행 중 받음·완료·지움·마감 없음 뺌·설정 시각
     - 순서·다음 시각·로컬 Date·문구
 - 남은 일·한계: 없음
+
+### 2026-11-30 · db · 9antry
+- 작업: v0.2 계획 2단계. 마이그레이션 0005와 알림 저장소·설정·IPC를 만들었다(관리자 지시, 등급 1). 화면 칸은 4단계 검수 뒤에 만든다
+  - `migrations/0005_reminders.sql`
+    - `tasks.reminder_minutes`: NULL은 기본값, -1은 알림 없음, 0 이상은 몇 분 전
+    - 새 테이블 `reminder_log`(P9 4칸, kind·status CHECK)
+    - 살아 있는 기록은 (일정·회차·울릴 시각)마다 하나다(UNIQUE)
+  - `src/main/db/repositories/reminders.js`(새 파일)
+    - 알림 설정: `app_settings`의 `reminder.*`. 저장 전에는 기본값(Q1·Q2·Q3·Q8)이고, 입력은 검사한다
+    - 마지막 확인 시각
+    - 기록 넣기(`record`): `INSERT OR IGNORE`라 같은 알림이면 false다. 스케줄러가 띄우기 전에 불러 중복을 막는다
+    - 상태별 목록(지운 일정은 뺌), 확인 표시
+    - 스케줄러가 볼 일정(`sources`): 범위에 걸리는 시간 일정·반복 원본·바꾼 회차·뺀 회차·열린 할 일
+  - `tasks` 저장소·`validation.js`
+    - `reminderMinutes` 칸을 더했다(-1~7일)
+    - 반복 할 일의 다음 회차는 값을 이어받는다
+    - 영구 삭제는 알림 기록도 지운다
+  - IPC·preload: `reminders.getSettings`·`setSettings`·`list`·`markSeen`
+  - 검사 고침
+    - `migrate.test.js`의 D15 검사는 0004까지만 적용한다. 최신 버전이 5가 되어서다
+    - `schema.test.js` 테이블 목록, `app-shell.spec.js` window.api 키 목록
+    - `recurring-todo.spec.js`는 체크 직후 상태 대신 실제 결과(알림·줄)를 기다린다
+      - 이유: 저장 뒤 목록을 다시 불러오기 전에 체크가 잠깐 예전 상태로 보여 가끔 실패했다
+      - 이 깜빡임은 v0.1부터 있던 화면 동작이다(관리자에게 알림)
+- 커밋: (이 항목과 같은 커밋)
+- 검증: `npm run lint` 통과 / `npm test` 326건 통과·실패 0(새 10건) / `npm run test:e2e` 94건 통과·실패 0(새 1건) (Windows 11)
+  - 단위(`tests/unit/db/reminders.test.js`)
+    - 4 → 5 마이그레이션: 적용 전 백업 `pre-migration-v4-to-v5`, 데이터 유지, 기본값 NULL
+    - 미리 알림 칸 저장·거부, D5 이어받기
+    - 기록 중복 막기(같은 알림은 한 번, 시각이 다르면 다른 알림)
+    - 상태 목록·확인 표시, 영구 삭제 시 기록 삭제
+    - 설정 기본값·저장·거부, 마지막 확인 시각
+    - `sources` → `reminderFireTimes` 연결(바꾼 회차 60분 전, 뺀 회차 없음, 오래된 일정·완료 할 일 뺌)
+  - 화면(`tests/e2e/reminders-api.spec.js`): 설정 기본값·저장·칸 오류, 일정 미리 알림 값, 기록 목록
+  - `recurring-todo`·`app-shell` 단독 8회 반복(64건)이 모두 통과했다
+- 남은 일·한계: 체크 깜빡임은 4~5단계 화면 작업 때 함께 볼지 관리자에게 묻는다

@@ -209,7 +209,12 @@ describe('실제 마이그레이션 0002 → 0004(시간 일정·반복, D15)', 
     ).run();
     const before = db.prepare('SELECT * FROM tasks ORDER BY id').all();
 
-    const result = await migrate(db, { migrations: MIGRATIONS, backupDir, now: FIXED_NOW });
+    // 이 검사는 0003·0004(D15)를 본다. 그 뒤 마이그레이션은 아래 검사가 본다
+    const result = await migrate(db, {
+      migrations: MIGRATIONS.slice(0, 4),
+      backupDir,
+      now: FIXED_NOW,
+    });
 
     expect(result).toMatchObject({ from: 2, to: 4 });
     expect(path.basename(result.backupFile)).toBe('pre-migration-v2-to-v4-20261128-093015.db');

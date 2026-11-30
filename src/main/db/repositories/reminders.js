@@ -1,0 +1,244 @@
+// 알림 저장소(v0.2 2단계): 보낸 알림 기록(reminder_log), 알림 설정(app_settings의 reminder.*), 스케줄러가 볼 일정.
+// 계획: docs/plans/9antry/2026-11-30-reminders-tray.md 4.2·4.3·4.4
+import { randomUUID } from 'node:crypto';
+import { addDays } from '../../../shared/dates.js';
+import { ValidationError } from '../../../shared/ipc-result.js';
+import { REMINDER_DEFAULTS, REMINDER_MAX_MINUTES } from '../../../shared/reminders.js';
+import { dateOf } from '../../../shared/time.js';
+import { createSettingsRepository } from './settings.js';
+
+/** 알림 설정 키(app_settings) */
+export const REMINDER_KEYS = Object.freeze({
+  enabled: 'reminder.enabled',
+  eventMinutes: 'reminder.eventMinutes',
+  dueTime: 'reminder.dueTime',
+  allDayTime: 'reminder.allDayTime',
+  lookbackDays: 'reminder.lookbackDays',
+  lastCheckedAt: 'reminder.lastCheckedAt',
+});
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * 알림 설정 입력을 검사한다(들어온 칸만).
+ * @param {unknown} input
+ * @returns {Partial<typeof REMINDER_DEFAULTS>}
+ */
+export function normalizeReminderSettings(input) {
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    throw new ValidationError({ _: '알림 설정이 올바르지 않습니다.' });
+  }
+  const errors = {};
+  const out = {};
+  for (const [key, v] of Object.entries(input)) {
+    if (key === 'enabled') {
+      if (typeof v === 'boolean') out.enabled = v;
+      else errors.enabled = '알림 켬·끔 값이 올바르지 않습니다.';
+    } else if (key === 'eventMinutes') {
+      if (Number.isInteger(v) && v >= 0 && v <= REMINDER_MAX_MINUTES) out.eventMinutes = v;
+      else errors.eventMinutes = '미리 알림 시간이 올바르지 않습니다.';
+    } else if (key === 'dueTime' || key === 'allDayTime') {
+      if (typeof v === 'string' && TIME_RE.test(v)) out[key] = v;
+      else errors[key] = '시각 형식이 올바르지 않습니다.';
+    } else if (key === 'lookbackDays') {
+      if (Number.isInteger(v) && v >= 1 && v <= 30) out.lookbackDays = v;
+      else errors.lookbackDays = '지난 알림 범위는 1~30일입니다.';
+    } else {
+      errors[key] = `알 수 없는 알림 설정입니다: ${key}`;
+    }
+  }
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  return out;
+}
+
+/**
+ * @param {import('better-sqlite3').Database} db
+ * @param {{ now?: () => string, newId?: () => string }} [options]
+ */
+export function createReminderRepository(
+  db,
+  { now = () => new Date().toISOString(), newId = randomUUID } = {},
+) {
+  const settings = createSettingsRepository(db, { now, newId });
+
+  const toLog = (r) => ({
+    id: r.id,
+    taskId: r.task_id,
+    occurrenceKey: r.occurrence_key,
+    fireAt: r.fire_at,
+    kind: r.kind,
+    status: r.status,
+    snoozeUntil: r.snooze_until ?? null,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  });
+
+  const repo = {
+    /** 알림 설정(저장한 값 + 기본값) */
+    getSettings() {
+      const read = (key) => settings.get(REMINDER_KEYS[key]);
+      const num = (key) => {
+        const v = read(key);
+        return v == null ? REMINDER_DEFAULTS[key] : Number(v);
+      };
+      return {
+        enabled: read('enabled') == null ? REMINDER_DEFAULTS.enabled : read('enabled') === '1',
+        eventMinutes: num('eventMinutes'),
+        dueTime: read('dueTime') ?? REMINDER_DEFAULTS.dueTime,
+        allDayTime: read('allDayTime') ?? REMINDER_DEFAULTS.allDayTime,
+        lookbackDays: num('lookbackDays'),
+      };
+    },
+
+    /**
+     * 알림 설정을 고친다(들어온 칸만).
+     * @param {unknown} input
+     */
+    setSettings(input) {
+      const v = normalizeReminderSettings(input);
+      db.transaction(() => {
+        for (const [key, value] of Object.entries(v)) {
+          settings.set(
+            REMINDER_KEYS[key],
+            typeof value === 'boolean' ? (value ? '1' : '0') : String(value),
+          );
+        }
+      })();
+      return repo.getSettings();
+    },
+
+    /** 스케줄러가 마지막으로 확인한 로컬 시각(없으면 null) */
+    getLastCheckedAt() {
+      return settings.get(REMINDER_KEYS.lastCheckedAt);
+    },
+
+    /** @param {string} localDateTime */
+    setLastCheckedAt(localDateTime) {
+      settings.set(REMINDER_KEYS.lastCheckedAt, localDateTime);
+    },
+
+    /**
+     * 알림 기록을 넣는다. 같은 알림(일정·회차·울릴 시각)이 이미 있으면 넣지 않고 false.
+     * 스케줄러는 알림을 띄우기 전에 이것을 불러, true일 때만 띄운다(중복 막기, 계획 4.2).
+     * @param {{ taskId: string, occurrenceKey: string, fireAt: string, kind: 'event' | 'due', status: 'shown' | 'missed' }} r
+     * @returns {boolean}
+     */
+    record(r) {
+      const ts = now();
+      const info = db
+        .prepare(
+          `INSERT OR IGNORE INTO reminder_log
+             (id, task_id, occurrence_key, fire_at, kind, status, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(newId(), r.taskId, r.occurrenceKey, r.fireAt, r.kind, r.status, ts, ts);
+      return info.changes === 1;
+    },
+
+    /**
+     * 이미 기록한 알림인지(일정·회차·울릴 시각).
+     * @param {{ taskId: string, occurrenceKey: string, fireAt: string }} r
+     */
+    has(r) {
+      return Boolean(
+        db
+          .prepare(
+            `SELECT 1 FROM reminder_log WHERE deleted_at IS NULL
+             AND task_id = ? AND occurrence_key = ? AND fire_at = ?`,
+          )
+          .get(r.taskId, r.occurrenceKey, r.fireAt),
+      );
+    },
+
+    /**
+     * 상태별 기록(울릴 시각 순). 지운 일정의 기록은 뺀다.
+     * @param {'shown' | 'missed' | 'seen' | 'snoozed'} status
+     */
+    listByStatus(status) {
+      return db
+        .prepare(
+          `SELECT l.* FROM reminder_log l JOIN tasks t ON t.id = l.task_id
+           WHERE l.deleted_at IS NULL AND t.deleted_at IS NULL AND l.status = ?
+           ORDER BY l.fire_at`,
+        )
+        .all(status)
+        .map(toLog);
+    },
+
+    /**
+     * 기록 상태를 바꾼다(예: 지난 알림을 확인함 → seen).
+     * @param {string[]} ids
+     * @param {'seen'} status
+     */
+    setStatus(ids, status) {
+      if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+        throw new ValidationError({ ids: '알림 기록이 올바르지 않습니다.' });
+      }
+      if (status !== 'seen')
+        throw new ValidationError({ status: '알림 상태가 올바르지 않습니다.' });
+      const ts = now();
+      const stmt = db.prepare(
+        'UPDATE reminder_log SET status = ?, updated_at = ? WHERE id = ? AND deleted_at IS NULL',
+      );
+      db.transaction(() => {
+        for (const id of ids) stmt.run(status, ts, id);
+      })();
+      return { updated: ids.length };
+    },
+
+    /**
+     * 스케줄러가 볼 일정: 범위 [from, to)에 알림이 울릴 수 있는 시간 일정(원본·바꾼 회차)·뺀 회차·할 일.
+     * 미리 알림은 최대 7일 전이므로 범위 끝 뒤 8일까지의 일정을 본다.
+     * @param {string} from 'YYYY-MM-DDTHH:mm'
+     * @param {string} to 'YYYY-MM-DDTHH:mm'
+     */
+    sources(from, to) {
+      const fromDate = addDays(dateOf(from), -1);
+      const toDate = addDays(dateOf(to), 8);
+      const events = db
+        .prepare(
+          `SELECT * FROM tasks WHERE deleted_at IS NULL AND start_at IS NOT NULL
+           AND (rrule IS NOT NULL OR recurrence_parent_id IS NOT NULL
+                OR (coalesce(end_at, start_at) >= ? AND start_at < ?))`,
+        )
+        .all(fromDate, `${toDate}T23:59`)
+        .map(toSource);
+      const exceptions = db
+        .prepare(
+          `SELECT task_id AS taskId, recurrence_id AS recurrenceId FROM task_recurrence_exceptions
+           WHERE deleted_at IS NULL`,
+        )
+        .all();
+      const todos = db
+        .prepare(
+          `SELECT * FROM tasks WHERE deleted_at IS NULL AND start_at IS NULL AND status <> 'done'
+           AND recurrence_parent_id IS NULL AND due_date BETWEEN ? AND ?`,
+        )
+        .all(fromDate, toDate)
+        .map(toSource);
+      return { events, exceptions, todos };
+    },
+  };
+  return repo;
+}
+
+/**
+ * 알림 계산에 필요한 칸만 꺼낸다.
+ * @param {Record<string, any>} r
+ */
+function toSource(r) {
+  return {
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    startAt: r.start_at ?? null,
+    endAt: r.end_at ?? null,
+    allDay: r.all_day === 1,
+    location: r.location ?? null,
+    dueDate: r.due_date ?? null,
+    rrule: r.rrule ?? null,
+    recurrenceParentId: r.recurrence_parent_id ?? null,
+    recurrenceId: r.recurrence_id ?? null,
+    reminderMinutes: r.reminder_minutes ?? null,
+  };
+}

@@ -73,6 +73,16 @@ const api = Object.freeze({
     removeOccurrence: (id, recurrenceId, scope) =>
       call(IPC.TASKS_REMOVE_OCCURRENCE, id, recurrenceId, scope),
   }),
+  reminders: Object.freeze({
+    /** 알림 설정 { enabled, eventMinutes, dueTime, allDayTime, lookbackDays } */
+    getSettings: () => call(IPC.REMINDERS_GET_SETTINGS),
+    /** 알림 설정 고치기(들어온 칸만) */
+    setSettings: (input) => call(IPC.REMINDERS_SET_SETTINGS, input),
+    /** 알림 기록 목록. status: 'shown' | 'missed' | 'seen' | 'snoozed' */
+    list: (status) => call(IPC.REMINDERS_LIST, status),
+    /** 알림 기록을 확인함으로 표시 */
+    markSeen: (ids) => call(IPC.REMINDERS_MARK_SEEN, ids),
+  }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */
     list: () => call(IPC.PROJECTS_LIST),
