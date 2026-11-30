@@ -15,6 +15,8 @@ export const REMINDER_DEFAULTS = Object.freeze({
   dueTime: '09:00',
   allDayTime: '09:00',
   lookbackDays: 7,
+  // 알림 소리: Windows 기본 소리(Q7). 끄면 소리 없이 띄운다
+  sound: true,
 });
 
 /** 일정별 미리 알림 값: 이 값이면 알리지 않는다 */

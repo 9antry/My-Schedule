@@ -87,6 +87,8 @@ const api = Object.freeze({
     list: (status) => call(IPC.REMINDERS_LIST, status),
     /** 알림 기록을 확인함으로 표시 */
     markSeen: (ids) => call(IPC.REMINDERS_MARK_SEEN, ids),
+    /** 다음 알림 { fireAt, title }(없으면 null) */
+    next: () => call(IPC.REMINDERS_NEXT),
     /**
      * 알림을 눌렀을 때 { taskId, occurrence }를 받는다. 듣기를 끄는 함수를 돌려준다.
      * @param {(payload: { taskId: string, occurrence: object | null }) => void} callback

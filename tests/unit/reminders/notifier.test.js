@@ -72,6 +72,20 @@ describe('알림 띄우기', () => {
     ]);
   });
 
+  it('소리를 끄면 소리 없이 띄운다(설정 "알림 소리")', () => {
+    const { N, made } = fakeNotification();
+    const notifier = createNotifier({ Notification: N, onOpen: () => {}, onOpenMissed: () => {} });
+    notifier.show(event, { sound: false });
+    notifier.showMissed([event], { sound: false });
+    expect(made.map((n) => n.options.silent)).toEqual([true, true]);
+    const capture = [];
+    createNotifier({ Notification: N, onOpen: () => {}, onOpenMissed: () => {}, capture }).show(
+      event,
+      { sound: false },
+    );
+    expect(capture[0].silent).toBe(true);
+  });
+
   it('반복 아닌 일정은 회차 맥락 없이, 지난 알림은 하나로 묶는다', () => {
     expect(openPayload({ ...event, recurrenceId: null })).toEqual({
       taskId: 'm1',

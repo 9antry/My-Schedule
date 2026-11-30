@@ -135,6 +135,7 @@ describe('알림 설정', () => {
       dueTime: '09:00',
       allDayTime: '09:00',
       lookbackDays: 7,
+      sound: true,
     });
     expect(reminders.setSettings({ enabled: false, eventMinutes: 30, dueTime: '08:30' })).toEqual({
       enabled: false,
@@ -142,6 +143,7 @@ describe('알림 설정', () => {
       dueTime: '08:30',
       allDayTime: '09:00',
       lookbackDays: 7,
+      sound: true,
     });
   });
 
@@ -152,11 +154,11 @@ describe('알림 설정', () => {
         eventMinutes: -1,
         dueTime: '9:00',
         lookbackDays: 31,
-        sound: true,
+        volume: 3,
       }),
     ).fields;
     expect(Object.keys(fields).sort()).toEqual(
-      ['dueTime', 'enabled', 'eventMinutes', 'lookbackDays', 'sound'].sort(),
+      ['dueTime', 'enabled', 'eventMinutes', 'lookbackDays', 'volume'].sort(),
     );
     expect(reminders.getSettings().enabled).toBe(true);
   });

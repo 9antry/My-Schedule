@@ -1,6 +1,6 @@
 // 설정 화면: 백업 파일로 내보내기·되살리기, 자동 백업, 앱 정보(승인된 프로토타입 B).
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AUTO_BACKUP_KEEP, BACKUP_ERRORS, BACKUP_EXT } from '../../shared/constants.js';
 import ErrorNotice from '../components/ErrorNotice.jsx';
 import UpdateCheck from '../components/UpdateCheck.jsx';
@@ -8,8 +8,13 @@ import Checkbox from '../components/ui/Checkbox.jsx';
 import ConfirmDialog from '../components/ui/ConfirmDialog.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import Select from '../components/ui/Select.jsx';
+import Switch from '../components/ui/Switch.jsx';
 import { Skeleton } from '../components/skeleton/Skeleton.jsx';
 import { useLoadedData } from '../hooks/useLoadedData.js';
+import { useReminderSettings } from '../hooks/useReminderSettings.js';
+import { formatMonthDay } from '../../shared/dates.js';
+import { formatLead } from '../../shared/reminders.js';
+import { dateOf, timeOf } from '../../shared/time.js';
 import { useAppState } from '../state/AppState.jsx';
 
 /** 되살릴 수 없는 파일 안내(제목, 본문) */
@@ -380,6 +385,188 @@ function AutoBackupBlock({ onRestore }) {
   );
 }
 
+/** 시간 일정 기본 미리 알림 선택지(분) */
+const EVENT_MINUTES = [0, 5, 10, 15, 30, 60, 1440];
+/** 지난 알림 찾는 범위(일) */
+const LOOKBACK_DAYS = [1, 3, 7, 14, 30];
+
+/**
+ * 다음 알림 줄 문구. 예: "다음 알림: 12월 2일 09:50 주간 회의"
+ * @param {{ fireAt: string, title: string } | null | undefined} next
+ */
+function nextLine(next) {
+  if (!next) return '앞으로 48시간 안에 울릴 알림이 없습니다.';
+  return `다음 알림: ${formatMonthDay(dateOf(next.fireAt))} ${timeOf(next.fireAt)} ${next.title}`;
+}
+
+/**
+ * 설정 한 줄: 왼쪽에 이름·설명, 오른쪽에 칸. 켬·끔 줄(Switch)과 모양을 맞춘다.
+ * @param {{ id: string, label: string, desc: string, children: import('react').ReactNode }} props
+ */
+function SettingLine({ id, label, desc, children }) {
+  return (
+    <div className="ui-switch-row">
+      <span className="ui-switch-text">
+        <label htmlFor={id}>{label}</label>
+        <span id={`${id}-desc`} className="ui-switch-desc">
+          {desc}
+        </span>
+      </span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * 알림 설정(v0.2 5단계). 바꾸면 바로 저장한다(자동 백업 칸과 같이 먼저 보이고 실패하면 되돌린다).
+ * 프로토타입: prototypes/v02-reminders/preview-sample.html "설정 · 알림 칸"
+ */
+function ReminderBlock() {
+  const { dataChanged, dataVersion } = useAppState();
+  const { settings, loaded } = useReminderSettings();
+  const [pending, setPending] = useState(null);
+  const [notice, setNotice] = useState(null);
+  // 시각 칸은 입력하는 동안 화면 값만 바꾸고, 형식이 맞으면 저장한다
+  const [times, setTimes] = useState({ dueTime: null, allDayTime: null });
+  const [next, setNext] = useState(undefined);
+  const s = { ...settings, ...pending };
+
+  useEffect(() => {
+    let alive = true;
+    window.api.reminders.next().then(
+      (v) => alive && setNext(v),
+      () => alive && setNext(null),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [dataVersion]);
+
+  const change = async (patch) => {
+    setPending((p) => ({ ...p, ...patch }));
+    try {
+      await window.api.reminders.setSettings(patch);
+      setNotice(null);
+      dataChanged();
+    } catch (err) {
+      setNotice({ kind: 'fail', title: '알림 설정을 바꾸지 못했습니다.', body: err.message });
+    } finally {
+      setPending((p) => {
+        if (!p) return null;
+        const rest = { ...p };
+        for (const k of Object.keys(patch)) delete rest[k];
+        return Object.keys(rest).length ? rest : null;
+      });
+    }
+  };
+
+  const changeTime = (key) => (e) => {
+    const value = e.target.value;
+    setTimes((t) => ({ ...t, [key]: value }));
+    if (/^\d{2}:\d{2}$/.test(value)) {
+      change({ [key]: value }).then(() => setTimes((t) => ({ ...t, [key]: null })));
+    }
+  };
+
+  return (
+    <section className="block" aria-labelledby="h-reminder">
+      <h2 id="h-reminder">알림</h2>
+      <div className="setting-lines" role="group" aria-label="알림 설정">
+        <Switch
+          id="r-enabled"
+          label="알림 받기"
+          description="일정 시작 전, 할 일 마감 날에 Windows 알림을 띄웁니다."
+          checked={s.enabled}
+          onChange={(on) => loaded && change({ enabled: on })}
+        />
+        <SettingLine
+          id="r-event"
+          label="시간 일정 기본 미리 알림"
+          desc="일정마다 따로 정하지 않은 시간·종일 일정에 씁니다."
+        >
+          <select
+            id="r-event"
+            aria-describedby="r-event-desc"
+            value={s.eventMinutes}
+            disabled={!loaded || !s.enabled}
+            onChange={(e) => change({ eventMinutes: Number(e.target.value) })}
+          >
+            {EVENT_MINUTES.map((m) => (
+              <option key={m} value={m}>
+                {m === 0 ? '정시' : `${formatLead(m)} 전`}
+              </option>
+            ))}
+          </select>
+        </SettingLine>
+        <SettingLine
+          id="r-due"
+          label="할 일 마감 알림 시각"
+          desc='마감일 이 시각에 알립니다(일정에서 "1일 전"을 고르면 전날 이 시각).'
+        >
+          <input
+            id="r-due"
+            type="time"
+            aria-describedby="r-due-desc"
+            value={times.dueTime ?? s.dueTime}
+            disabled={!loaded || !s.enabled}
+            onChange={changeTime('dueTime')}
+          />
+        </SettingLine>
+        <SettingLine
+          id="r-allday"
+          label="종일 일정 기준 시각"
+          desc="종일 일정은 시작일 이 시각에서 미리 알림 시간을 뺍니다."
+        >
+          <input
+            id="r-allday"
+            type="time"
+            aria-describedby="r-allday-desc"
+            value={times.allDayTime ?? s.allDayTime}
+            disabled={!loaded || !s.enabled}
+            onChange={changeTime('allDayTime')}
+          />
+        </SettingLine>
+        <Switch
+          id="r-sound"
+          label="알림 소리"
+          description="Windows 기본 알림 소리를 냅니다."
+          checked={s.sound}
+          onChange={(on) => loaded && change({ sound: on })}
+        />
+        <SettingLine
+          id="r-lookback"
+          label="지난 알림 찾는 범위"
+          desc="앱이 꺼져 있던 동안 지난 알림을 켤 때 이만큼까지 모아 보여 줍니다."
+        >
+          <select
+            id="r-lookback"
+            aria-describedby="r-lookback-desc"
+            value={s.lookbackDays}
+            disabled={!loaded}
+            onChange={(e) => change({ lookbackDays: Number(e.target.value) })}
+          >
+            {LOOKBACK_DAYS.map((d) => (
+              <option key={d} value={d}>
+                최근 {d}일
+              </option>
+            ))}
+          </select>
+        </SettingLine>
+      </div>
+      <p className="next-reminder" aria-live="polite" data-testid="next-reminder">
+        {s.enabled
+          ? next === undefined
+            ? ' '
+            : nextLine(next)
+          : '알림을 끄면 시간이 되어도 알림이 뜨지 않습니다. 지난 알림도 모으지 않습니다.'}
+      </p>
+      <div aria-live="polite">
+        <ResultNotice result={notice} />
+      </div>
+    </section>
+  );
+}
+
 /** 앱 정보 */
 function AppInfoBlock() {
   const { data, error, showSkeleton, reload } = useLoadedData(() => window.api.app.getInfo(), []);
@@ -506,6 +693,7 @@ export default function SettingsPage() {
         <h1>설정</h1>
       </div>
       <ThemeBlock />
+      <ReminderBlock />
       <ExportBlock lastDir={lastDir} onFolderUsed={onFolderUsed} />
       <section className="block" aria-labelledby="h-restore" ref={restoreRef}>
         <h2 id="h-restore">백업 파일로 되살리기</h2>

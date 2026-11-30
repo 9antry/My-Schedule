@@ -43,13 +43,14 @@ export function createNotifier({ Notification, onOpen, onOpenMissed, capture = n
    * @param {() => void} onClick
    * @param {object} meta 검사용 설명
    */
-  const notify = (content, onClick, meta) => {
+  const notify = (content, onClick, meta, sound) => {
     if (capture) {
-      capture.push({ ...content, ...meta, click: onClick });
+      capture.push({ ...content, ...meta, silent: !sound, click: onClick });
       return;
     }
     if (!Notification.isSupported()) return;
-    const n = new Notification({ title: content.title, body: content.body, silent: false });
+    // 소리는 Windows 기본 알림 소리(Q7). 설정에서 끄면 소리 없이 띄운다
+    const n = new Notification({ title: content.title, body: content.body, silent: !sound });
     alive.add(n);
     const release = () => alive.delete(n);
     n.on('click', () => {
@@ -61,26 +62,39 @@ export function createNotifier({ Notification, onOpen, onOpenMissed, capture = n
   };
 
   return {
-    /** @param {import('../../shared/reminders.js').Reminder} r */
-    show(r) {
-      notify({ title: r.title, body: reminderBody(r) }, () => onOpen(openPayload(r)), {
-        kind: r.kind,
-        taskId: r.taskId,
-        occurrenceKey: r.occurrenceKey,
-        fireAt: r.fireAt,
-      });
+    /**
+     * @param {import('../../shared/reminders.js').Reminder} r
+     * @param {{ sound?: boolean }} [options]
+     */
+    show(r, { sound = true } = {}) {
+      notify(
+        { title: r.title, body: reminderBody(r) },
+        () => onOpen(openPayload(r)),
+        {
+          kind: r.kind,
+          taskId: r.taskId,
+          occurrenceKey: r.occurrenceKey,
+          fireAt: r.fireAt,
+        },
+        sound,
+      );
     },
-    /** @param {Array<import('../../shared/reminders.js').Reminder>} list */
-    showMissed(list) {
+    /**
+     * @param {Array<import('../../shared/reminders.js').Reminder>} list
+     * @param {{ sound?: boolean }} [options]
+     */
+    showMissed(list, { sound = true } = {}) {
       const first = list[0];
       const body =
         list.length === 1
           ? `${first.title} · ${reminderBody(first)}`
           : `${first.title} 외 ${list.length - 1}건. 앱이 꺼져 있던 동안 지난 알림입니다.`;
-      notify({ title: `지난 알림 ${list.length}건`, body }, () => onOpenMissed(list.length), {
-        kind: 'missed',
-        count: list.length,
-      });
+      notify(
+        { title: `지난 알림 ${list.length}건`, body },
+        () => onOpenMissed(list.length),
+        { kind: 'missed', count: list.length },
+        sound,
+      );
     },
   };
 }

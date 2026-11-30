@@ -101,8 +101,9 @@ const notifier = createNotifier({
 const scheduler = createReminderScheduler({
   repo: reminderRepo,
   now: () => new Date(Date.now() + clockOffset),
-  show: (r) => notifier.show(r),
-  showMissed: (list) => notifier.showMissed(list),
+  show: (r) => notifier.show(r, { sound: reminderRepo()?.getSettings().sound ?? true }),
+  showMissed: (list) =>
+    notifier.showMissed(list, { sound: reminderRepo()?.getSettings().sound ?? true }),
   onError: (err) => console.error('알림 스케줄러 오류', err),
 });
 
@@ -220,6 +221,12 @@ function registerIpcHandlers() {
     readTestOptions(process.env, app.isPackaged),
   );
   registerHandlers(ipcMain, updateHandlers(), readTestOptions(process.env, app.isPackaged));
+  // 다음 알림(설정 화면의 "다음 알림" 줄). 스케줄러가 걸어 둔 값을 그대로 준다
+  registerHandlers(
+    ipcMain,
+    { [IPC.REMINDERS_NEXT]: () => scheduler.next() },
+    readTestOptions(process.env, app.isPackaged),
+  );
 }
 
 // 같은 DB를 두 프로세스가 동시에 쓰지 않도록 앱은 한 개만 실행한다.

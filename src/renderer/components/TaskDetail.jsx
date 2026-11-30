@@ -9,6 +9,7 @@ import { describeRule, nthWeekdayOf } from '../../shared/rrule-presets.js';
 import { dateOf } from '../../shared/time.js';
 import { useCategories } from '../hooks/useCategories.js';
 import { useLoadedData } from '../hooks/useLoadedData.js';
+import { useReminderSettings } from '../hooks/useReminderSettings.js';
 import { useTaskActions } from '../hooks/useTaskActions.js';
 import { useToday } from '../hooks/useToday.js';
 import { useAppState } from '../state/AppState.jsx';
@@ -19,6 +20,12 @@ import Switch from './ui/Switch.jsx';
 import TextField from './ui/TextField.jsx';
 import ErrorNotice from './ErrorNotice.jsx';
 import RecurrenceScopeDialog from './RecurrenceScopeDialog.jsx';
+import {
+  dueReminderOptions,
+  eventReminderOptions,
+  fitReminder,
+  reminderHint,
+} from './reminder-options.js';
 import { Skeleton } from './skeleton/Skeleton.jsx';
 import { EMPTY_DRAFT, draftToInput, repeatToRule, scopePatch, toDraft } from './task-draft.js';
 
@@ -37,6 +44,7 @@ const FORM_FIELDS = new Set([
   'allDay',
   'location',
   'rrule',
+  'reminderMinutes',
 ]);
 
 /**
@@ -98,6 +106,61 @@ function repeatLabel(kind, base) {
  * 반복 입력칸(선택지·요일·끝·요약).
  * @param {{ draft: typeof EMPTY_DRAFT, setRepeat: (patch: object) => void, error?: string, base: string }} props
  */
+/**
+ * 미리 알림 칸(v0.2 5단계): 선택 상자와 그 아래 알림 시각 안내.
+ * 프로토타입: prototypes/v02-reminders/preview-sample.html "일정 상세 · 미리 알림"
+ * @param {{ draft: any, onChange: (value: string) => void, settings: any, occurrence: boolean, error?: string }} props
+ */
+function ReminderField({ draft, onChange, settings, occurrence, error }) {
+  const options = draft.timed ? eventReminderOptions(settings) : dueReminderOptions(settings);
+  const start = draft.allDay
+    ? draft.eventStartDate
+    : draft.eventStartDate && draft.eventStartTime
+      ? `${draft.eventStartDate}T${draft.eventStartTime}`
+      : '';
+  const hint = reminderHint(
+    {
+      timed: draft.timed,
+      allDay: draft.allDay,
+      start,
+      dueDate: draft.dueDate,
+      reminder: draft.reminder,
+      repeating: Boolean(draft.repeat.kind),
+    },
+    settings,
+  );
+  return (
+    <div className="field reminder-field">
+      <Select
+        id="d-reminder"
+        label="미리 알림"
+        value={draft.reminder}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby="d-reminder-hint"
+        error={error}
+      >
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </Select>
+      <p
+        id="d-reminder-hint"
+        className={hint.off ? 'reminder-hint off' : 'reminder-hint'}
+        aria-live="polite"
+      >
+        {hint.text}
+      </p>
+      {occurrence && (
+        <p className="reminder-note">
+          반복의 모든 회차가 같은 값을 씁니다. 이 회차만 바꾸려면 저장할 때 “이 일정만”을 고르세요.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function RepeatFields({ draft, setRepeat, error, base }) {
   const { repeat } = draft;
   const weekly = repeat.kind === 'weekly' || repeat.kind === 'biweekly';
@@ -226,6 +289,7 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
   const { removeTask } = useTaskActions();
   const { projects, tags } = useCategories();
   const today = useToday();
+  const { settings: reminderSettings } = useReminderSettings();
   const [draft, setDraft] = useState(initial);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -244,12 +308,24 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
   // 반복 회차로 열었고 원본이 반복이면 범위를 묻는다
   const isOccurrence = Boolean(occurrence && task?.rrule);
 
-  /** 시간 지정 켬·끔. 켤 때 날짜는 마감일(없으면 오늘)에서 가져온다 */
+  /**
+   * 시간 지정 켬·끔. 켤 때 날짜는 마감일(없으면 오늘)에서 가져온다.
+   * 미리 알림은 새 종류의 선택지에 없는 값이면(예: 30분 전 → 할 일) 기본값으로 돌린다
+   */
   const setTimed = (on) =>
     setDraft((d) => {
-      if (!on) return { ...d, timed: false, dueDate: d.dueDate || d.eventStartDate || today };
+      const reminder = fitReminder(d.reminder, on, reminderSettings);
+      if (!on) {
+        return { ...d, timed: false, reminder, dueDate: d.dueDate || d.eventStartDate || today };
+      }
       const date = d.eventStartDate || d.dueDate || d.startDate || today;
-      return { ...d, timed: true, eventStartDate: date, eventEndDate: d.eventEndDate || date };
+      return {
+        ...d,
+        timed: true,
+        reminder,
+        eventStartDate: date,
+        eventEndDate: d.eventEndDate || date,
+      };
     });
 
   /** 종일 켬·끔. 끌 때 시각은 기본값(09:00~10:00) */
@@ -519,6 +595,13 @@ function TaskForm({ initial, isNew, task, occurrence, onSaved, onClosed }) {
             error={errors.location}
           />
         )}
+        <ReminderField
+          draft={draft}
+          onChange={setValue('reminder')}
+          settings={reminderSettings}
+          occurrence={isOccurrence}
+          error={errors.reminderMinutes}
+        />
         <RepeatFields draft={draft} setRepeat={setRepeat} error={errors.rrule} base={base} />
         <Select
           id="d-project"

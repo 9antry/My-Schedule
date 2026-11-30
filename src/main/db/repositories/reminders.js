@@ -14,6 +14,7 @@ export const REMINDER_KEYS = Object.freeze({
   dueTime: 'reminder.dueTime',
   allDayTime: 'reminder.allDayTime',
   lookbackDays: 'reminder.lookbackDays',
+  sound: 'reminder.sound',
   lastCheckedAt: 'reminder.lastCheckedAt',
 });
 
@@ -31,9 +32,9 @@ export function normalizeReminderSettings(input) {
   const errors = {};
   const out = {};
   for (const [key, v] of Object.entries(input)) {
-    if (key === 'enabled') {
-      if (typeof v === 'boolean') out.enabled = v;
-      else errors.enabled = '알림 켬·끔 값이 올바르지 않습니다.';
+    if (key === 'enabled' || key === 'sound') {
+      if (typeof v === 'boolean') out[key] = v;
+      else errors[key] = '켬·끔 값이 올바르지 않습니다.';
     } else if (key === 'eventMinutes') {
       if (Number.isInteger(v) && v >= 0 && v <= REMINDER_MAX_MINUTES) out.eventMinutes = v;
       else errors.eventMinutes = '미리 알림 시간이 올바르지 않습니다.';
@@ -81,12 +82,14 @@ export function createReminderRepository(
         const v = read(key);
         return v == null ? REMINDER_DEFAULTS[key] : Number(v);
       };
+      const flag = (key) => (read(key) == null ? REMINDER_DEFAULTS[key] : read(key) === '1');
       return {
-        enabled: read('enabled') == null ? REMINDER_DEFAULTS.enabled : read('enabled') === '1',
+        enabled: flag('enabled'),
         eventMinutes: num('eventMinutes'),
         dueTime: read('dueTime') ?? REMINDER_DEFAULTS.dueTime,
         allDayTime: read('allDayTime') ?? REMINDER_DEFAULTS.allDayTime,
         lookbackDays: num('lookbackDays'),
+        sound: flag('sound'),
       };
     },
 

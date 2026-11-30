@@ -38,6 +38,7 @@ test('알림 설정 기본값·저장·검사, 미리 알림 칸, 기록 목록'
       dueTime: '09:00',
       allDayTime: '09:00',
       lookbackDays: 7,
+      sound: true,
     });
     expect(result.after).toMatchObject({ eventMinutes: 15, allDayTime: '08:00' });
     expect(result.error).toHaveProperty('dueTime');

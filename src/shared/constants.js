@@ -27,6 +27,7 @@ export const IPC = Object.freeze({
   REMINDERS_SET_SETTINGS: 'reminders:setSettings',
   REMINDERS_LIST: 'reminders:list',
   REMINDERS_MARK_SEEN: 'reminders:markSeen',
+  REMINDERS_NEXT: 'reminders:next',
   PROJECTS_LIST: 'projects:list',
   PROJECTS_CREATE: 'projects:create',
   PROJECTS_UPDATE: 'projects:update',

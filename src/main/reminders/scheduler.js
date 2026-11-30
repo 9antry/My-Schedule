@@ -53,8 +53,9 @@ export function createReminderScheduler({
   let watch = null;
   let expected = null;
   let running = false;
-  /** 다음으로 걸어 둔 알림 시각(로컬, 검사·트레이 툴팁용) */
+  /** 다음으로 걸어 둔 알림(로컬 시각·제목, 설정의 "다음 알림"·트레이 툴팁용) */
   let nextAt = null;
+  let nextTitle = null;
 
   const local = () => localDateTimeString(now());
 
@@ -95,6 +96,7 @@ export function createReminderScheduler({
     if (timer) clearTimer(timer);
     timer = null;
     nextAt = null;
+    nextTitle = null;
     if (!running) return;
     const r = repo();
     let delay = MAX_SLEEP_MS;
@@ -105,6 +107,7 @@ export function createReminderScheduler({
       const upcoming = reminderFireTimes(r.sources(from, to), from, to, r.getSettings());
       if (upcoming.length) {
         nextAt = upcoming[0].fireAt;
+        nextTitle = upcoming[0].title;
         // 그 분이 시작되자마자 깨도록 0.5초 더한다
         delay = Math.min(delay, Math.max(0, toLocalDate(nextAt).getTime() - now().getTime() + 500));
       }
@@ -163,5 +166,7 @@ export function createReminderScheduler({
     },
     /** 다음으로 걸어 둔 알림 시각(로컬). 없으면 null */
     nextAt: () => nextAt,
+    /** 다음 알림 { fireAt, title }. 없으면 null */
+    next: () => (nextAt ? { fireAt: nextAt, title: nextTitle } : null),
   };
 }
