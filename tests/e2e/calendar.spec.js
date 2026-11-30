@@ -105,6 +105,82 @@ test('메인 캘린더: 오늘이 골라져 있고, 칸에 예정·마감·완�
   }
 });
 
+test('범례는 칩만 보이고, 마우스를 올리거나 포커스하면 설명이 안내 문구로 보인다(좁은 창·다크 포함)', async () => {
+  const { app, page } = await openApp(dataDir);
+  try {
+    // 라이트 모드부터 본다(검사 PC의 시스템 모드와 상관없이)
+    await app.evaluate(({ nativeTheme }) => {
+      nativeTheme.themeSource = 'light';
+    });
+    await page
+      .getByRole('navigation', { name: '메뉴' })
+      .getByRole('button', { name: '메인' })
+      .click();
+    const legend = page.getByRole('group', { name: '표시 뜻' });
+    const items = legend.locator('.cal-legend-item');
+    await expect(items).toHaveCount(3);
+    // 설명 글은 늘 보이지 않는다
+    for (const tip of await page.getByRole('tooltip', { includeHidden: true }).all()) {
+      await expect(tip).toBeHidden();
+    }
+    const tips = {
+      예정: '그날 시작하는 일정',
+      마감: '그날까지 끝낼 일정',
+      완료: '그날 완료한 일정',
+    };
+    for (const [word, text] of Object.entries(tips)) {
+      const item = items.filter({ hasText: word });
+      // 화면 읽기 프로그램은 칩 설명을 읽는다
+      await expect(item).toHaveAccessibleDescription(text);
+      await item.hover();
+      await expect(page.getByRole('tooltip', { name: text })).toBeVisible();
+    }
+    // 앞 칩의 안내가 다 사라진 뒤 찍는다
+    await expect(page.getByRole('tooltip', { name: tips.마감 })).toBeHidden();
+    fs.mkdirSync(CAPTURE_DIR, { recursive: true });
+    await page.screenshot({ path: `${CAPTURE_DIR}/legend-hover.png` });
+
+    // 키보드 포커스로도 보인다
+    await page.mouse.move(400, 600);
+    await expect(page.getByRole('tooltip', { name: tips.완료 })).toBeHidden();
+    await page.getByRole('button', { name: '새 일정' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(items.first()).toBeFocused();
+    await expect(page.getByRole('tooltip', { name: tips.예정 })).toBeVisible();
+
+    // 다크 모드
+    await app.evaluate(({ nativeTheme }) => {
+      nativeTheme.themeSource = 'dark';
+    });
+    await expect
+      .poll(() => page.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches))
+      .toBe(true);
+    // 색 바뀜 전환이 끝난 뒤 찍는다(날짜 칸이 다크 바탕 --sheet)
+    await expect
+      .poll(() =>
+        page.evaluate(() => getComputedStyle(document.querySelector('.cal-day')).backgroundColor),
+      )
+      .toBe('rgb(30, 33, 37)');
+    await page.screenshot({ path: `${CAPTURE_DIR}/legend-focus-dark.png` });
+
+    // 좁은 창: 범례가 보이고 안내가 창 안에 들어온다
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0].setContentSize(640, 480),
+    );
+    await expect.poll(() => page.evaluate(() => window.innerWidth)).toBe(640);
+    await page.getByRole('button', { name: '월 보기', exact: true }).click();
+    await items.filter({ hasText: '완료' }).hover();
+    const tip = page.getByRole('tooltip', { name: tips.완료 });
+    await expect(tip).toBeVisible();
+    const box = await tip.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(640);
+    await page.screenshot({ path: `${CAPTURE_DIR}/legend-hover-narrow-dark.png` });
+  } finally {
+    await app.close();
+  }
+});
+
 test('응답이 늦으면 캘린더 칸과 목록에 스켈레톤을 보였다가 바꾼다', async () => {
   const { app, page } = await openApp(dataDir, { MY_SCHEDULE_TEST_IPC_DELAY_MS: '900' });
   try {

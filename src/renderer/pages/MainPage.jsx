@@ -89,6 +89,16 @@ function byDate(list) {
   return map;
 }
 
+/**
+ * 범례: 칩만 보이고, 마우스를 올리거나 포커스하면 설명을 안내 문구로 보인다(사용자 요청).
+ * 프로토타입: prototypes/v02-calendar-labels/
+ */
+const LEGEND = [
+  ['plan', '예정', '그날 시작하는 일정'],
+  ['due', '마감', '그날까지 끝낼 일정'],
+  ['done', '완료', '그날 완료한 일정'],
+];
+
 /** 보기 이름 */
 const MODES = { month: '월', week: '주', day: '일' };
 
@@ -301,16 +311,21 @@ export default function MainPage() {
           새 일정
         </button>
         {mode === 'month' && (
-          <span className="cal-legend">
-            <span>
-              <span className="cal-chip plan">예정</span> 그날 시작하는 일정
-            </span>
-            <span>
-              <span className="cal-chip due">마감</span> 그날까지 끝낼 일정
-            </span>
-            <span>
-              <span className="cal-chip done">완료</span> 그날 완료한 일정
-            </span>
+          <span className="cal-legend" role="group" aria-label="표시 뜻">
+            {LEGEND.map(([kind, word, tip]) => (
+              <span
+                key={kind}
+                className="cal-legend-item"
+                // 마우스가 없는 사용자도 Tab으로 설명을 볼 수 있게 포커스를 받는다
+                tabIndex={0}
+                aria-describedby={`cal-legend-${kind}`}
+              >
+                <span className={`cal-chip ${kind}`}>{word}</span>
+                <span className="cal-legend-tip" role="tooltip" id={`cal-legend-${kind}`}>
+                  {tip}
+                </span>
+              </span>
+            ))}
           </span>
         )}
       </div>
