@@ -53,7 +53,8 @@ function DueBadge({ task, today }) {
  */
 export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, onToggleDone }) {
   const saved = task.status === 'done';
-  // 누르는 즉시 체크 표시를 바꾸고, 저장 결과가 오면 그 값을 따른다.
+  // 누르는 즉시 체크 표시를 바꾼다. 저장에 성공하면 목록을 다시 불러와 상태가 바뀔 때까지 그 표시를 둔다
+  // (저장 응답과 다시 불러오기 사이에 옛 상태가 잠깐 보이던 깜빡임을 막는다). 실패하면 되돌린다.
   const [pending, setPending] = useState(/** @type {boolean | null} */ (null));
   const [seenStatus, setSeenStatus] = useState(task.status);
   if (seenStatus !== task.status) {
@@ -76,7 +77,10 @@ export default function TaskRow({ task, today, selected, tagNames = {}, onOpen, 
           checked={done}
           onChange={(e) => {
             setPending(e.target.checked);
-            Promise.resolve(onToggleDone(task, e.target.checked)).finally(() => setPending(null));
+            Promise.resolve(onToggleDone(task, e.target.checked)).then(
+              (ok) => ok === false && setPending(null),
+              () => setPending(null),
+            );
           }}
         />
       )}

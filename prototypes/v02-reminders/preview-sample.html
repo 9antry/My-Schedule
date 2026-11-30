@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>My-Schedule v0.2 4단계 — 알림·트레이 프로토타입</title>
+<style>
+  /* v0.2 4단계 검수용(계획 docs/plans/9antry/2026-11-30-reminders-tray.md 3·4·10절). 외부 리소스 없음.
+     앱 색·글자 규칙(src/renderer/styles.css)을 그대로 옮겼다. Windows 알림·트레이는 모양만 흉내 낸다(실제는 OS가 그린다). */
+  :root {
+    color-scheme: light;
+    --paper: #ffffff; --sheet: #ffffff; --raise: #f6f7f9;
+    --ink: #1d2733; --ink-2: #4f5b69; --ink-3: #66717e;
+    --rule: #e0e4e9; --rule-strong: #1d2733;
+    --action: #2f5fd0; --action-soft: #eaf0fc; --on-action: #ffffff;
+    --stamp: #b3342c; --stamp-soft: #fbeeed; --done: #2b6b4f; --done-soft: #e7f2ec;
+    --hover-bg: #f1f4f8; --hover-border: #b9c2ce; --selected-bg: #e8eefb;
+    --primary-bg: #2f5fd0; --primary-hover: #2853b9; --control-border: #8a94a0;
+    --shadow: 0 4px 16px rgba(29, 39, 51, 0.1);
+    /* Windows 11 알림·작업 표시줄 흉내(OS 색) */
+    --win-toast: #f3f3f3; --win-toast-ink: #1b1b1b; --win-toast-ink-2: #5d5d5d; --win-toast-btn: #fbfbfb; --win-toast-border: #e5e5e5;
+    --win-bar: #eeeeee; --win-menu: #f9f9f9; --win-menu-hover: #ebebeb;
+    --ease: cubic-bezier(0.2, 0, 0, 1); --speed: 120ms;
+    font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+  html.dark {
+    color-scheme: dark;
+    --paper: #17191c; --sheet: #1e2125; --raise: #24282d;
+    --ink: #e6e9ed; --ink-2: #b4bbc4; --ink-3: #8f98a3;
+    --rule: #30353c; --rule-strong: #4a515a;
+    --action: #7ea4f6; --action-soft: #1f2a40;
+    --stamp: #ec7a72; --stamp-soft: #3a2323; --done: #6dc19a; --done-soft: #1b3128;
+    --hover-bg: #242830; --hover-border: #4c545e; --selected-bg: #1f2a40;
+    --primary-bg: #3a68cc; --primary-hover: #3361c4; --control-border: #6f7884; --shadow: none;
+    --win-toast: #2c2c2c; --win-toast-ink: #ffffff; --win-toast-ink-2: #c5c5c5; --win-toast-btn: #3b3b3b; --win-toast-border: #3d3d3d;
+    --win-bar: #1c1c1c; --win-menu: #2c2c2c; --win-menu-hover: #3a3a3a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink); }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  .review-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 6px 16px; background: #2b3442; color: #e9edf2; font-size: 12px; }
+  .review-bar select { color: #1d2733; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 0; min-height: calc(100vh - 32px); }
+  .stage.full { grid-template-columns: minmax(0, 1fr); }
+
+  /* 앱 틀(사이드바 + 본문 + 상세) */
+  .app { display: grid; grid-template-columns: 216px minmax(0, 1fr); border-right: 1px solid var(--rule); min-height: calc(100vh - 32px); }
+  .sidebar { border-right: 1px solid var(--rule); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .brand { font-weight: 600; font-size: 16px; padding: 0 12px 12px; }
+  .nav-item { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 32px; border: 0; background: none; padding: 0 12px; border-radius: 8px; text-align: left; color: var(--ink-2); }
+  .nav-item:hover { background: var(--hover-bg); color: var(--ink); }
+  .nav-item[aria-current='page'] { background: var(--action-soft); color: var(--action); font-weight: 600; }
+  .nav-item .count { font-size: 12px; color: var(--ink-3); font-weight: 400; }
+  .nav-item .count .od { color: var(--stamp); }
+  .content { padding: 24px 28px 40px; max-width: 920px; }
+  h1 { font-size: 20px; margin: 0 0 16px; font-weight: 600; }
+  h2 { font-size: 16px; margin: 24px 0 8px; font-weight: 600; }
+  .hint { color: var(--ink-3); font-size: 12px; }
+
+  /* 설정 줄 */
+  .settings { border-top: 1px solid var(--rule-strong); }
+  .srow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--rule); }
+  .srow .label { font-weight: 500; }
+  .srow .desc { font-size: 12px; color: var(--ink-3); }
+  .select, .input { min-height: 32px; padding: 4px 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--sheet); }
+  .input[type='time'] { width: 132px; }
+  .switch { position: relative; width: 36px; height: 20px; border-radius: 10px; border: 0; background: var(--control-border); padding: 0; flex: none; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform var(--speed) var(--ease); }
+  .switch[aria-checked='true'] { background: var(--primary-bg); }
+  .switch[aria-checked='true']::after { transform: translateX(16px); }
+  .radios { display: grid; gap: 4px; }
+  .radios label { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+  .next-line { margin-top: 12px; padding: 8px 12px; border-radius: 8px; background: var(--raise); border: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); }
+  .disabled-note { font-size: 12px; color: var(--ink-3); }
+
+  /* 상세 패널 */
+  .detail { border-left: 1px solid var(--rule); background: var(--sheet); padding: 20px 20px 32px; }
+  .detail h2 { margin: 0 0 12px; }
+  .field { display: grid; gap: 4px; margin-bottom: 14px; }
+  .field > label, .field > .lbl { font-size: 12px; color: var(--ink-2); }
+  .switch-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; margin-bottom: 14px; }
+  .fire-hint { font-size: 12px; color: var(--action); background: var(--action-soft); border-radius: 8px; padding: 4px 10px; }
+  .fire-hint.off { color: var(--ink-3); background: var(--raise); }
+  .alert-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 12px; border-radius: 8px; background: var(--action-soft); color: var(--ink); margin-bottom: 14px; font-size: 13px; }
+  .btn { min-height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); }
+  .btn:hover { background: var(--hover-bg); border-color: var(--hover-border); }
+  .btn.primary { background: var(--primary-bg); border-color: var(--primary-bg); color: var(--on-action); }
+  .btn.primary:hover { background: var(--primary-hover); }
+  .btn.small { min-height: 28px; padding: 0 10px; font-size: 13px; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--action); }
+
+  /* 지난 알림 */
+  .missed { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; margin-bottom: 20px; }
+  .missed-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; background: var(--stamp-soft); }
+  .missed-head b { color: var(--stamp); }
+  .mrow { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--rule); }
+  .mrow .when { font-size: 13px; color: var(--ink-2); }
+  .mrow .title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mrow .kind { font-size: 12px; color: var(--ink-3); margin-left: 6px; }
+  .mrow .acts { display: flex; gap: 6px; }
+  .mrow.seen { opacity: 0.55; }
+  .snoozed { font-size: 12px; color: var(--done); }
+  .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+  .row { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--rule); align-items: center; }
+
+  /* Windows 바탕 흉내 */
+  .desk { position: relative; min-height: calc(100vh - 32px); background: linear-gradient(160deg, #4b6a9b, #2a3b58); overflow: hidden; }
+  html.dark .desk { background: linear-gradient(160deg, #1d2a40, #0d1320); }
+  .desk-note { position: absolute; top: 16px; left: 16px; right: 16px; color: #fff; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.4); max-width: 640px; }
+  .taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; background: var(--win-bar); display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 12px; color: var(--win-toast-ink); font-size: 12px; }
+  .tray-icon { width: 32px; height: 32px; border-radius: 6px; border: 0; background: transparent; display: grid; place-items: center; }
+  .tray-icon:hover, .tray-icon[aria-expanded='true'] { background: var(--win-menu-hover); }
+  .tray-icon svg { width: 18px; height: 18px; }
+  .clock { padding: 0 8px; text-align: right; line-height: 1.2; }
+  .tooltip { position: absolute; bottom: 56px; right: 92px; background: var(--win-menu); color: var(--win-toast-ink); border: 1px solid var(--win-toast-border); border-radius: 6px; padding: 6px 10px; font-size: 12px; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.2); }
+  .tray-menu { position: absolute; bottom: 56px; right: 60px; min-width: 260px; background: var(--win-menu); color: var(--win-toast-ink); border: 1px solid var(--win-toast-border); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  .tray-menu button, .tray-menu .info { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 12px; border-radius: 4px; font-size: 13px; }
+  .tray-menu button:hover { background: var(--win-menu-hover); }
+  .tray-menu .info { color: var(--win-toast-ink-2); font-size: 12px; }
+  .tray-menu hr { border: 0; border-top: 1px solid var(--win-toast-border); margin: 4px 0; }
+
+  /* Windows 알림 흉내 */
+  .toasts { position: absolute; right: 12px; bottom: 60px; display: grid; gap: 8px; width: 364px; }
+  .toast { background: var(--win-toast); color: var(--win-toast-ink); border: 1px solid var(--win-toast-border); border-radius: 8px; padding: 12px 14px 14px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+  .toast-app { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--win-toast-ink-2); margin-bottom: 8px; }
+  .toast-app svg { width: 16px; height: 16px; }
+  .toast-app .x { margin-left: auto; border: 0; background: none; color: var(--win-toast-ink-2); width: 24px; height: 24px; border-radius: 4px; }
+  .toast-title { font-weight: 600; font-size: 14px; }
+  .toast-body { font-size: 13px; color: var(--win-toast-ink-2); margin-top: 2px; }
+  .toast-actions { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+  .toast-actions button { min-height: 32px; border-radius: 4px; border: 1px solid var(--win-toast-border); background: var(--win-toast-btn); color: var(--win-toast-ink); }
+  .toast-actions button:hover { filter: brightness(0.96); }
+  .log { position: absolute; left: 16px; bottom: 60px; max-width: 420px; color: #fff; font-size: 12px; background: rgba(0,0,0,.35); border-radius: 8px; padding: 8px 12px; }
+</style>
+</head>
+<body>
+<div class="review-bar">
+  <b>v0.2 4단계 검수</b>
+  <label>화면 <select id="rv-view">
+    <option value="settings">설정 · 알림 칸</option>
+    <option value="detail">일정 상세 · 미리 알림</option>
+    <option value="missed">"오늘" · 지난 알림 목록</option>
+    <option value="tray">트레이 메뉴</option>
+    <option value="firstclose">처음 닫을 때 안내</option>
+    <option value="toast">알림 모양</option>
+  </select></label>
+  <label><input type="checkbox" id="rv-dark" /> 다크</label>
+  <span>기준: 2026-12-02(수) 09:40 · Windows 알림·트레이는 모양만 흉내(실제는 OS가 그림)</span>
+</div>
+<div id="root"></div>
+
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const APP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3" fill="#2f5fd0"/><rect x="3" y="4" width="18" height="5" rx="2" fill="#1f45a8"/><path d="M8 14l3 3 5-6" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+// ── 견본 상태 ──
+const state = {
+  view: 'settings',
+  settings: { enabled: true, eventMinutes: 10, dueTime: '09:00', allDayTime: '09:00', sound: true, lookbackDays: 7, closeToTray: true, openAtLogin: false },
+  detail: { timed: true, reminder: 'default', occurrence: true, fromNotification: true },
+  missed: [
+    { id: 'x1', when: '12월 1일 11:50', title: '점심 미팅', kind: '시간 일정 · 12:00 시작', status: 'missed' },
+    { id: 'x2', when: '12월 1일 17:50', title: '주간 회고', kind: '시간 일정 · 18:00 시작', status: 'missed' },
+    { id: 'x3', when: '12월 2일 09:00', title: '월간 보고서 제출', kind: '할 일 · 오늘 마감', status: 'missed' },
+  ],
+  trayOpen: false, tooltip: false, log: [],
+};
+const EVENT_OPTIONS = [['default', '기본값(10분 전)'], ['-1', '알림 없음'], ['0', '정시'], ['5', '5분 전'], ['10', '10분 전'], ['15', '15분 전'], ['30', '30분 전'], ['60', '1시간 전'], ['1440', '1일 전']];
+const DUE_OPTIONS = [['default', '기본값(마감 당일 09:00)'], ['-1', '알림 없음'], ['0', '마감 당일 09:00'], ['1440', '1일 전(전날 09:00)']];
+const lead = (m) => (m % 1440 === 0 ? `${m / 1440}일` : m % 60 === 0 ? `${m / 60}시간` : `${m}분`);
+
+function sidebar(active, missedCount) {
+  const nav = [['main', '▦ 메인', ''], ['today', '✓ 오늘', `${missedCount ? `<span class="od">지난 알림 ${missedCount}</span> · ` : ''}일정 3`], ['all', '≡ 전체 일정', '12'], ['settings', '⚙ 설정', '']];
+  return `<nav class="sidebar" aria-label="메뉴"><div class="brand">My-Schedule</div>${nav.map(([k, l, c]) => `<button class="nav-item" ${active === k ? 'aria-current="page"' : ''}><span>${l}</span><span class="count">${c}</span></button>`).join('')}</nav>`;
+}
+
+// ── 1. 설정의 알림 칸 ──
+function renderSettings() {
+  const s = state.settings;
+  const sw = (key, label) => `<button type="button" class="switch" role="switch" aria-checked="${s[key]}" aria-label="${label}" data-sw="${key}"></button>`;
+  return `<div class="stage full"><div class="app">${sidebar('settings', 0)}<main class="content">
+    <h1>설정</h1>
+    <h2>알림</h2>
+    <div class="settings" role="group" aria-label="알림 설정">
+      <div class="srow"><div><div class="label">알림 받기</div><div class="desc">일정 시작 전, 할 일 마감 날에 Windows 알림을 띄웁니다.</div></div>${sw('enabled', '알림 받기')}</div>
+      <div class="srow"><div><div class="label" id="l-ev">시간 일정 기본 미리 알림</div><div class="desc">일정마다 따로 정하지 않은 시간·종일 일정에 씁니다.</div></div>
+        <select class="select" aria-labelledby="l-ev" data-set="eventMinutes" ${s.enabled ? '' : 'disabled'}>${EVENT_OPTIONS.slice(2).map(([v, l]) => `<option value="${v}" ${+v === s.eventMinutes ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+      <div class="srow"><div><div class="label" id="l-due">할 일 마감 알림 시각</div><div class="desc">마감일 이 시각에 알립니다(일정에서 "1일 전"을 고르면 전날 이 시각).</div></div>
+        <input class="input" type="time" aria-labelledby="l-due" value="${s.dueTime}" data-set="dueTime" ${s.enabled ? '' : 'disabled'} /></div>
+      <div class="srow"><div><div class="label" id="l-ad">종일 일정 기준 시각</div><div class="desc">종일 일정은 시작일 이 시각에서 미리 알림을 뺍니다(10분 전이면 ${minusTen(s.allDayTime)}).</div></div>
+        <input class="input" type="time" aria-labelledby="l-ad" value="${s.allDayTime}" data-set="allDayTime" ${s.enabled ? '' : 'disabled'} /></div>
+      <div class="srow"><div><div class="label">알림 소리</div><div class="desc">Windows 기본 알림 소리를 냅니다.</div></div>${sw('sound', '알림 소리')}</div>
+      <div class="srow"><div><div class="label" id="l-lb">지난 알림 찾는 범위</div><div class="desc">앱이 꺼져 있던 동안 지난 알림을 켤 때 이만큼까지 모아 보여 줍니다.</div></div>
+        <select class="select" aria-labelledby="l-lb" data-set="lookbackDays">${[1, 3, 7, 14, 30].map((d) => `<option value="${d}" ${d === s.lookbackDays ? 'selected' : ''}>최근 ${d}일</option>`).join('')}</select></div>
+    </div>
+    <p class="next-line" aria-live="polite">${s.enabled ? '다음 알림: 오늘 09:50 주간 회의(10:00 시작)' : '알림을 끄면 시간이 되어도 알림이 뜨지 않습니다. 지난 알림도 모으지 않습니다.'}</p>
+
+    <h2>창과 시작</h2>
+    <div class="settings" role="group" aria-label="창과 시작">
+      <div class="srow"><div><div class="label" id="l-close">창을 닫으면(X)</div><div class="desc">${s.closeToTray ? '창만 숨기고 알림은 계속 받습니다. 끝내려면 트레이 아이콘의 "종료"를 누르세요.' : '앱을 끝냅니다. 앱이 꺼져 있는 동안에는 알림이 뜨지 않습니다(다음에 켤 때 지난 알림으로 보여 줍니다).'}</div></div>
+        <div class="radios" role="radiogroup" aria-labelledby="l-close">
+          <label><input type="radio" name="close" value="tray" ${s.closeToTray ? 'checked' : ''}/> 트레이로 숨김</label>
+          <label><input type="radio" name="close" value="quit" ${s.closeToTray ? '' : 'checked'}/> 앱 종료</label>
+        </div></div>
+      <div class="srow"><div><div class="label">PC를 켤 때 자동으로 실행</div><div class="desc">켜면 로그인할 때 창 없이 트레이에서 시작해 알림을 받습니다.</div><div class="disabled-note">개발 실행에서는 바꿀 수 없고 설치된 앱에서만 됩니다.</div></div>${sw('openAtLogin', 'PC를 켤 때 자동으로 실행')}</div>
+    </div>
+  </main></div></div>`;
+}
+function minusTen(t) { const [h, m] = t.split(':').map(Number); const v = h * 60 + m - 10; return `${String(Math.floor((v + 1440) % 1440 / 60)).padStart(2, '0')}:${String((v + 1440) % 60).padStart(2, '0')}`; }
+
+// ── 2. 일정 상세의 미리 알림 ──
+function renderDetail() {
+  const d = state.detail;
+  const opts = d.timed ? EVENT_OPTIONS : DUE_OPTIONS;
+  const val = d.reminder;
+  let hint;
+  if (val === '-1') hint = '<span class="fire-hint off">이 일정은 알리지 않습니다.</span>';
+  else if (d.timed) {
+    const m = val === 'default' ? state.settings.eventMinutes : +val;
+    const fire = minusN('10:00', m);
+    hint = `<span class="fire-hint">알림: ${m >= 1440 ? '12월 1일' : '12월 2일'} ${fire}${d.occurrence ? ' · 매주 같은 시각' : ''}</span>`;
+  } else {
+    hint = `<span class="fire-hint">알림: ${val === '1440' ? '12월 3일' : '12월 4일'} ${state.settings.dueTime}</span>`;
+  }
+  return `<div class="stage"><div class="app">${sidebar('main', 0)}<main class="content"><h1>캘린더</h1>
+      <p class="hint">오른쪽 상세의 "미리 알림" 칸을 바꿔 보세요. 위 줄은 알림을 눌러 열었을 때만 보입니다.</p>
+      <label><input type="checkbox" id="d-timed" ${d.timed ? 'checked' : ''}/> 시간 일정으로 보기(끄면 할 일 일정)</label><br>
+      <label><input type="checkbox" id="d-occ" ${d.occurrence ? 'checked' : ''}/> 반복 일정의 회차</label><br>
+      <label><input type="checkbox" id="d-from" ${d.fromNotification ? 'checked' : ''}/> 알림을 눌러 연 상태</label>
+    </main></div>
+    <aside class="detail" aria-label="일정 상세"><h2>일정 상세</h2>
+      ${d.fromNotification ? `<div class="alert-bar" role="status"><span>🔔 ${d.timed ? '09:50 알림 · 10분 뒤 시작' : '09:00 알림 · 오늘 마감'}</span><button class="btn small" data-snooze-detail>10분 뒤 다시</button></div>` : ''}
+      ${d.occurrence && d.timed ? '<p class="hint">반복 일정의 12월 2일 회차입니다. 저장할 때 적용할 회차를 묻습니다.</p>' : ''}
+      <div class="field"><label>제목</label><input class="input" value="${d.timed ? '주간 회의' : '주간 업무 보고'}" /></div>
+      <div class="switch-row"><span><b>시간 지정</b><br><span class="hint">${d.timed ? '회의·외근처럼 시작·종료 시각이 있는 일정' : '마감이 있는 할 일 일정'}</span></span><span class="switch" aria-hidden="true" aria-checked="${d.timed}"></span></div>
+      ${d.timed ? '<div class="field"><span class="lbl">시작 · 종료</span><span>12월 2일 10:00 – 11:00 · 3층 회의실</span></div>' : '<div class="field"><span class="lbl">마감일</span><span>12월 4일</span></div>'}
+      <div class="field"><label for="d-rem">미리 알림</label>
+        <select class="select" id="d-rem">${opts.map(([v, l]) => `<option value="${v}" ${v === val ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        ${hint}
+        ${d.occurrence && d.timed ? '<span class="hint">반복의 모든 회차가 같은 값을 씁니다. 이 회차만 바꾸려면 저장할 때 "이 일정만"을 고르세요.</span>' : ''}</div>
+      <div class="field"><span class="lbl">반복</span><span>${d.timed ? '↻ 매주 월·수' : '↻ 매주 금'}</span></div>
+      <div style="display:flex;justify-content:space-between;margin-top:16px"><button class="btn" style="color:var(--stamp)">지우기</button><button class="btn primary">저장</button></div>
+    </aside></div>`;
+}
+function minusN(t, n) { const [h, m] = t.split(':').map(Number); const v = ((h * 60 + m - n) % 1440 + 1440) % 1440; return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`; }
+
+// ── 3. "오늘" 화면의 지난 알림 목록 ──
+function renderMissed() {
+  const open = state.missed.filter((m) => m.status === 'missed');
+  const rows = state.missed.map((m) => `<div class="mrow${m.status === 'seen' ? ' seen' : ''}">
+      <span class="when">${m.when}</span>
+      <span class="title">${esc(m.title)}<span class="kind">${esc(m.kind)}</span></span>
+      <span class="acts">${m.status === 'snoozed' ? '<span class="snoozed">09:50에 다시 알림</span>' : m.status === 'seen' ? '<span class="hint">확인함</span>' : `<button class="btn small" data-open="${m.id}">열기</button><button class="btn small" data-snooze="${m.id}">10분 뒤 다시</button><button class="btn small ghost" data-seen="${m.id}">확인</button>`}</span></div>`).join('');
+  return `<div class="stage full"><div class="app">${sidebar('today', open.length)}<main class="content">
+    <p class="hint">오늘</p><h1 style="font-size:32px;margin-bottom:12px">12월 2일 수요일</h1>
+    ${open.length || state.missed.some((m) => m.status !== 'missed') ? `<section class="missed" aria-label="지난 알림">
+      <div class="missed-head"><span><b>지난 알림 ${open.length}건</b> · 앱이 꺼져 있던 동안(최근 7일) 지난 알림입니다.</span>${open.length ? '<button class="btn small" data-seen-all>모두 확인</button>' : ''}</div>
+      ${rows}</section>` : ''}
+    <h2>오늘 시간 일정 <span class="hint">2건</span></h2>
+    <ul class="rows"><li class="row"><span>10:00–11:00</span><span>주간 회의 <span class="hint">↻ 매주 월·수</span></span><span class="hint">3층 회의실</span></li><li class="row"><span>13:00–14:00</span><span>거래처 미팅</span><span class="hint">본사 2층</span></li></ul>
+    <p class="hint" style="margin-top:16px">"10분 뒤 다시"는 그 알림을 지금부터 10분 뒤에 다시 띄웁니다(앱을 껐다 켜도 남음). "확인"은 목록에서 흐리게 바꾸고 사이드바 건수에서 뺍니다.</p>
+  </main></div></div>`;
+}
+
+// ── 4·5·6. Windows 바탕(트레이 메뉴·처음 닫을 때 안내·알림 모양) ──
+function toastHtml(t) {
+  return `<div class="toast" role="alert" aria-label="Windows 알림 흉내: ${esc(t.title)}">
+    <div class="toast-app">${APP_ICON}<span>My-Schedule</span><button class="x" aria-label="알림 닫기" data-close-toast="${t.id}">✕</button></div>
+    <div class="toast-title">${esc(t.title)}</div><div class="toast-body">${esc(t.body)}</div>
+    ${t.button ? `<div class="toast-actions"><button data-toast-snooze="${t.id}">10분 뒤 다시</button></div>` : ''}</div>`;
+}
+function renderDesk() {
+  const v = state.view;
+  let note = '';
+  let toasts = [];
+  if (v === 'tray') note = '작업 표시줄 오른쪽의 My-Schedule 아이콘을 눌러 메뉴를 열어 보세요(마우스를 올리면 다음 알림이 툴팁으로 보입니다). 왼쪽 클릭은 창 열기, 오른쪽 클릭은 메뉴입니다.';
+  if (v === 'firstclose') { note = '창의 X를 처음 눌렀을 때 한 번만 뜨는 안내입니다(Q5). 그 뒤로는 조용히 트레이로 숨깁니다.'; toasts = [{ id: 'hint', title: 'My-Schedule은 트레이에서 계속 실행됩니다', body: '알림을 계속 받습니다. 끝내려면 작업 표시줄의 My-Schedule 아이콘을 오른쪽 클릭하고 "종료"를 누르세요.' }]; }
+  if (v === 'toast') { note = '일정 알림(단추 "10분 뒤 다시", Q11)과 지난 알림 요약(Q8)입니다. 알림 본문을 누르면 앱이 열리고 그 일정(회차) 상세가 보입니다. 소리는 Windows 기본 소리입니다(Q7).'; toasts = [
+    { id: 'm', title: '지난 알림 3건', body: '점심 미팅 외 2건. 앱이 꺼져 있던 동안 지난 알림입니다.' },
+    { id: 'd', title: '월간 보고서 제출', body: '오늘 마감', button: true },
+    { id: 'e', title: '주간 회의', body: '10분 뒤 시작 · 10:00–11:00 · 3층 회의실', button: true },
+  ].filter((t) => !state.closedToasts?.includes(t.id)); }
+  return `<div class="desk">
+    <p class="desk-note">${note}</p>
+    ${state.log.length ? `<div class="log" aria-live="polite">${state.log.map(esc).join('<br>')}</div>` : ''}
+    <div class="toasts">${toasts.map(toastHtml).join('')}</div>
+    ${v === 'tray' && state.tooltip && !state.trayOpen ? '<div class="tooltip" role="tooltip">My-Schedule — 다음 알림 09:50 주간 회의</div>' : ''}
+    ${v === 'tray' && state.trayOpen ? `<div class="tray-menu" role="menu" aria-label="My-Schedule 트레이 메뉴">
+      <button role="menuitem" data-tray="open">My-Schedule 열기</button>
+      <div class="info" role="none">다음 알림: 오늘 09:50 주간 회의</div>
+      <hr role="separator" />
+      <button role="menuitem" data-tray="quit">종료</button></div>` : ''}
+    <div class="taskbar"><span style="margin-right:auto;opacity:.6">작업 표시줄(흉내)</span>
+      <button class="tray-icon" aria-label="My-Schedule" aria-haspopup="menu" aria-expanded="${state.trayOpen}" data-tray-icon>${APP_ICON}</button>
+      <span class="clock">오전 9:40<br>2026-12-02</span></div>
+  </div>`;
+}
+
+function render() {
+  const v = state.view;
+  $('#root').innerHTML = v === 'settings' ? renderSettings() : v === 'detail' ? renderDetail() : v === 'missed' ? renderMissed() : renderDesk();
+  $('#rv-view').value = v;
+}
+
+// ── 동작 ──
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button, input');
+  if (!t) { if (state.trayOpen) { state.trayOpen = false; render(); } return; }
+  if (t.dataset.sw) { state.settings[t.dataset.sw] = !state.settings[t.dataset.sw]; render(); $(`[data-sw="${t.dataset.sw}"]`).focus(); return; }
+  if (t.name === 'close') { state.settings.closeToTray = t.value === 'tray'; render(); return; }
+  if (t.id === 'd-timed') { state.detail.timed = t.checked; state.detail.reminder = 'default'; render(); return; }
+  if (t.id === 'd-occ') { state.detail.occurrence = t.checked; render(); return; }
+  if (t.id === 'd-from') { state.detail.fromNotification = t.checked; render(); return; }
+  if (t.hasAttribute('data-snooze-detail')) { t.outerHTML = '<span class="hint">10:00(지금부터 10분 뒤)에 다시 알립니다</span>'; return; }
+  const find = (id) => state.missed.find((m) => m.id === id);
+  if (t.dataset.snooze) { find(t.dataset.snooze).status = 'snoozed'; render(); return; }
+  if (t.dataset.seen) { find(t.dataset.seen).status = 'seen'; render(); return; }
+  if (t.hasAttribute('data-seen-all')) { state.missed.forEach((m) => { if (m.status === 'missed') m.status = 'seen'; }); render(); return; }
+  if (t.dataset.open) { alert(`"${find(t.dataset.open).title}" 상세가 오른쪽에 열립니다(흉내).`); return; }
+  if (t.hasAttribute('data-tray-icon')) { state.trayOpen = !state.trayOpen; render(); $('[data-tray="open"]')?.focus(); return; }
+  if (t.dataset.tray) { state.log.push(t.dataset.tray === 'open' ? '→ 창을 보이고 앞으로 가져옵니다' : '→ 앱을 끝냅니다(알림도 멈춤)'); state.trayOpen = false; render(); return; }
+  if (t.dataset.toastSnooze) { state.log.push(`→ "${t.closest('.toast').querySelector('.toast-title').textContent}" 10분 뒤 다시 알림(09:50 → 10:00)`); state.closedToasts = [...(state.closedToasts || []), t.dataset.toastSnooze]; render(); return; }
+  if (t.dataset.closeToast) { state.closedToasts = [...(state.closedToasts || []), t.dataset.closeToast]; render(); return; }
+});
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset.set) { state.settings[t.dataset.set] = t.type === 'time' ? t.value : +t.value; render(); return; }
+  if (t.id === 'd-rem') { state.detail.reminder = t.value; render(); $('#d-rem').focus(); }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.trayOpen) { state.trayOpen = false; render(); $('[data-tray-icon]').focus(); }
+});
+document.addEventListener('mouseover', (e) => { const on = Boolean(e.target.closest?.('[data-tray-icon]')); if (on !== state.tooltip) { state.tooltip = on; if (state.view === 'tray') render(); } });
+$('#rv-view').addEventListener('change', (e) => { state.view = e.target.value; state.trayOpen = false; state.log = []; state.closedToasts = []; render(); });
+$('#rv-dark').addEventListener('change', (e) => document.documentElement.classList.toggle('dark', e.target.checked));
+const q = new URLSearchParams(location.search);
+if (q.get('view')) state.view = q.get('view');
+if (q.get('dark') === '1') { document.documentElement.classList.add('dark'); $('#rv-dark').checked = true; }
+if (q.get('tray') === '1') state.trayOpen = true;
+render();
+</script>
+</body>
+</html>

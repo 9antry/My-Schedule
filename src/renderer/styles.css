@@ -2292,3 +2292,159 @@ input[type='checkbox']:focus-visible {
   border-radius: 50%;
   background: var(--stamp);
 }
+
+/* v0.2 알림: 일정 상세의 미리 알림 안내, 설정의 알림 칸 */
+.reminder-hint {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--action);
+}
+
+.reminder-hint.off {
+  color: var(--ink-3);
+}
+
+.reminder-note {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.setting-lines {
+  display: grid;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.setting-lines select,
+.setting-lines input[type='time'] {
+  flex: none;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+.next-reminder {
+  min-height: 1.5em;
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* v0.2 창과 시작: 창 닫기 선택 */
+.close-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.close-choice .radios {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.close-choice .radios label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+/* v0.2 지난 알림 목록("오늘" 화면 맨 위) */
+.missed {
+  margin-bottom: 24px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+
+.missed-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--stamp-soft);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.missed-head b {
+  color: var(--stamp);
+}
+
+.missed-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missed-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.missed-row .when {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.missed-row .title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.missed-row .kind {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.missed-row .acts {
+  display: flex;
+  gap: 8px;
+}
+
+.missed-row.seen {
+  opacity: 0.55;
+}
+
+/* v0.2 다시 알림: 지난 알림 줄의 미룬 표시, 상세 맨 위 알림 줄 */
+.missed-row .snoozed {
+  font-size: 12px;
+  color: var(--done);
+}
+
+.alert-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--action-soft);
+  color: var(--action);
+  font-size: 13px;
+}
+
+.alert-bar .alert-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.alert-bar button {
+  flex: none;
+}

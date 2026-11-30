@@ -8,6 +8,7 @@ import {
   createSectionRepository,
   createTagRepository,
 } from '../db/repositories/categories.js';
+import { createReminderRepository } from '../db/repositories/reminders.js';
 import { createSettingsRepository } from '../db/repositories/settings.js';
 import { createTaskRepository } from '../db/repositories/tasks.js';
 import { fileTimestamp } from '../db/snapshot.js';
@@ -45,6 +46,7 @@ export function createHandlers({ store, appInfo, backup, dialogs, onThemeChange 
           tags: createTagRepository(store.db),
           sections: createSectionRepository(store.db),
           settings: createSettingsRepository(store.db),
+          reminders: createReminderRepository(store.db),
         },
       };
     }
@@ -101,6 +103,17 @@ export function createHandlers({ store, appInfo, backup, dialogs, onThemeChange 
       tasks().editOccurrence(id, recurrenceId, scope, patch),
     [IPC.TASKS_REMOVE_OCCURRENCE]: (id, recurrenceId, scope) =>
       tasks().removeOccurrence(id, recurrenceId, scope),
+    // 알림(v0.2): 설정, 기록 목록(지난 알림 등), 확인 표시
+    [IPC.REMINDERS_GET_SETTINGS]: () => repos().reminders.getSettings(),
+    [IPC.REMINDERS_SET_SETTINGS]: (input) => repos().reminders.setSettings(input),
+    [IPC.REMINDERS_LIST]: (status) => {
+      if (!['shown', 'missed', 'seen', 'snoozed'].includes(status)) {
+        throw new ValidationError({ status: '알림 상태가 올바르지 않습니다.' });
+      }
+      return repos().reminders.listByStatus(status);
+    },
+    [IPC.REMINDERS_MARK_SEEN]: (ids) => repos().reminders.setStatus(ids, 'seen'),
+    [IPC.REMINDERS_MISSED]: () => repos().reminders.missedItems(),
     [IPC.PROJECTS_LIST]: () => projects().list(),
     [IPC.PROJECTS_CREATE]: (input) => projects().create(input),
     [IPC.PROJECTS_UPDATE]: (id, patch) => projects().update(id, patch),

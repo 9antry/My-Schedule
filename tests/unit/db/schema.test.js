@@ -55,6 +55,7 @@ describe('스키마 규칙 (P9)', () => {
         'app_settings',
         'project_sections',
         'projects',
+        'reminder_log',
         'tags',
         'task_recurrence_exceptions',
         'task_tags',

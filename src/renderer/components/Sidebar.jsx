@@ -470,6 +470,8 @@ export default function Sidebar() {
     () => window.api.tasks.counts(today),
     [today, dataVersion],
   );
+  // 지난 알림 건수(v0.2 7단계). "오늘" 메뉴 옆에 먼저 보인다
+  const { data: missed } = useLoadedData(() => window.api.reminders.missed(), [dataVersion]);
   const { projects, tags, sections, showSkeleton } = useCategories();
   const scrollRef = useRef(null);
   const { scrollable, moreBelow } = useScrollEdge(scrollRef);
@@ -502,9 +504,10 @@ export default function Sidebar() {
               kind="today"
               label="오늘"
               icon={CalendarCheck}
-              // 밀린 할 일과 오늘 시간 일정 회차 수(Q8)를 함께 보인다
+              // 지난 알림, 밀린 할 일, 오늘 시간 일정 회차 수(Q8)를 함께 보인다
               count={
                 [
+                  missed?.length ? `지난 알림 ${missed.length}` : '',
                   counts?.overdue ? `밀림 ${counts.overdue}` : '',
                   counts?.todayEvents ? `일정 ${counts.todayEvents}` : '',
                 ]

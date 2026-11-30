@@ -4,7 +4,8 @@ import { formatMonthDay } from '../../shared/dates.js';
 import { useAppState } from '../state/AppState.jsx';
 
 /**
- * @returns {{ toggleDone: (task: any, done: boolean) => Promise<void>, removeTask: (task: any) => Promise<void> }}
+ * toggleDone은 저장에 성공하면 true, 실패하면 false를 돌려준다(목록 줄이 체크 표시를 되돌릴지 정한다).
+ * @returns {{ toggleDone: (task: any, done: boolean) => Promise<boolean>, removeTask: (task: any) => Promise<void> }}
  */
 export function useTaskActions() {
   const { dataChanged, notify, selectedTaskId, selectTask } = useAppState();
@@ -18,8 +19,10 @@ export function useTaskActions() {
         if (saved?.nextOccurrence) {
           notify(`다음 회차를 만들었습니다(${formatMonthDay(saved.nextOccurrence.dueDate)} 마감).`);
         }
+        return true;
       } catch (err) {
         notify(`완료 표시를 바꾸지 못했습니다. ${err.message}`, { kind: 'error' });
+        return false;
       }
     },
     [dataChanged, notify],

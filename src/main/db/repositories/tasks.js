@@ -43,6 +43,7 @@ const COLUMNS = {
   allDay: 'all_day',
   location: 'location',
   rrule: 'rrule',
+  reminderMinutes: 'reminder_minutes',
 };
 
 /** 계획(plan)으로 만들거나 고치는 행에서만 쓰는 칸(화면 입력으로는 받지 않는다) */
@@ -93,6 +94,7 @@ function toTask(row) {
     seriesId: row.series_id ?? null,
     recurrenceParentId: row.recurrence_parent_id ?? null,
     recurrenceId: row.recurrence_id ?? null,
+    reminderMinutes: row.reminder_minutes ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at ?? null,
@@ -297,6 +299,7 @@ export function createTaskRepository(
       projectId: task.projectId ?? null,
       rrule: task.rrule,
       seriesId,
+      reminderMinutes: task.reminderMinutes ?? null,
       tagIds: task.tagIds || [],
     };
   };
@@ -581,6 +584,7 @@ export function createTaskRepository(
           ...unique,
         );
         db.prepare(`DELETE FROM task_tags WHERE task_id IN (${allMarks})`).run(...all);
+        db.prepare(`DELETE FROM reminder_log WHERE task_id IN (${allMarks})`).run(...all);
         db.prepare(`DELETE FROM tasks WHERE id IN (${allMarks})`).run(...all);
       })();
       return { purged: unique.length };

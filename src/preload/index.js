@@ -1,6 +1,12 @@
 // 화면에 여는 API. 화면은 window.api로만 메인과 주고받는다(P9).
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, UPDATE_PROGRESS_EVENT } from '../shared/constants.js';
+import {
+  IPC,
+  REMINDER_MISSED_EVENT,
+  REMINDER_CHANGED_EVENT,
+  REMINDER_OPEN_EVENT,
+  UPDATE_PROGRESS_EVENT,
+} from '../shared/constants.js';
 import { unwrapResult } from '../shared/ipc-result.js';
 
 /**
@@ -73,6 +79,49 @@ const api = Object.freeze({
     removeOccurrence: (id, recurrenceId, scope) =>
       call(IPC.TASKS_REMOVE_OCCURRENCE, id, recurrenceId, scope),
   }),
+  reminders: Object.freeze({
+    /** 알림 설정 { enabled, eventMinutes, dueTime, allDayTime, lookbackDays } */
+    getSettings: () => call(IPC.REMINDERS_GET_SETTINGS),
+    /** 알림 설정 고치기(들어온 칸만) */
+    setSettings: (input) => call(IPC.REMINDERS_SET_SETTINGS, input),
+    /** 알림 기록 목록. status: 'shown' | 'missed' | 'seen' | 'snoozed' */
+    list: (status) => call(IPC.REMINDERS_LIST, status),
+    /** 알림 기록을 확인함으로 표시 */
+    markSeen: (ids) => call(IPC.REMINDERS_MARK_SEEN, ids),
+    /** 다음 알림 { fireAt, title }(없으면 null) */
+    next: () => call(IPC.REMINDERS_NEXT),
+    /** 지난 알림 목록(일정 제목·시각·열 회차와 함께) */
+    missed: () => call(IPC.REMINDERS_MISSED),
+    /** 다시 알림: 그 알림 기록을 지금부터 10분 뒤에 다시 띄운다 { id, snoozeUntil } */
+    snooze: (id) => call(IPC.REMINDERS_SNOOZE, id),
+    /**
+     * 알림을 눌렀을 때 { taskId, occurrence }를 받는다. 듣기를 끄는 함수를 돌려준다.
+     * @param {(payload: { taskId: string, occurrence: object | null }) => void} callback
+     */
+    onOpen: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on(REMINDER_OPEN_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_OPEN_EVENT, listener);
+    },
+    /**
+     * 지난 알림 요약을 눌렀을 때 { count }를 받는다. 듣기를 끄는 함수를 돌려준다.
+     * @param {(payload: { count: number }) => void} callback
+     */
+    onMissed: (callback) => {
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on(REMINDER_MISSED_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_MISSED_EVENT, listener);
+    },
+    /**
+     * 지난 알림 기록이 늘었을 때 부른다. 듣기를 끄는 함수를 돌려준다.
+     * @param {() => void} callback
+     */
+    onChanged: (callback) => {
+      const listener = () => callback();
+      ipcRenderer.on(REMINDER_CHANGED_EVENT, listener);
+      return () => ipcRenderer.removeListener(REMINDER_CHANGED_EVENT, listener);
+    },
+  }),
   projects: Object.freeze({
     /** 살아 있는 프로젝트 목록 */
     list: () => call(IPC.PROJECTS_LIST),
@@ -96,6 +145,12 @@ const api = Object.freeze({
     update: (id, patch) => call(IPC.SECTIONS_UPDATE, id, patch),
     /** 섹션 지우기(안의 프로젝트는 섹션 없음으로) */
     remove: (id) => call(IPC.SECTIONS_REMOVE, id),
+  }),
+  appWindow: Object.freeze({
+    /** 창과 시작 설정 { closeToTray } */
+    getPrefs: () => call(IPC.WINDOW_GET_PREFS),
+    /** 창과 시작 설정 하나 바꾸기 */
+    setPref: (key, value) => call(IPC.WINDOW_SET_PREF, key, value),
   }),
   ui: Object.freeze({
     /** 화면 설정 { sidebarCollapsed, theme: 'system' | 'light' | 'dark' } */
