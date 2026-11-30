@@ -19,8 +19,10 @@ export function makeDataDir() {
  * @returns {Promise<import('@playwright/test').ElectronApplication>}
  */
 export function launchApp(dataDir, extraEnv = {}) {
+  // MY_SCHEDULE_E2E_EXE를 주면 그 설치본 실행 파일(dist/win-unpacked/My-Schedule.exe)로 돌린다
+  const exe = process.env.MY_SCHEDULE_E2E_EXE;
   return electron.launch({
-    args: ['.'],
+    ...(exe ? { executablePath: exe, args: [] } : { args: ['.'] }),
     env: { ...process.env, MY_SCHEDULE_DATA_DIR: dataDir, ...extraEnv },
     // 화면 모드는 앱(nativeTheme)이 정한다. Playwright의 라이트 모드 흉내는 끈다.
     colorScheme: 'no-override',

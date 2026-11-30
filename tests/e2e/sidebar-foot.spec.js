@@ -2,7 +2,9 @@
 // - 휴지통·설정은 스크롤 영역 밖 아래에 고정되어, 프로젝트가 많아도 항상 보인다(펼침·접힘, 최소 창 높이)
 // - 가운데가 넘칠 때만 구분선, 아래로 더 있으면 그림자(라이트·다크)
 // - 키보드 순서는 그대로: 가운데 마지막 항목 다음 Tab이 휴지통, 그다음 설정
+// - 목록이 짧아도 아래 묶음은 창 바닥에 붙고, 스크롤 막대는 가운데 칸에만 생기며, 휠로 굴려도 아래 묶음은 움직이지 않는다
 // 펼침·접힘 캡처는 test-results/sidebar-foot/에 남긴다(Git 제외 폴더).
+// 설치본으로 돌리려면 MY_SCHEDULE_E2E_EXE에 dist/win-unpacked/My-Schedule.exe를 준다(helpers.js).
 import { expect, test } from '@playwright/test';
 import fs from 'node:fs';
 import { makeDataDir, openApp } from './helpers.js';
@@ -51,6 +53,23 @@ async function setTheme(app, page, theme) {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
 }
 
+/** 아래 묶음이 창 바닥에 붙어 있는지(바닥과의 차이, px) */
+const footGap = (page) =>
+  page
+    .getByTestId('sidebar-foot')
+    .evaluate((el) => Math.round(window.innerHeight - el.getBoundingClientRect().bottom));
+
+/** 가운데 칸 말고는 스크롤할 수 있는 곳이 없는지(사이드바 전체·문서) */
+const onlyMiddleScrolls = (page) =>
+  page.evaluate(() => {
+    const nav = document.querySelector('.sidebar');
+    const els = [nav, document.documentElement, document.body, document.getElementById('root')];
+    return (
+      getComputedStyle(nav).overflowY === 'hidden' &&
+      els.every((el) => el.scrollHeight <= el.clientHeight && el.scrollTop === 0)
+    );
+  });
+
 /** 프로젝트를 많이 만들고 다시 불러온다. */
 async function addManyProjects(page, count) {
   await page.evaluate(async (n) => {
@@ -73,6 +92,68 @@ test('프로젝트가 적으면 스크롤도 구분선도 없다', async () => {
     expect(await scroll.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
     expect((await footStyle(page)).border).toBe('rgba(0, 0, 0, 0)');
     await expect(nav(page).getByRole('button', { name: '설정' })).toBeVisible();
+
+    // 목록이 짧아도 가운데 칸이 남는 높이를 채워 아래 묶음은 창 바닥에 붙는다(펼침·접힘, 최소 높이)
+    fs.mkdirSync(CAPTURE_DIR, { recursive: true });
+    await setTheme(app, page, 'light');
+    expect(await footGap(page)).toBe(0);
+    await page.screenshot({ path: `${CAPTURE_DIR}/short-expanded-light.png` });
+    await resize(app, page, 1000, 480);
+    expect(await footGap(page)).toBe(0);
+    await nav(page).getByRole('button', { name: '메뉴 접기' }).click();
+    await expect(page.locator('.app')).toHaveClass(/sidebar-collapsed/);
+    expect(await footGap(page)).toBe(0);
+    await resize(app, page, 1000, 760);
+    expect(await footGap(page)).toBe(0);
+    expect(await onlyMiddleScrolls(page)).toBe(true);
+    await page.screenshot({ path: `${CAPTURE_DIR}/short-collapsed-light.png` });
+  } finally {
+    await app.close();
+  }
+});
+
+test('휠로 굴려도 가운데 칸만 움직이고 휴지통·설정은 그 자리에 있다(펼침·접힘)', async () => {
+  const { app, page } = await openApp(dataDir);
+  try {
+    await addManyProjects(page, 30);
+    await resize(app, page, 1000, 480);
+    const scroll = page.getByTestId('sidebar-scroll');
+    const foot = page.getByTestId('sidebar-foot');
+    const footTop = () => foot.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+    for (const collapsed of [false, true]) {
+      if (collapsed) {
+        await nav(page).getByRole('button', { name: '메뉴 접기' }).click();
+        await expect(page.locator('.app')).toHaveClass(/sidebar-collapsed/);
+      }
+      await scroll.evaluate((el) => el.scrollTo(0, 0));
+      const before = await footTop();
+      expect(await footGap(page)).toBe(0);
+
+      // 가운데 칸 위에서 굴리면 가운데만 내려간다
+      const box = await scroll.boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 600);
+      await expect.poll(() => scroll.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(await footTop()).toBe(before);
+
+      // 아래 묶음 위에서 굴려도 아래 묶음·사이드바 전체·문서는 움직이지 않는다
+      const fb = await foot.boundingBox();
+      await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2);
+      await page.mouse.wheel(0, 600);
+      await page.mouse.wheel(0, -300);
+      expect(await footTop()).toBe(before);
+      expect(await footGap(page)).toBe(0);
+      expect(await onlyMiddleScrolls(page)).toBe(true);
+
+      // 스크롤 막대는 가운데 칸 안에만 있다(막대 바닥이 아래 묶음 위에서 끝난다)
+      const bar = await scroll.evaluate((el) => ({
+        bottom: Math.round(el.getBoundingClientRect().bottom),
+        width: el.offsetWidth - el.clientWidth,
+      }));
+      expect(bar.width).toBeGreaterThan(0);
+      expect(bar.bottom).toBeLessThanOrEqual(before);
+    }
   } finally {
     await app.close();
   }
